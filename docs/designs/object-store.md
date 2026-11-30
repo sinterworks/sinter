@@ -649,6 +649,8 @@ meaning follows `vector-meaning`.
 | `input.path` | string | `text` to validate as an `object-path` |
 | `result` | string | `"valid"` when `input.path` is an `object-path`, `"invalid"` otherwise |
 
+The `input` object holds only the member listed in this table.
+
 @example Sample lines testing
 [validate-object-paths](sinter:#validate-object-paths=v1) on valid and
 invalid [object-path](sinter:#object-path=v1) inputs
@@ -683,6 +685,10 @@ is a `vector-line` whose meaning follows `vector-meaning`.
 | `input.path` | string | store `path` of the `store-file` |
 | `input.content` | string or `{"bytes": string}` | content `byte-sequence` of the `store-file`: its `utf-8-text` when `valid-utf-8`, or `{"bytes": <hex-text>}` when not `valid-utf-8` |
 | `result` | string | `"valid"` when the `store-file` meets `store-object-file`, `"invalid"` otherwise |
+
+The `input` object holds only the members listed in this table. Each
+`{"bytes": <hex-text>}` object holds only `bytes`. A content value uses
+that object only for a byte sequence that is not `valid-utf-8`.
 
 @example Sample lines testing
 [validate-store-object-files](sinter:#validate-store-object-files=v1)
@@ -734,10 +740,14 @@ tests `give-store-objects` and `give-store-findings`. Each line is a
 | `values.findings[].newer-form` | boolean | present exactly when `class` is `"invalid-object-file"`: `true` for a newer object file (`valid-object-file`), `false` for a broken store file |
 | `values.objects` | object (optional) | present exactly when the `tree-object-store` is valid, mapping each canonical `object`'s `content-id` to that canonical object (`line-object`); absent when the store is invalid (no canonical object returned) |
 
-For each `invalid-object-file` finding in `values.findings`, its
-`message` (`finding-part`) states that the file has a newer form when
-`newer-form` is `true`, and does not state that when `newer-form` is
-`false`.
+Each `input`, `values`, `values.findings[]`, and
+`values.findings[].location` object holds only the members listed for it
+in this table. Each `{"bytes": <hex-text>}` object holds only `bytes`. A
+file content value uses that object only for a byte sequence that is not
+`valid-utf-8`. For each `invalid-object-file` finding in
+`values.findings`, its `message` (`finding-part`) states that the file
+has a newer form when `newer-form` is `true`, and does not state that
+when `newer-form` is `false`.
 
 @example Sample lines testing
 [give-store-objects](sinter:#give-store-objects=v1) and
