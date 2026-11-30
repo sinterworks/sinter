@@ -532,6 +532,9 @@ a `vector-line` whose meaning follows `vector-meaning`.
 | `input.path` | string | valid `path` (`text`) |
 | `values.grammar` | string (optional) | name of the `file-grammar` (`descriptor-grammar`) of `input.path`; absent (`values` is `{}`) when `input.path` has no file grammar (no grammar returned) |
 
+Each `input` and `values` object holds only the members listed for it in
+this table.
+
 @example Sample lines testing
 [give-file-grammars](sinter:#give-file-grammars=v1) for a matched
 [file-grammar](sinter:#file-grammar=v1) and an unmatched valid
