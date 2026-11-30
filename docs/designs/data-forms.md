@@ -269,7 +269,10 @@ these five elements for `g`:
 A **fixed form** is a structural shape of JSON values (their JSON kinds,
 object members, the texts of their strings, or integer ranges, or a union
 of such shapes across cases). Whether a JSON value has a fixed form depends
-on that value alone, not on other members of the vector object.
+on that value alone, not on other members of the vector object. Unless a group schema states that an object is open or maps arbitrary
+keys, each JSON object whose members that group schema lists, in its own
+table or through an item that it names for those members, holds only
+those members.
 
 #### Vector meaning
 
@@ -1051,9 +1054,12 @@ are the same `json-value`.
 
 | field | type | meaning |
 |---|---|---|
-| `input` | string | `byte-sequence` as its `hex-text` (`""` for empty) |
-| `result` | string | `"valid"` in group `give-root-table` (`input` matches `toml-document`); `"invalid"` in group `reject-byte-sequence` (`input` does not match `toml-document`) |
-| `values.root-table` | object (optional) | JSON form of the document's `root-table` in group `give-root-table`; absent (`values` is `{}`) in group `reject-byte-sequence` |
+| `input` | string | `byte-sequence` as its `hex-text` (`""` for empty); any `hex-text` is in the fixed form of both groups |
+| `result` | string | `"valid"` when `input` matches `toml-document`, `"invalid"` otherwise |
+| `values.root-table` | object (optional) | JSON form of the document's `root-table` when `result` is `"valid"`; absent (`values` is `{}`) when `result` is `"invalid"` |
+
+Lines of group `give-root-table` hold matching inputs, and lines of
+group `reject-byte-sequence` hold other inputs.
 
 @example Sample lines testing [read-toml](sinter:#read-toml=v1) on valid
 and invalid signed 64-bit integer boundaries under
@@ -1087,21 +1093,25 @@ and invalid signed 64-bit integer boundaries under
 
 | field | type | meaning |
 |---|---|---|
-| `input` | string | valid `toml-document` `byte-sequence` as its `hex-text` |
-| `result` | string | `"valid"` |
-| `values.of` | string (`give-span`) | span target kind: `"toml-value"` for the value at `location`, `"key"` for the TOML 1.1.0 key leading to `location`, or `"toml-key"` for the `index`-th `toml-key` of that key |
-| `values.location` | array (`give-span`) | `toml-location` as an array of key-text strings and 1-based `index` integers (`[]` for `root-table`) |
-| `values.index` | integer (`give-span`, optional) | 1-based `index` of the `toml-key` within the key; present only when `values.of` is `"toml-key"` |
-| `values.start.line` | integer (`give-span`, `>= 1`) | 1-based `line` number of the `span` start `position` |
-| `values.start.column` | integer (`give-span`, `>= 1`) | 1-based column of the `span` start `position` |
-| `values.end.line` | integer (`give-span`, `>= 1`) | 1-based `line` number of the `span` end `position` |
-| `values.end.column` | integer (`give-span`, `>= 1`) | 1-based column of the `span` end `position` |
-| `values.no-span-at` | array (`omit-span`) | `toml-location` (same array form as `values.location`) at which the document has no value span |
+| `input.document` | string | `byte-sequence` as its `hex-text` (`""` for empty) |
+| `input.of` | string (`give-span`) | span target kind: `"toml-value"` for the value at `input.location`, `"key"` for the TOML 1.1.0 key leading to `input.location`, or `"toml-key"` for the `input.index`-th `toml-key` of that key |
+| `input.location` | array | `toml-location` as an array of key-text strings and 1-based `index` integers (`[]` for `root-table`) |
+| `input.index` | integer (`give-span`, optional) | 1-based `index` of the `toml-key` within the key; present exactly when `input.of` is `"toml-key"` |
+| `result` | string | `"valid"` when `input.document` matches `toml-document`; `"invalid"` otherwise |
+| `values.start.line` | integer (`give-span`, optional, `>= 1`) | 1-based `line` number of the named `toml-span` start `position`, when `result` is `"valid"` and that span exists |
+| `values.start.column` | integer (`give-span`, optional, `>= 1`) | 1-based column of the named `toml-span` start `position`, when `result` is `"valid"` and that span exists |
+| `values.end.line` | integer (`give-span`, optional, `>= 1`) | 1-based `line` number of the named `toml-span` end `position`, when `result` is `"valid"` and that span exists |
+| `values.end.column` | integer (`give-span`, optional, `>= 1`) | 1-based column of the named `toml-span` end `position`, when `result` is `"valid"` and that span exists |
 
-Each `give-span` vector checks only the start and end positions of the
-named `toml-span` and states nothing about other spans of the document.
-Each `omit-span` vector checks that no value span appears at
-`values.no-span-at`.
+In group `give-span`, `values` holds `start` and `end` when `result` is
+`"valid"` and the document has the named `toml-span`, and `values` is `{}`
+otherwise. When `values` holds `start` and `end`, a conforming program
+that returns the named span returns it with those positions, and the
+vector states nothing about other spans of the document. When `values`
+is `{}`, a conforming program returns no span for that target (including
+when the document has no spans or does not match `toml-document`). In
+group `omit-span`, `values` is `{}`, and the vector states that the
+document has no value span at `input.location`.
 
 @example Sample lines testing [read-toml](sinter:#read-toml=v1) and
 [give-toml-spans](sinter:#give-toml-spans=v1) with
@@ -1109,8 +1119,8 @@ Each `omit-span` vector checks that no value span appears at
 [toml-location](sinter:#toml-location=v1):
 
 ```json
-{"form":"#toml-span-vector=v1","group":"give-span","input":"5b2061202e202262206322205d0a","note":"the text of the span is `\"b c\"`","result":"valid","values":{"end":{"column":12,"line":1},"index":2,"location":["a","b c"],"of":"toml-key","start":{"column":7,"line":1}}}
-{"form":"#toml-span-vector=v1","group":"omit-span","input":"5b615d0a62203d20310a","note":"a table header makes the table `a`","result":"valid","values":{"no-span-at":["a"]}}
+{"form":"#toml-span-vector=v1","group":"give-span","input":{"document":"5b2061202e202262206322205d0a","index":2,"location":["a","b c"],"of":"toml-key"},"note":"the text of the span is `\"b c\"`","result":"valid","values":{"end":{"column":12,"line":1},"start":{"column":7,"line":1}}}
+{"form":"#toml-span-vector=v1","group":"omit-span","input":{"document":"5b615d0a62203d20310a","location":["a"]},"note":"a table header makes the table `a`","result":"valid","values":{}}
 ```
 
 ## Hashes

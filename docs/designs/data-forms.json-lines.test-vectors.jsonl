@@ -134,3 +134,5 @@
 {"form":"#read-json-vector=v1","group":"read-json","input":"7b2261223a31","note":"the object has no closing `}`","result":"invalid","values":{}}
 {"form":"#read-json-vector=v1","group":"read-json","input":"efbbbf7b7d","note":"a byte order mark stands before `{`","result":"invalid","values":{}}
 {"form":"#read-json-vector=v1","group":"read-json","input":"7b7d0a7b7d0a","note":"the byte sequence holds two JSON texts","result":"invalid","values":{}}
+{"form":"#read-json-vector=v1","group":"read-json","input":"2d41","note":"non-digit ASCII letter immediately after minus sign is invalid","result":"invalid","values":{}}
+{"form":"#read-json-vector=v1","group":"read-json","input":"3141","note":"non-digit ASCII letter immediately after integer digit is invalid","result":"invalid","values":{}}
