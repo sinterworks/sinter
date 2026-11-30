@@ -642,12 +642,16 @@ git repository holding its ledger objects and history objects
 | field | type | meaning |
 |---|---|---|
 | `input.ref` | object (optional) | present when the remote-tracking ref of the log branch exists (`log-branch-ref`, `ref-commit`), holding either `entries` or `other`; absent (`input` is `{}`) when the log branch is missing |
-| `input.ref.entries[]` | array of objects (optional) | git tree object entries (`commit-file`) of the log-branch `commit`, each holding `name` (`byte-sequence`: UTF-8 string, or `{"bytes": <hex-text>}` when not `valid-utf-8`), `mode` (octal mode string such as `"100644"` or `"40000"`), `entries` (nested entries in the same form on `"40000"` tree entries), and optionally `content` (`byte-sequence` in the same form) or `lines` (array of `json-value` objects, each serialized as its `canonical-byte-sequence` followed by `0x0A`) on regular-file entries (empty content when both are absent) |
+| `input.ref.entries[]` | array of objects (optional) | git tree object entries (`commit-file`) of the log-branch `commit`, each holding `name` (`byte-sequence`: UTF-8 string, or `{"bytes": <hex-text>}` when not `valid-utf-8`), `mode` (octal mode string: `"40000"`, `"100644"`, `"100664"`, `"100755"`, `"120000"`, or `"160000"`), `entries` (nested entries in the same form; present on `"40000"` tree entries and absent on other entries), and on regular-file entries optionally either `content` (`byte-sequence` in the same form) or `lines` (array of `json-value` objects, each serialized as its `canonical-byte-sequence` followed by `0x0A`), never both (empty content when both are absent; neither appears on non-regular-file entries) |
 | `input.ref.other` | string (optional) | short name of the non-commit git object to which the remote-tracking ref resolves |
 | `result` | string (optional) | `"valid"`, `"broken"`, or `"newer"` (`ledger-validity`) when the log branch is not missing; absent when the log branch is missing (no validity result returned under `validate-ledgers`) |
 | `values.observations` | array of strings (optional) | envelope IDs (`log-branch-line`) of the stored observations (`stored-ledger`) in increasing order of `seq` when `result` is `"valid"`; absent (`values` is `{}`) otherwise (no observation returned under `give-stored-ledgers`) |
 | `values.kept` | array of strings (optional) | envelope IDs (`log-branch-line`) of the kept objects (`stored-ledger`) in `code-point-order` when `result` is `"valid"`; absent (`values` is `{}`) otherwise (no kept object returned) |
 | `values.unclosed[]` | array of objects (optional) | `{"missing": <identity-id>, "object": <kept-id>}` pairs for each unclosed pair under `needed-log-identity`, sorted in `code-point-order` of `object` then `missing`, when `result` is `"valid"`; absent (`values` is `{}`) otherwise. This member states no obligation in this group. |
+
+Each `input`, `input.ref`, entry, `values`, and `values.unclosed[]`
+object holds only the members listed for it in this table, and each
+`{"bytes": <hex-text>}` object holds only `bytes`.
 
 @example Sample lines testing
 [validate-ledgers](sinter:#validate-ledgers=v1) and
@@ -693,11 +697,17 @@ branch exists and has a log-branch commit (`log-branch-ref`).
 |---|---|---|
 | `input.commit` | string | short commit name of the log-branch commit (`log-branch-ref`) |
 | `input.commits` | object | map from each short commit name to `{"entries": <entries>, "parents": <parents>}` (`commit`) |
-| `input.commits.<name>.entries[]` | array of objects | git tree object entries (`commit-file`) of that commit, each holding `name` (`byte-sequence`: UTF-8 string, or `{"bytes": <hex-text>}` when not `valid-utf-8`), `mode` (octal mode string such as `"100644"` or `"40000"`), `entries` (nested entries in the same form on `"40000"` tree entries), and optionally `content` (`byte-sequence` in the same form) or `lines` (array of `json-value` objects, each serialized as its `canonical-byte-sequence` followed by `0x0A`) on regular-file entries (empty content when both are absent) |
+| `input.commits.<name>.entries[]` | array of objects | git tree object entries (`commit-file`) of that commit, each holding `name` (`byte-sequence`: UTF-8 string, or `{"bytes": <hex-text>}` when not `valid-utf-8`), `mode` (octal mode string: `"40000"`, `"100644"`, `"100664"`, `"100755"`, `"120000"`, or `"160000"`), `entries` (nested entries in the same form; present on `"40000"` tree entries and absent on other entries), and on regular-file entries optionally either `content` (`byte-sequence` in the same form) or `lines` (array of `json-value` objects, each serialized as its `canonical-byte-sequence` followed by `0x0A`), never both (empty content when both are absent; neither appears on non-regular-file entries) |
 | `input.commits.<name>.parents[]` | array of strings | short commit names of that commit's parents in order (`[]` for a root commit) |
 | `input.reflog` | array of strings (optional) | short commit names of the `reflog-commit`s of the remote-tracking ref (defaults to `[]` when absent) |
 | `result` | string (optional) | `"valid"` when the history is intact (`intact-history`), `"invalid"` when not intact; absent when the log-branch commit's git tree object is newer (`valid-ledger-tree`, no result returned under `validate-histories`) |
 | `values.unclosed[]` | array of objects (optional) | `{"missing": <identity-id>, "object": <kept-id>}` pairs sorted in `code-point-order` of `object` then `missing`, one for each closure `conformance#report` required under `validate-histories` and `needed-log-identity` when `result` is `"valid"`; absent (`values` is `{}`) when `result` is absent (newer tip tree); `values` itself is absent when `result` is `"invalid"` |
+
+The parent graph of `input.commits` is acyclic. Each of `input.commit`,
+every parent name in `input.commits`, and every name in `input.reflog`
+is a key of `input.commits`. Each `input`, commit, entry, `values`, and
+`values.unclosed[]` object holds only the members listed for it in this
+table, and each `{"bytes": <hex-text>}` object holds only `bytes`.
 
 @example Sample lines testing
 [validate-histories](sinter:#validate-histories=v1) under
@@ -816,10 +826,10 @@ When the object store of `T` is invalid, no `"void"` is accepted in `T`
 finding under this rule). `V` is accepted in `T` when, and only when,
 all three of these conditions hold:
 
-1. `V` meets its row of `ontology#object-kind`: its one `withdraws`
-   `edge` names a `content-id` `w` of a withdrawable kind
+1. `V` meets its row of `ontology#object-kind` (in particular, its one
+   `withdraws` `edge` names a `content-id` `w` of a withdrawable kind
    (`object-kind`), its `withdrawn-kind` equals the object kind word of
-   `w`, and no edge of `V` targets a `computed-identity` kind.
+   `w`, and no edge of `V` targets a `computed-identity` kind).
 2. Every `edge` of `V` other than its `withdraws` edge is permitted for
    `withdrawn-kind`: when `withdrawn-kind` is one of the seven
    `declared-item` kinds, every such edge has `kind` equal to `revises`
@@ -926,8 +936,9 @@ when both of these conditions hold:
 2. `bp` does not start with the `utf-8-encoding` of `.sinter/local/`.
 
 `c` has one finding of the `finding-class` `invalid-store-entry` for
-each entry `E` of `T` at `.sinter` or inside `.sinter/` and outside
-`.sinter/local/` that meets at least one of these three conditions:
+each distinct byte path of an entry `E` of `T` at `.sinter` or inside
+`.sinter/` and outside `.sinter/local/` that meets at least one of these
+three conditions:
 
 - `E` is a symbolic-link entry (mode `120000`);
 - `E` is a submodule entry (mode `160000`); or
@@ -1117,13 +1128,19 @@ For a base `tree` `B` and a head `tree` `H` (`base-comparison`) whose
 of `H` is **new relative to `B`** when `B` does not hold a
 `valid-object-file` whose canonical object has the `content-id` of `S`.
 
-For a new stored statement `S` of `H` whose `kind` is not `"void"`
+A **new replacement edge** of `H` relative to `B` is a pair `(x, y)` of
+content IDs such that either `x` is the content ID of a new counting
+non-void stored statement of `H` (relative to `B`) with a `revises`
+`edge` to `y`, or a new counting void `V` of `H` (relative to `B`) names
+`x` with `withdraws` and `y` with a copied `revises` edge. For a new
+stored statement `S` of `H` whose `kind` is not `"void"`
 (`void-statement`) and that no counting void (`object-withdrawal`) in
-`H` withdraws, let the **reduced tree `H_S`** be the tree `H` without
-the `store-file`s whose canonical objects are `S` and every new stored
-statement of `H` (relative to `B`) that replaces `S` (directly or
-through a chain of `revises` `edge`s, including copied `revises` edges
-of counting voids in `H` that are new relative to `B`).
+`H` withdraws, let `R_S` be the set of content IDs from which the
+content ID of `S` is reachable in zero or more steps along new
+replacement edges. The **reduced tree `H_S`** is the tree `H` without
+each `store-file` whose canonical object is either a new stored
+statement of `H` whose content ID is in `R_S` or a new counting void of
+`H` whose `withdraws` edge names a content ID in `R_S`.
 
 For each new stored statement `S` of `H` whose `kind` is not `"void"`
 and that no counting void in `H` withdraws, and each `content-id` `t`
@@ -1131,7 +1148,8 @@ that `S` names with a `revises` edge or (when `S` is a `"done"` or
 `"abandoned"` `judgment`) with a `judges` edge, `H` has one tree finding
 of the `finding-class` `non-latest-target` for the pair `(S, t)` when
 `t` is not the content ID of a latest statement of its group (`topic`)
-in `H_S`. In `H_S`, each cross-object rule of `ontology#object-kind`
+in `H_S`. A `"void"` in `H_S` counts in `H_S` when, and only when, it
+counts in `H`. In `H_S`, each cross-object rule of `ontology#object-kind`
 reads only the objects of `H_S` (using the copied edges of a counting
 void in `H_S` when `H_S` does not hold the target object, as
 `ontology#topic` states), and reads neither `B` nor the `log-branch`.
@@ -1302,7 +1320,7 @@ meaning follows `vector-meaning`.
 
 | field | type | meaning |
 |---|---|---|
-| `input.entries[]` | array of objects | entries listed by the git tree object of the checked `commit` (`commit-file`) |
+| `input.entries[]` | array of objects | entries listed by the git tree object of the checked `commit` (`commit-file`), with no two entries sharing a byte path |
 | `input.entries[].name` | string or `{"bytes": string}` | entry name `byte-sequence`: a JSON string when it is `valid-utf-8` (representing its `utf-8-encoding`), or `{"bytes": <hex-text>}` otherwise |
 | `input.entries[].mode` | string | octal entry mode: `"40000"` for a tree entry, `"100644"`, `"100664"`, or `"100755"` for a regular-file entry, `"120000"` for a symbolic-link entry, or `"160000"` for a submodule entry |
 | `input.entries[].entries` | array of objects (tree entries only) | nested entries of the named git tree object in the same form; present on `"40000"` entries and absent on other entries |
@@ -1340,8 +1358,8 @@ for a symbolic link and a non-UTF-8 entry name encoded as
         group-schema=v1, vector-meaning=v1,
     },
     ontology#{
-        tree=v1, object=v1, content-id=v1, finding-class=v1,
-        statement=v1,
+        tree=v1, object=v1, object-kind=v1, content-id=v1,
+        finding-class=v1, statement=v1,
     },
     findings#{finding-part=v1, finding-subject=v1, location=v1},
     text#{
@@ -1367,19 +1385,21 @@ rule when its cross-object rules hold.
 |---|---|---|
 | `input.base` | object | base `tree` `B`, mapping each valid `path` to its content `byte-sequence` (a JSON string representing its `utf-8-encoding` when `valid-utf-8`, or `{"bytes": <hex-text>}` otherwise) |
 | `input.head` | object | head `tree` `H`, in the same path-to-content map form as `input.base` |
-| `input.log` | object (optional) | canonical `object`s (`line-object`) held on a valid, intact log branch, keyed by `content-id`; defaults to `{}` when absent |
+| `input.log` | object (optional) | subset of canonical `object`s (`line-object`, each meeting its row of `ontology#object-kind` with a log-branch kind) from a valid, intact log branch, keyed by `content-id` (observation `seq` contiguity `1..m` is not required); defaults to `{}` when absent |
 | `values.findings[]` | array of objects | all findings of the five checked classes (`altered-store-file-finding`, `withdrawn-store-file-finding`, `agent-writer-finding`, `unaccepted-statement-finding` for `"void"`, and `non-latest-target-finding`), sorted in `code-point-order` of `class` then `subject` |
 | `values.findings[].class` | string | `finding-class`: `"altered-store-file"`, `"withdrawn-store-file"`, `"agent-writer"`, `"unaccepted-statement"`, or `"non-latest-target"` |
 | `values.findings[].subject` | string | `finding-subject` text |
 | `values.findings[].location.path` | string (optional) | present when the finding has a `location` (`values.findings[].location` is `{"path": <valid path>}`, a location with no span); `location` is absent when the finding has no location |
 
-Each `json-value` object in `input` and `values` holds only the members
-listed in this table, and each `{"bytes": <hex-text>}` object holds only
+Each `input`, `values`, `values.findings[]`, and
+`values.findings[].location` object holds only the members listed for it
+in this table, and each `{"bytes": <hex-text>}` object holds only
 `bytes`. When a `conforming-program` runs any of the five checks of
-`give-store-check-findings` on `(B, H)` with those log-branch objects,
-it returns each finding of that class in `values.findings` once (each
-with no mark, no fix, and not ackable under `finding-part`), and no
-other finding of that class (for `unaccepted-statement`, no other
+`give-store-check-findings` on `(B, H)` (with `T` equal to `H` for
+**Writers for `agent`** and **Kind rules for `"void"`**) with those log-branch
+objects, it returns each finding of that class in `values.findings` once
+(each with no mark, no fix, and not ackable under `finding-part`), and
+no other finding of that class (for `unaccepted-statement`, no other
 finding for a `"void"` statement).
 
 @example Sample lines testing
