@@ -166,8 +166,9 @@ the kind.
 Every canonical object holds the required members `kind` (the string
 equal to its row's object kind word) and `v` (the integer `1`), and
 holds no member `id`. Every array member that its row of `object-kind`
-does not declare a sequence is a set with no duplicates, sorted in code
-point order (`text#code-point-order`) of the canonical forms
+lists, and `edges`, when that row does not declare that member a
+sequence, is a set with no duplicates, sorted in code point order
+(`text#code-point-order`) of the canonical forms
 (`data-forms#canonical-form`) of its elements (`edges`, `paths`, and
 `status` are sets). A text **matches the content-ID form** for an object
 kind word `k` from `object-kind` when that text matches the hash-id form
@@ -218,7 +219,7 @@ In the schema table:
 | `"vector-set"` | computed identity | `owner` (string that is a `slug` or a `full-name`, required) | no | none | yes | yes |
 | `"vector-group"` | computed identity | `owner` (string that is a `slug` or a `full-name`, required), `group` (string that is a `group-name`, required) | no | none | yes | yes |
 | `"vector-group-def"` | group description | `owner` (string that is a `slug` or a `full-name`, required), `group` (string that is a `group-name`, required) | no | `about` (1: `"vector-group"`, matching `owner` and `group`); `cites` (any declared-item kind or `"pin"`) | no | no |
-| `"scope"` | scope object | `paths` (set of strings that, in code point order, form a valid `path-set`, required) | no | `about` (1: `"task"`); `promises-satisfies` (`"name"`, `"req"`); `promises-verifies` (`"name"`, `"req"`) | yes | no |
+| `"scope"` | scope object | `paths` (set of strings that form a valid `path-set`, required) | no | `about` (1: `"task"`); `promises-satisfies` (`"name"`, `"req"`); `promises-verifies` (`"name"`, `"req"`) | yes | no |
 | `"task-def"` | record | `by` (string, required), `agent` (string, optional), `ts` (string, optional), `name` (string, required) | yes | `about` (1: `"task"`); `scoped-by` (1: `"scope"`); `revises` (`"task-def"`); `part-of` (0 or 1: `"plan"`); `waits-for` (`"task"`, `"plan"`); `tracks` (0 or 1: `"ext"`) | yes | no |
 | `"plan-def"` | record | `by` (string, required), `agent` (string, optional), `ts` (string, optional), `name` (string, required) | yes | `about` (1: `"plan"`); `revises` (`"plan-def"`); `part-of` (0 or 1: `"plan"`); `waits-for` (`"task"`, `"plan"`); `carries-out` (`"name"`, `"design"`, `"spec"`, `"req"`) | yes | no |
 | `"approval"` | record | `by` (string, required), `agent` (string, optional), `ts` (string, optional) | yes | `about` (1: any declared-item kind); `judges` (1: same content ID as `about`); `revises` (`"approval"`, `"decline"`) | yes | no |
@@ -275,17 +276,25 @@ conditions hold, and does not meet its row otherwise:
   value constraint;
 - it holds no member that its row does not list, unless its category is
   record;
+- when its category is record, a statement (a record allowed in
+  `.sinter/`) carries no member `seq`, and an observation (a record
+  allowed on the log branch) carries no member `agent`;
 - `by` is present when the row marks `by` as `yes`, and absent when the
   row marks `by` as `no`;
-- every array member that its row does not declare a sequence stands in
-  code point order of the canonical forms of its elements with no
-  duplicates;
+- every array member that its row lists, and `edges`, when that row does
+  not declare that member a sequence, stands in code point order of the
+  canonical forms of its elements with no duplicates (`edges`, `paths`,
+  and `status`);
 - `edges` is absent when empty, and otherwise holds only flat objects
   each with exactly `kind` and `to` permitted by the row's allowed edges
   and target kinds;
 - every agreement and cardinality rule of the row that reads only that
   object holds, and every part of the five table rules of this term that
-  reads only that object holds.
+  reads only that object holds, except that, for a `"void"`, each edge
+  other than its `withdraws` edge has an edge kind and a target kind
+  (other than a computed identity kind) that the row of one withdrawable
+  kind permits together, in place of the copy rule of the fifth table
+  rule.
 
 @example An `"example"` object for `billing#amount`, with its `edges` in
 [code point order](sinter:text#code-point-order=v1) of their
@@ -319,9 +328,9 @@ The **canonical form** of an object is a line object
    word (`identifiers#content-id`) of the object's content ID are the
    same object kind word from `object-kind`.
 2. **Every list is a set unless declared a sequence:** every array
-   member that its row of `object-kind` does not declare a sequence is a
-   duplicate-free sorted set as `object-kind` defines (`edges`, `paths`,
-   and `status`).
+   member that its row of `object-kind` lists, and `edges`, when that
+   row does not declare that member a sequence, is a duplicate-free
+   sorted set as `object-kind` defines (`edges`, `paths`, and `status`).
 3. **One topic edge:** every declared item, example, group description
    object, scope object, definition statement, judgment, and
    `"delivered"` observation names its topic with its `about` edge.
@@ -2038,7 +2047,9 @@ A statement is **accepted** in a tree when all three conditions hold:
 
 When a cross-object rule reads an object that no input holds and that a
 counting void in that tree withdraws, the copied edges of that counting
-void stand in place of the edges of that object.
+void stand in place of the edges of that object. When no input holds
+that target object and no counting void in that tree withdraws it, that
+cross-object rule does not hold.
 
 A statement **counts** in a tree when all four of these conditions hold
 (and, for a void, the copy condition of `object-withdrawal` also holds):
@@ -2066,13 +2077,15 @@ naming that statement replaces nothing. Whether a void counts follows
 
 Within one group of statements of a topic, a counting statement replaces
 each counting statement of that group that the counting statement names
-with a `revises` edge, and each statement that a withdrawn statement
-replaced stays replaced through the copied `revises` edges of the
-counting void that withdrew it. A **latest statement** of a group is a
-counting statement of that group that no other counting statement of
-that group replaces (directly or through a counting void's copied
-edges). When a counting void withdraws the only latest statement of a
-group, that group has no latest statement.
+with a `revises` edge. A counting void's copied `revises` edge replaces
+a counting statement of that group that the copied edge names when, and
+only when, the void's `withdrawn-kind` is a statement kind of that group
+and the void holds a copied `about` edge that names that topic. A
+**latest statement** of a group is a counting statement of that group
+that no other counting statement of that group replaces and that no
+counting void replaces through a copied `revises` edge. When a counting
+void withdraws the only latest statement of a group, that group has no
+latest statement.
 
 #### Conflict
 
