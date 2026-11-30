@@ -525,7 +525,7 @@ Group `bindings` tests `validate-bindings`. Each line meets the schema
 
 | field | type | meaning |
 |---|---|---|
-| `input` | array of objects | binding of `external-namespaces` (`[]` for the empty binding; element order has no meaning) |
+| `input` | array of objects | binding of `external-namespaces` (`[]` for the empty binding; element order has no meaning; no two elements are equal) |
 | `input[].namespace-name` | string | namespace name of a pair |
 | `input[].id-pattern` | string | ID pattern of that pair |
 | `result` | string | `"valid"` when `input` meets `external-namespaces`, `"invalid"` otherwise |
@@ -1141,10 +1141,10 @@ lines or that carry a tag word other than a Sinter tag word),
 
 | field | type | meaning |
 |---|---|---|
-| `input.binding` | array of objects | valid binding of `external-namespaces` (`[]` for the empty binding; element order has no meaning) |
+| `input.binding` | array of objects | valid binding of `external-namespaces` (`[]` for the empty binding; element order has no meaning; no two elements are equal) |
 | `input.binding[].namespace-name` | string | namespace name of a pair in `input.binding` |
 | `input.binding[].id-pattern` | string | ID pattern of that pair |
-| `input.text` | string | one-line `text` |
+| `input.text` | string | `text` with one `line` matching the group's line category (not a `tag-line`, or a `tag-line` whose tag word is not a `sinter-tag-word`, in `other-lines`; a `declaration` in `declarations`; a `citation` in `citations`; a `status-tag` in `status-tags`; a `directive` in `directives`; an `example-tag` in `examples`) |
 | `result` | string | `line-result` (`"not a tag line"` or `"other tag word"` in `other-lines`; `"valid"` or `"invalid"` in the other five groups) |
 | `values` | object | extracted values from `give-line-results` (`{}` for `"not a tag line"`, `{"tag-word": ...}` for `"other tag word"` or `"invalid"`, or the valid-line keys for `"valid"`) |
 
@@ -1202,7 +1202,7 @@ inputs. Each line meets the schema `vector-line` and omits `result`.
 
 | field | type | meaning |
 |---|---|---|
-| `input.binding` | array of objects | valid binding of `external-namespaces` (`[]` for the empty binding; element order has no meaning) |
+| `input.binding` | array of objects | valid binding of `external-namespaces` (`[]` for the empty binding; element order has no meaning; no two elements are equal) |
 | `input.binding[].namespace-name` | string | namespace name of a pair in `input.binding` |
 | `input.binding[].id-pattern` | string | ID pattern of that pair |
 | `input.text` | string | `text` of one or more lines starting with a tag line |
@@ -1242,7 +1242,9 @@ a collapsed reference link, a shortcut reference link, or an autolink of
 that Markdown document, each as CommonMark 0.31.2 defines it. An image
 of a Markdown document is an inline image or a reference image of that
 Markdown document, as CommonMark 0.31.2 defines it. An image is not a
-link.
+link. An autolink inside the link text of an inline link or reference
+link does not prevent that enclosing link from forming, matching the
+CommonMark 0.31.2 parsing algorithm.
 
 Each link starts at the 1-based character index of its opening `[` or
 `<` in the Markdown document. Each image starts at the 1-based character
@@ -1518,7 +1520,7 @@ schema `vector-line` and omits `result`.
 
 | field | type | meaning |
 |---|---|---|
-| `input.binding` | array of objects | valid binding of `external-namespaces` (`[]` for the empty binding; element order has no meaning) |
+| `input.binding` | array of objects | valid binding of `external-namespaces` (`[]` for the empty binding; element order has no meaning; no two elements are equal) |
 | `input.binding[].namespace-name` | string | namespace name of a pair in `input.binding` |
 | `input.binding[].id-pattern` | string | ID pattern of that pair |
 | `input.text` | string | input `text` whose Markdown document can hold links and images |
@@ -1657,7 +1659,7 @@ meets the schema `vector-line` and omits `result`.
 
 | field | type | meaning |
 |---|---|---|
-| `input.binding` | array of objects | valid binding of `external-namespaces` (`[]` for the empty binding; element order has no meaning) |
+| `input.binding` | array of objects | valid binding of `external-namespaces` (`[]` for the empty binding; element order has no meaning; no two elements are equal) |
 | `input.binding[].namespace-name` | string | namespace name of a pair in `input.binding` |
 | `input.binding[].id-pattern` | string | ID pattern of that pair |
 | `input.text` | string | `text` holding either one `citation` (`line-result` is `"valid"`, all remaining lines are its `continuation-line` lines, and the Markdown document holds no `link` or image) or no `tag-line` and one `inline-citation` (`link-result` is `"valid"`, and the Markdown document holds no other `link` or image) |
