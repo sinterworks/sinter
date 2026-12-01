@@ -564,25 +564,26 @@ return.
    file of *a* from the least boundary where the node slice of a body
    node of *a* starts to the greatest boundary where the node slice of
    a body node of *a* ends.
-3. Let *l* be the line of the text of the file of *a* that starts at or
-   before the start boundary of *r* and ends at or after the start
-   boundary of *r*.
-4. If every character of the slice of the text of the file of *a* from
-   the start boundary of *l* to the start boundary of *r* is a space
-   (U+0020) or a tab (U+0009), set *r* to the slice of the text of the
-   file of *a* from the start boundary of *l* to the end boundary of
-   *r*.
-5. Let *shared* be the margin of the sequence of the texts of the
+3. If a line of the text of the file of *a* starts at or before the
+   start boundary of *r* and ends at or after the start boundary of *r*,
+   then:
+   1. Let *l* be that line.
+   2. If every character of the slice of the text of the file of *a*
+      from the start boundary of *l* to the start boundary of *r* is a
+      space (U+0020) or a tab (U+0009), set *r* to the slice of the text
+      of the file of *a* from the start boundary of *l* to the end
+      boundary of *r*.
+4. Let *shared* be the margin of the sequence of the texts of the
    measured lines of *r*, in order.
-6. Let *c* be the empty text.
-7. For each *x* of the slice lines of *r*, in order:
+5. Let *c* be the empty text.
+6. For each *x* of the slice lines of *r*, in order:
    1. Let *t* be the text of *x* without any trailing spaces (U+0020)
       and tabs (U+0009).
    2. If *x* is a measured line of *r*, remove the first characters of
       *t*, as many characters as *shared* holds, from *t*.
    3. Append *t* to *c*.
    4. Append a line feed (U+000A) to *c*.
-8. Return *c*.
+7. Return *c*.
 
 A `comment-sequence` that holds at least one tagged `comment-node` and
 attaches (`attachment`) to an attachment target `a` has a **code
@@ -2690,13 +2691,14 @@ line object) when any of these conditions holds:
   withdrawn declared-item object in a `valid-object-file` of `.sinter/`,
   or a kept declared-item object in `kept-object-set` holds its own
   `name` key, supplying `{"kind":"name","name":n,"v":1}`;
-- an accepted `citation-entry` (`accepted-input`), a valid
-  `inline-citation` (`normalized-inline-text`, including one inside an
-  `example-block`), or a `vector-line` in a `vector-file` of the tree
-  writes that key (an expanded name for `name`, an exact pin `(n, l)` or
-  a vector line's `form-pin` for `pin`, an `external-ref` for `ext`, or
-  a `vector-selection` or a `vector-set` of the tree with each of its
-  groups for `vector-set` or `vector-group`).
+- an accepted `citation-entry` (`accepted-input`) outside every
+  `example-block`, a valid `inline-citation` (`normalized-inline-text`,
+  including one inside an `example-block`), or a `vector-line` in a
+  `vector-file` of the tree writes that key (an expanded name for
+  `name`, an exact pin `(n, l)` or a vector line's `form-pin` for `pin`,
+  an `external-ref` for `ext`, or a `vector-selection` or a `vector-set`
+  of the tree with each of its groups for `vector-set` or
+  `vector-group`).
 
 **Expanded name.** For an accepted `citation-entry` or valid
 `inline-citation` with `home-design` *h* (or none), its **expanded
@@ -3500,12 +3502,13 @@ ambiguous nor withheld by a missing part):
 A tree has these `tree-finding` values of the class `wrong-kind`:
 
 - When the source of the edge is a declared item (in text, in
-  `.sinter/`, or from a program's own store) or an `example` object,
-  when the canonical object of that source is not withheld: condition 1
-  produces one finding per distinct canonical edge
+  `.sinter/`, or from a program's own store) or an `example` object:
+  when the canonical object of that source is not withheld and condition
+  1 holds, one finding per distinct canonical edge
   `<source-content-id> <edge-kind> <target-content-id>`, with its
   `edge-finding-subject` and object edge location
-  (`edge-finding-subject`); condition 2 (in text only) produces one
+  (`edge-finding-subject`); when condition 2 holds (in text only,
+  whether or not the canonical object of that source is withheld), one
   finding whose subject is the `position-subject` of the
   `origin-position` of its citation entry or inline citation and whose
   location is the `slice-location` of the `origin` slice of that
@@ -3944,7 +3947,7 @@ ambiguous pin applies.
         conforming-program=v1, reject-invalid-inputs=v1,
         report-missing-parts=v1,
     },
-    files#path-set=v1,
+    files#{path=v1, path-set=v1},
     data-forms#{
         test-vector-set=v1, vector-line=v1, group-schema=v1,
         vector-meaning=v1,
@@ -3977,8 +3980,10 @@ and uses the encodings and shared `input` and `values` members of
 |---|---|---|
 | `input.file-readers` | array of arrays | one `path-set` string array per pair in `file-readers` order, each paired with reader `"markdown"` |
 
-All items and edges are from text or vector files, so `items[].at`,
-`items[].extent`, and `edges[].at` are always present.
+No key of `input.files` starts with `.sinter/` (two or more path
+segments with segment 1 equal to `.sinter`). All items and edges are
+from text or vector files, so `items[].at`, `items[].extent`, and
+`edges[].at` are always present.
 
 Invalid-input omission in `values`:
 
@@ -4060,10 +4065,12 @@ and uses the encodings and shared `input` and `values` members of
 
 A **name path** (`test-name`) is an array of own names in order, where
 each own name is an array of piece objects (`{"text": string}` for a
-text piece or `{"placeholder": string}` for a placeholder). References
-can use `{"test": k}` (1-based index in `values.tests`), and all items
-and edges are from text or vector files (`items[].at`,
-`items[].extent`, and `edges[].at` are always present).
+text piece or `{"placeholder": string}` for a placeholder). No key of
+`input.files` starts with `.sinter/` (two or more path segments with
+segment 1 equal to `.sinter`). References can use `{"test": k}`
+(1-based index in `values.tests`), and all items and edges are from text
+or vector files (`items[].at`, `items[].extent`, and `edges[].at` are
+always present).
 
 | field | type | meaning |
 |---|---|---|
@@ -4090,10 +4097,15 @@ and edges are from text or vector files (`items[].at`,
 In `nodes[]`, for every element and every later element, either the
 later element's `slice` lies within the earlier element's `slice` or
 the earlier element's `slice` ends at or before the later element's
-`slice` starts (`node-slice`, `parse-tree-order`). The input stands for
-every binding of `file-readers` whose pairs have those path sets,
-`"markdown"` readers, and valid packs with those comment sigils and
-foreign tag words that produce those `file-parse` results on those
+`slice` starts (`node-slice`, `parse-tree-order`). Under a valid
+`file-readers` binding, each pack reader's `parses` object holds no
+other key; under an invalid `file-readers` binding, each key of `parses`
+is a valid `path` mapped to a parse object. Each element of `nodes[]`
+carries at least one of `comment`, `body`, `decoration`, or `test`;
+`body` is non-empty; and `test` holds at least one own name. The input
+stands for every binding of `file-readers` whose pairs have those path
+sets, `"markdown"` readers, and valid packs with those comment sigils
+and foreign tag words that produce those `file-parse` results on those
 files.
 
 Invalid-input omission in `values`:
@@ -4138,7 +4150,10 @@ files and [give-tests](sinter:#give-tests=v1) with an empty
         group-schema=v1, vector-meaning=v1,
     },
     identifiers#external-namespaces=v1,
-    ontology#{object-withdrawal=v1, computed-identity=v1},
+    ontology#{
+        object-kind=v1, object-withdrawal=v1, declared-item=v1,
+        computed-identity=v1, content-id=v1,
+    },
     object-store#{
         tree-object-store=v1, store-file=v1,
         invalid-object-file-finding=v1,
@@ -4187,7 +4202,10 @@ declared items and unwithdrawn, unreplaced `.sinter/` declared items
 (omitting `at` and `extent` on stored items), and `values.edges[]`
 includes citation edges of stored `.sinter/` items (omitting `at` on
 stored edges, with edges that carry `at` sorted before edges without
-`at`).
+`at`). Every element of `input.kept-objects` is a canonical
+`line-object` of one of the twelve `declared-item` or
+`computed-identity` kinds that meets its row of `object-kind`, and no
+two elements share a `content-id`.
 
 Invalid-input omission in `values`:
 
