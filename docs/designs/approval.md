@@ -409,8 +409,8 @@ Neither group uses `needs`, and neither group uses `result`.
         vector-line=v1, canonical-byte-sequence=v1,
     },
     ontology#{
-        object=v1, content-id=v1, statement=v1, void-statement=v1,
-        parameter=v1, tree=v1,
+        object=v1, object-kind=v1, content-id=v1, statement=v1,
+        void-statement=v1, parameter=v1, tree=v1,
     },
     object-store#tree-object-store=v1,
     #{
@@ -427,8 +427,8 @@ with the optional `parameter` `persons`.
 
 | field | type | meaning |
 |---|---|---|
-| `input.judgments` | array of objects | canonical `"approval"` and `"decline"` `statement` objects (`line-object` with no `id` member; each `object`'s `content-id` comes from its `canonical-byte-sequence`), in an order that aligns with `values.accepted` |
-| `input.voids` | array of objects (optional) | canonical `"void"` `statement` objects (`void-statement`, `line-object` with no `id` member); absent when the store holds no `"void"` statement |
+| `input.judgments` | array of objects | canonical `"approval"` and `"decline"` `statement` objects (`line-object`s meeting their rows of `object-kind`, with no `id` member; each `object`'s `content-id` comes from its `canonical-byte-sequence`), in an order that aligns with `values.accepted` |
+| `input.voids` | array of objects (optional) | canonical `"void"` `statement` objects (`void-statement`, `line-object`s meeting their row of `object-kind`, with no `id` member); when absent, the object store holds no `"void"` statement |
 | `input.persons` | array of strings (optional) | distinct `text` strings in `code-point-order` forming a valid binding of `persons`; absent when `persons` is unbound |
 | `values.accepted` | array of booleans | one boolean per element of `input.judgments` in the same order: `true` when `judgment-acceptance-rule` holds in that tree, `false` otherwise |
 
@@ -463,8 +463,8 @@ accepted `"approval"` and on an unaccepted `"approval"` whose `revises`
         vector-line=v1, canonical-byte-sequence=v1,
     },
     ontology#{
-        object=v1, content-id=v1, declared-item=v1, statement=v1,
-        void-statement=v1, parameter=v1, tree=v1,
+        object=v1, object-kind=v1, content-id=v1, declared-item=v1,
+        statement=v1, void-statement=v1, parameter=v1, tree=v1,
     },
     object-store#tree-object-store=v1,
     ledger#{
@@ -485,8 +485,8 @@ with the optional `parameter` `persons`.
 
 | field | type | meaning |
 |---|---|---|
-| `input.judgments` | array of objects | canonical `"approval"` and `"decline"` `statement` objects (`line-object` with no `id` member; each `object`'s `content-id` comes from its `canonical-byte-sequence`) |
-| `input.voids` | array of objects (optional) | canonical `"void"` `statement` objects (`void-statement`, `line-object` with no `id` member); absent when the store holds no `"void"` statement |
+| `input.judgments` | array of objects | canonical `"approval"` and `"decline"` `statement` objects (`line-object`s meeting their rows of `object-kind`, with no `id` member; each `object`'s `content-id` comes from its `canonical-byte-sequence`) |
+| `input.voids` | array of objects (optional) | canonical `"void"` `statement` objects (`void-statement`, `line-object`s meeting their row of `object-kind`, with no `id` member); when absent, the object store holds no `"void"` statement |
 | `input.persons` | array of strings (optional) | distinct `text` strings in `code-point-order` forming a valid binding of `persons`; absent when `persons` is unbound |
 | `values.unaccepted` | array of strings | `content-id` values of the `"approval"` and `"decline"` statements in `input.judgments` for which `judgment-acceptance-rule` does not hold in that tree, each once in `code-point-order` |
 | `values.conflicts` | array of strings | `declared-item` `content-id` values for which `judgment-conflict` holds in that tree, each once in `code-point-order` |
