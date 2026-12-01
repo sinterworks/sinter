@@ -148,10 +148,13 @@ A `byte-sequence` (such as the report content of a `report-file`) is a
 hold:
 
 1. It is a well-formed XML document as XML 1.0 (Fifth Edition) defines
-   one.
-2. Its encoding is UTF-8 or UTF-16 as XML 1.0 (Fifth Edition) determines
-   entity encodings, comparing any encoding declaration name without
-   regard to ASCII letter case.
+   one; its `VersionNum`, when present, is `1.` followed by one or more
+   ASCII digits.
+2. Its encoding is UTF-8 or UTF-16 as Section 4.3.3 of XML 1.0 (Fifth
+   Edition) uses those names. A UTF-16 report starts with a byte order
+   mark. Any encoding declaration names `UTF-8` or `UTF-16` when
+   compared without regard to ASCII letter case, and never a related
+   encoding such as `UTF-16LE` or `UTF-16BE`.
 3. It contains no document type declaration.
 4. Its root element has the name `testsuites` or the name `testsuite`.
 
@@ -1283,7 +1286,7 @@ runner data for every match-table runner) producing the
 | `input.tests[].path` | string | valid `files#path` of the test's file |
 | `input.tests[].name` | array of strings | `test-name` of the test, one string per own name in order (each a single text piece) |
 | `input.tests[].suite` | boolean | `true` for a test suite `test-node`, `false` for a test case |
-| `input.tests[].suites` | array of integers | 0-based indices in `input.tests` of the tests that enclose (`enclosed-test`) this test |
+| `input.tests[].suites` | array of integers | distinct 0-based indices in `input.tests` of the `suite: true` tests in the same file that enclose (`enclosed-test`) this test (forming an acyclic, transitive enclosing relation) |
 | `input.imports[]` | array of objects | imports (`import`) of the `tree-evidence` |
 | `input.imports[].files[]` | array of objects | report files (`report-file`) of the import in order (1-based report-file numbers follow array position) |
 | `input.imports[].files[].hash` | string | `data-forms#hash` of the report content |
@@ -1293,7 +1296,7 @@ runner data for every match-table runner) producing the
 | `input.imports[].files[].results[].status` | string | `"pass"`, `"fail"`, `"error"`, or `"skip"` |
 | `input.imports[].files[].results[].file` | string (optional) | file of the test result, present only when the test result has a file |
 | `input.imports[].files[].results[].links` | array of integers | 0-based index in `input.tests` of one test whose path, name, and kind equal those of the `test-entry` of the result link, one index for each result link |
-| `input.imports[].narrowing` | array of 3-integer arrays (optional) | `[report-number, result-number, test-index]` triples (`import-narrowing`), with 1-based `report-number` and `result-number` and 0-based `test-index` in `input.tests`; absent when empty |
+| `input.imports[].narrowing` | array of 3-integer arrays (optional) | distinct `[report-number, result-number, test-index]` triples (`import-narrowing`), with 1-based `report-number` in `input.imports[].files`, 1-based `result-number`, and 0-based `test-index` in `input.tests`; absent when empty |
 | `input.test` | integer | 0-based index in `input.tests` of the target test |
 | `result` | string (optional) | `"passed"`, `"failed"`, or `"not run"` (`tree-outcome`) of `input.tests[input.test]` when it has a `tree-outcome`; absent when it has no `tree-outcome` |
 | `values.ambiguous` | boolean (optional) | `true` when `input.tests[input.test]` has an ambiguous result in the `tree-evidence` (`named-test`), `false` otherwise; absent (`values` is `{}`) when `result` is absent |
@@ -1552,8 +1555,7 @@ that tree under valid bindings of `file-readers`, `vector-files`,
 valid `tree-object-store`, and a valid `kept-object-set`. The tree has
 no other `verifies` edge (`verifies-edge`) and no other `vector-set`,
 and the `tree-outcome` of each `test` (when it has one) is given as an
-input. Each `json-value` object in `input` and `values` holds only the
-members listed in this table.
+input.
 
 | field | type | meaning |
 |---|---|---|
@@ -1567,7 +1569,7 @@ members listed in this table.
 | `input.edges[].cited.set` | string (optional) | `item-name` of the item of the `vector-set`; present when, and only when, `cited.kind` is `"group"` or `"set"` |
 | `input.edges[].cited.group` | string (optional) | name of the `conformance-vector-group`; present when, and only when, `cited.kind` is `"group"` |
 | `input.sets[]` | array of objects | `vector-set`s of the tree |
-| `input.sets[].name` | string | `item-name` of the `declared-item` of that `vector-set` |
+| `input.sets[].name` | string | `item-name` of the `declared-item` of that `vector-set` (distinct across `input.sets`) |
 | `input.sets[].in-force` | boolean | `true` when that `declared-item` is in the input set `S`; `false` otherwise |
 | `input.sets[].vectors[]` | array of objects | `conformance-vector`s of that `vector-set` |
 | `input.sets[].vectors[].group` | string | name of the `conformance-vector-group` of that `conformance-vector` |
