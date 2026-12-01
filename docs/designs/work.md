@@ -560,7 +560,7 @@ other acceptance result otherwise.
 @schema acceptance-vector=v1
 @cites {
     conformance#conforming-program=v1,
-    text#text=v1,
+    text#{text=v1, code-point-order=v1},
     data-forms#{
         canonical-byte-sequence=v1, group-schema=v1, line-object=v1,
         test-vector-set=v1, vector-line=v1, vector-meaning=v1,
@@ -595,7 +595,7 @@ sequence of candidate work `record`s (`input.candidates`).
 | `input.objects` | array of objects | canonical `object`s (`line-object` with no `id` member, meeting their rows of `ontology#object-kind`; each object's `content-id` derives from its `canonical-byte-sequence`) in the valid `tree-object-store` of `T` |
 | `input.candidates` | array of objects | candidate work `record` objects (`line-object` with no `id` member and `kind` equal to `"task-def"`, `"plan-def"`, `"done"`, `"abandoned"`, `"delivered"`, or `"progress"`) |
 | `input.log` | array of objects (optional) | canonical `observation` objects (`line-object` with no `id` member, meeting their rows of `ontology#object-kind`) on the `log-branch`; absent when the log branch holds no observations |
-| `input.persons` | array of strings or string (optional) | array of `text` strings forming a valid binding of `approval#persons`, or the string `"invalid"` representing an invalid binding of `approval#persons`; absent when `approval#persons` is unbound |
+| `input.persons` | array of strings or `"invalid"` (optional) | distinct `text` strings in `code-point-order` forming a valid binding of `approval#persons`, or `"invalid"` for an invalid binding; absent when `approval#persons` is unbound |
 | `values.accepted` | array of strings | one string per element of `input.candidates` in the same order: `"accepted"` when the applicable acceptance rule (`definition-acceptance-rule`, `work-judgment-acceptance-rule`, `delivered-acceptance-rule`, or `progress-acceptance-rule`) holds, `"not-accepted"` when that rule does not hold, or `"withheld"` when whether that rule holds is withheld under an invalid binding of `approval#persons` |
 
 The objects `input` and `values` hold only the members listed in this
@@ -644,15 +644,16 @@ person judged the work of a task finished.
     unaccepted-statement-finding=v1, statement-conflict-finding=v1,
 }
 @cites {
+    text#code-point-order=v1,
     ontology#{
         statement=v1, definition-statement=v1, judgment=v1,
-        observation=v1, conflict=v1, work-item-definition=v1,
+        observation=v1, conflict=v1, task=v1, work-item-definition=v1,
         content-id=v1, tree=v1,
     },
     object-store#tree-object-store=v1,
     approval#{persons=v1, listed-person=v1},
     #{
-        work-item-id=v1, definition-acceptance-rule=v1,
+        work-item-id=v1, task-scope=v1, definition-acceptance-rule=v1,
         work-judgment-acceptance-rule=v1, delivered-acceptance-rule=v1,
     },
 }
@@ -672,11 +673,16 @@ For `ledger#statement-conflict-finding`, a `tree` `T` whose
 each `conflict` of work `definition-statement`s (`"task-def"` or
 `"plan-def"`, with the work-item ID (`work-item-id`) as subject), each
 conflict of latest counting `"done"` and `"abandoned"` `judgment`s of
-one task definition `D` (`work-item-definition`), and each conflict of a
-completing `"delivered"` `observation` of `D` that decides a state in
-`T` (`delivered-acceptance-rule`) with one or more latest counting
-`"abandoned"` judgments of `D` (with the `content-id` of `D` as subject,
-as `ledger#statement-conflict-finding` defines). When whether such a
+one definition unit `U` of a `task` (`conflict`,
+`work-item-definition`), and each conflict of a completing `"delivered"`
+`observation` of a statement in `U` that decides a state in `T`
+(`delivered-acceptance-rule`) with one or more latest counting
+`"abandoned"` judgments of `U`. As `ledger#statement-conflict-finding`
+defines, the subject of a conflict on a `task`'s definition unit `U` is
+the smallest `content-id` in `code-point-order` among the definition
+statements in `U` (which is the `content-id` of the canonical latest
+definition under `task-scope` when `U` holds the agreeing latest
+counting definition statements of that task). When whether such a
 conflict exists is withheld under `ontology#conflict`,
 `ontology#observation`, or `approval#listed-person`, whether `T` has
 that finding is withheld.
@@ -1279,7 +1285,7 @@ a git repository holding its ledger objects and history objects
 | `input.objects` | array of objects | canonical store `object`s (`line-object`s with no `id` member; each object's `content-id` derives from its `canonical-byte-sequence`) of `T` |
 | `input.log` | array of objects | canonical `observation` objects (`line-object`s with no `id` member) of the valid, intact log branch |
 | `input.kept` | array of objects (optional) | canonical kept `object`s (`kept-object-set`, `line-object`s with no `id` member); absent when empty |
-| `input.persons` | array of strings or `"invalid"` (optional) | distinct `text` strings forming a valid binding of `approval#persons`, or `"invalid"` for an invalid binding; absent when `approval#persons` is unbound |
+| `input.persons` | array of strings or `"invalid"` (optional) | distinct `text` strings in `code-point-order` forming a valid binding of `approval#persons`, or `"invalid"` for an invalid binding; absent when `approval#persons` is unbound |
 | `input.tasks` | array of strings | distinct queried task IDs (`work-item-id`) |
 | `input.plans` | array of strings | distinct queried plan IDs (`work-item-id`) |
 | `input.requirements` | array of objects | one object per `declared-item` of the kind requirement of `T` (in either `encoding`) |
@@ -1707,7 +1713,11 @@ The objects `input`, `input.tree`, each element of `input.tree.edges`,
 `values.findings.promise-outside-paths`, and each `location` object
 hold only the members listed for them in this table; canonical objects
 in `input.objects`, `input.log`, and `input.kept` hold their own
-canonical members under `object-kind`.
+canonical members under `object-kind`. No promise edge of a scope object
+in `input.objects` targets a `"name"` or `"req"` object that neither
+`input.objects` nor `input.kept` holds while an element of
+`input.tree.edges` has `req` equal to the name of that target or has
+`target-id` equal to that target.
 
 When a `conforming-program` returns the findings of `T` of either class
 named in `values.findings` under `give-promise-findings`, the program
@@ -2397,7 +2407,11 @@ The `json-value` objects `input`, `input.tree`, each element of
 `values.findings.promise-outside-paths`, and each `location` hold only
 the members listed in this table, while each canonical object inside
 `input.objects`, `input.log`, and `input.kept` holds the members defined
-by `ontology#object-kind`. When a conforming program returns findings of
+by `ontology#object-kind`. No promise edge of a scope object in
+`input.objects` targets a `"name"` or `"req"` object that neither
+`input.objects` nor `input.kept` holds while an element of
+`input.tree.edges` has `req` equal to the name of that target or has
+`target-id` equal to that target. When a conforming program returns findings of
 any `finding-class` named in `values.findings`, it returns one
 `tree-finding` for each element of that member (with that `location` for
 `promise-outside-paths`, and no location for the other three classes)
@@ -2483,8 +2497,8 @@ and undisturbed repository reads.
 | `lines[].pins[]` | array of objects | citation pins (`repin-only-file`) on that line in start-boundary order of their pin slices: `{start, end}` (and `matches-current` in `head` only), where `start` and `end` are non-negative integer boundaries (`slice`) of the pin slice in `text`, and `matches-current` is `true` when the edge of that citation pin has a cited item in `H` whose current revision (`item-revision`) equals the text of that pin slice, and `false` otherwise |
 | `values.findings.malformed-delivery` | array of strings | `finding-subject` values of all `malformed-delivery-finding` findings of `H`, in `code-point-order` |
 | `values.findings.stale-delivery` | array of strings | `finding-subject` values of all `stale-delivery-finding` findings of `H`, in `code-point-order` |
-| `values.findings.delivery-without-change` | array of strings (optional) | present when, and only when, `input.commits` and `input.changed-files` are both present: task-ID `finding-subject` values of all `delivery-without-change-finding` findings of `H`, in `code-point-order` |
-| `values.findings.unplanned-change[]` | array of objects (optional) | present when, and only when, `input.commits` and `input.changed-files` are both present: `unplanned-change-finding` findings of `H`, in `code-point-order` of `subject` |
+| `values.findings.delivery-without-change` | array of strings (optional) | present when, and only when, `input.changed-files` is present: task-ID `finding-subject` values of all `delivery-without-change-finding` findings of `H`, in `code-point-order` |
+| `values.findings.unplanned-change[]` | array of objects (optional) | present when, and only when, `input.changed-files` is present: `unplanned-change-finding` findings of `H`, in `code-point-order` of `subject` |
 | `values.findings.unplanned-change[].subject` | string | `path-finding-subject` text |
 | `values.findings.unplanned-change[].has-location` | boolean | `true` when the finding has the `location` `path` alone with no span, `false` when it has no location |
 | `values.no-base` | boolean | `true` when `input.changed-files` is absent, `false` otherwise |
@@ -3078,7 +3092,7 @@ must make no append or update to the `log-branch`
         observation=v1, parameter=v1, suspect-edge=v1, tree=v1,
     },
     packs#{runner-settings=v1, test-runner=v1},
-    text#{code-point-order=v1, position=v1, span=v1},
+    text#{code-point-order=v1, position=v1, span=v1, text=v1},
     #{
         append-delivered-observations=v1, commit-object-name=v1,
         git-identity=v1, job-range=v1, reject-invalid-job-run=v1,
@@ -3098,7 +3112,7 @@ read repository (`job-range`) and `H` is its `default-branch-commit`.
 | field | type | meaning |
 |---|---|---|
 | `input.bindings` | object | ten boolean members for the `parameter`s `agent-markers`, `default-branch-name`, `external-namespaces`, `file-readers`, `job-markers`, `ledger-remote`, `log-branch-name`, `persons`, `runner-settings`, and `vector-files`: `true` when valid and `false` when invalid (`validate-bindings` for `external-namespaces`; `true` also covers unbound `approval#persons`; `false` for `runner-settings` means `H` has evidence and a `report-file` of an `import` has a `test-runner` with an invalid binding) |
-| `input.persons` | array of strings (optional) | valid binding of `approval#persons`; omitted when unbound or invalid |
+| `input.persons` | array of strings (optional) | distinct `text` strings in `code-point-order` forming a valid binding of `approval#persons`; omitted when unbound or invalid |
 | `input.log` | string or object | `"missing-objects"` when `R′` lacks its log-branch objects; `"broken-or-newer"` when `R′` holds them and the `log-branch` is broken, newer (`ledger-validity`), or not intact (`intact-history`); otherwise `{"observations": [...], "kept": [...]}` holding stored `observation`s in `seq` order and kept `object`s (`stored-ledger`), both empty when missing |
 | `input.commits[]` | array of objects | one object per `commit` of `R′` |
 | `input.commits[].id` | string | `commit-object-name` of the commit |
@@ -3107,8 +3121,8 @@ read repository (`job-range`) and `H` is its `default-branch-commit`.
 | `input.commits[].text` | string (optional) | `message-text` of the commit; omitted when the message has no text |
 | `input.commits[].missing-tree` | boolean (optional) | `true` when `R′` does not hold the tree objects of the commit |
 | `input.commits[].store` | array of objects or `"invalid"` (optional) | canonical objects of the commit tree's `tree-object-store`, or `"invalid"` when invalid; when omitted, equal to `input.tree.store` |
-| `input.default-branch` | string (optional) | `commit-object-name` of `H`; omitted when the default branch of `R′` has no commit |
-| `input.tree` | object (optional) | summary of the tree of `H`; omitted when `default-branch` is omitted or `R′` lacks the tree objects of `H` |
+| `input.default-branch` | string (optional) | `commit-object-name` of `H` (naming the `id` of an element of `input.commits` when present); omitted when the default branch of `R′` has no commit |
+| `input.tree` | object (optional) | summary of the tree of `H`; omitted when, and only when, `default-branch` is omitted or `input.commits` marks `H` with `missing-tree: true` |
 | `input.tree.has-evidence` | boolean | `true` when the tree of `H` has `tree-evidence`, `false` otherwise |
 | `input.tree.edges[]` | array of objects | edge summaries of the tree of `H` |
 | `input.tree.edges[].kind` | string | `"satisfies"` or `"verifies"` |
