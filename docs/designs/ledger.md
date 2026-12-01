@@ -1171,14 +1171,16 @@ stating that the writer did not see a newer statement, and any
 
 @atom statement-conflict-finding=v1
 @cites {
+    text#code-point-order=v1,
     findings#{
         finding-part=v1, finding-subject=v1, message=v1, location=v1,
         mark=v1, related-message=v1, fix=v1, ackable-finding=v1,
     },
     ontology#{
         finding-class=v1, tree=v1, conflict=v1, topic=v1, content-id=v1,
-        declared-item=v1, work-item=v1, work-item-definition=v1,
-        definition-statement=v1, judgment=v1, observation=v1,
+        declared-item=v1, work-item=v1, task=v1,
+        work-item-definition=v1, definition-statement=v1, judgment=v1,
+        observation=v1,
     },
     object-store#tree-object-store=v1,
     #stored-ledger=v1,
@@ -1195,12 +1197,14 @@ Each finding has tree `T`, finding class `statement-conflict`, subject
 for a conflict of `judgment`s of a `declared-item` object `O`, the
 content ID of `O`; for a conflict of `definition-statement`s of a
 `work-item` `W`, the content ID of `W`; and for a conflict of `"done"`
-and `"abandoned"` judgments of a task definition `D`
-(`work-item-definition`), or of a completing `"delivered"` `observation`
-of `D` and one or more latest `"abandoned"` judgments of `D`, the
-content ID of `D` — no `location`, no `mark`, no `fix`, is not ackable
-(`ackable-finding`), a `message` stating what is in conflict, and any
-`related-message` values that the program returns (`finding-part`).
+and `"abandoned"` judgments of a definition unit `U` of a `task`
+(`conflict`), or of a completing `"delivered"` `observation` of a
+statement in `U` and one or more latest `"abandoned"` judgments of `U`,
+the smallest `content-id` in `text#code-point-order` among the
+definition statements in `U` — no `location`, no `mark`, no `fix`, is
+not ackable (`ackable-finding`), a `message` stating what is in
+conflict, and any `related-message` values that the program returns
+(`finding-part`).
 
 ### Returning store-entry findings
 
