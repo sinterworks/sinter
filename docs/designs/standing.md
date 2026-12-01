@@ -1045,16 +1045,21 @@ has one or more `successor`s.
 | `values.edit-sets[].slices` | array of objects | one or more `slice` objects (`from` and `to` boundaries in `input.text`, in increasing numerical order of `from`) bounding every edit of that edit set |
 
 Each object in `input` and `values` holds only the members listed in
-this table. When `values.fix-allowed` is `false`, a `conforming-program`
-returns no fix for the `retired` finding. When `values.fix-allowed` is
-`true`, returning a fix is optional; any fix that a conforming program
-returns holds one `edit-set` per element of `values.edit-sets` in the
-same order, edits only `path` within the slices of `slices`, produces in
-its edited tree the replacement edge `E'` to `successor` (for every
-vector line of the group in the `test-vector-set` when `origin-kind` is
-`"vector-line"`, pinned with `label` when `pinned` is `true` and
-unpinned otherwise), and keeps every other edge of the `citation`
-(`citation-entry`).
+this table. When `input.origin-kind` is `"inline-citation"`,
+`input.edge-kind` is `"cites"`. When `input.origin-kind` is
+`"vector-line"`, `input.edge-kind` is `"cites"`, `input.pinned` is
+`true`, `input.text` is a `test-vector-set`, `input.slice` is the form
+slice (`tree-edge`) of a vector line of `input.text`, and each element
+of `input.successors` has `kind` `"schema"`. When `values.fix-allowed`
+is `false`, a `conforming-program` returns no fix for the `retired`
+finding. When `values.fix-allowed` is `true`, returning a fix is
+optional; any fix that a conforming program returns holds one `edit-set`
+per element of `values.edit-sets` in the same order, edits only `path`
+within the slices of `slices`, produces in its edited tree the
+replacement edge `E'` to `successor` (for every vector line of the group
+in the `test-vector-set` when `origin-kind` is `"vector-line"`, pinned
+with `label` when `pinned` is `true` and unpinned otherwise), and keeps
+every other edge of the `citation` (`citation-entry`).
 
 @example Sample lines testing
 [limit-retired-fix-edit-sets](sinter:#limit-retired-fix-edit-sets=v1) on
