@@ -5,7 +5,7 @@
 @design revisions=v1
 @cites {
     conformance=v1, text=v1, identifiers=v1, files=v1, data-forms=v1,
-    ontology=v1, object-store=v1, changes=v1, findings=v1,
+    ontology=v1, object-store=v1, changes=v1, findings=v1, ledger=v1,
     documents=v1,
 }
 Revision checks compare declared items between a tree and a base tree to flag altered items with unchanged revision labels, compare commit changes against their change bases, and flag pinned citation edges that no longer match a current declared item.
@@ -297,14 +297,15 @@ its `base-item` in `B` already hold their `canonical-object`s.
     data-forms#vector-line=v1,
     ontology#{
         finding-class=v1, tree=v1, parameter=v1, edge=v1,
-        suspect-edge=v1, declared-item=v1, computed-identity=v1,
-        test=v1, site=v1,
+        pinned-edge=v1, suspect-edge=v1, declared-item=v1,
+        computed-identity=v1, test=v1, site=v1,
     },
     object-store#tree-object-store=v1,
+    ledger#accepted-record=v1,
     documents#{
         file-readers=v1, vector-files=v1, kept-object-set=v1,
         example-block=v1, canonical-target=v1, canonical-object=v1,
-        tree-finding=v1,
+        tree-edge=v1, tree-finding=v1,
     },
     #suspect-finding=v1,
 }
@@ -334,19 +335,28 @@ A `suspect` finding for an edge needs (`dependence`,
 `canonical-target`, including a stored `pin:` edge in `.sinter/` whose
 `pin` `computed-identity` object no input of the run supplies under
 `tree-object-store` or whose resolution under `canonical-target` is a
-missing part) when, and only when, one of these three conditions holds:
+missing part, or a non-identity content ID whose target is withdrawn and
+absent from the text encoding under `ontology#edge` and `tree-edge`)
+when, and only when, one of these three conditions holds:
 
 - the target of that edge is that missing part;
 - the source of that edge is a `declared-item` or an `example` object
   (`example-block`) whose `canonical-object` that missing part
   withholds; or
 - deciding whether that edge is suspect (`suspect-edge`) needs a
-  `canonical-object` that that missing part withholds.
+  `canonical-object` that that missing part withholds: for a
+  `pinned-edge` whose target object has the name `n`, deciding whether
+  that edge is suspect needs the `canonical-object` of every declared
+  item of name `n` in that tree, so when any declared item of name `n`
+  in that tree has a withheld `canonical-object`, no `suspect` finding
+  is returned for that edge.
 
-When another input of the run supplies a `computed-identity` object that
-no file of `.sinter/` holds, a conforming program must withhold no
-`suspect` finding because that file is absent (`tree-object-store`,
-`canonical-target`).
+For `ledger#accepted-record`, the universe `U` for a `suspect` finding
+holds the objects of that tree and of the log branch, and never the
+object store of a base tree. When another input of the run supplies a
+`computed-identity` object that no file of `.sinter/` holds, a
+conforming program must withhold no `suspect` finding because that file
+is absent (`tree-object-store`, `canonical-target`).
 
 ### Comparing a commit change with its change base
 
@@ -404,11 +414,12 @@ that `h` has no `change-base` (`reject-invalid-inputs`).
     },
     identifiers#{external-namespaces=v1, slug=v1},
     ontology#{
-        tree=v1, finding-class=v1, object=v1, declared-item=v1,
-        computed-identity=v1, object-withdrawal=v1,
+        tree=v1, finding-class=v1, object=v1, content-id=v1,
+        declared-item=v1, computed-identity=v1, object-withdrawal=v1,
     },
     object-store#tree-object-store=v1,
     findings#{finding-subject=v1, location=v1},
+    ledger#accepted-record=v1,
     documents#{
         file-readers=v1, vector-files=v1, kept-object-set=v1,
         tree-finding=v1,
@@ -425,18 +436,24 @@ that `h` has no `change-base` (`reject-invalid-inputs`).
 a `test-vector-set` of `vector-line` entries whose meaning follows
 `vector-meaning`. Group `trees` omits `result`, uses no `needs`, and
 stands for trees in which no list of persons is bound
-(`object-withdrawal`). The `json-value` objects `input`, `values`, each
-element of `values.findings`, and each `location` hold only the members
-listed in this table, and each JSON string represents a `text`.
+(`object-withdrawal`). For `ledger#accepted-record`, `input.kept`
+supplies the log-branch objects in `U`; the valid `tree-object-store` of
+`input.base` enters `U` only when evaluating `input.tree` for
+`needs-revision` (never for `suspect` on `input.tree`, and `input.tree`
+never enters `U` for `input.base`). Each tree's `computed-identity`
+objects come only from that tree and `input.kept`. The `json-value`
+objects `input`, `values`, each element of `values.findings`, and each
+`location` hold only the members listed in this table, and each JSON
+string represents a `text`.
 
 | field | type | meaning |
 |---|---|---|
 | `input.base` | object | base `tree`: maps each file's valid `path` to its content `byte-sequence`, as its `utf-8-text` string when `valid-utf-8` or `{"bytes": "<hex-text>"}` otherwise |
 | `input.tree` | object | target `tree`, encoded in the same form as `input.base` |
 | `input.file-readers` | array of arrays | binding of `file-readers` in pair order: each element is one `path-set` string array paired with reader `"markdown"` |
-| `input.external-namespaces` | array of objects | binding of `external-namespaces` (order has no meaning): each element holds `namespace-name` and `id-pattern` strings |
+| `input.external-namespaces` | array of objects | binding of `external-namespaces` (order has no meaning; no two elements are equal): each element holds `namespace-name` and `id-pattern` strings |
 | `input.vector-files` | object (optional) | binding of `vector-files`: maps target name strings to file path strings; defaults to `{}` when absent |
-| `input.kept` | array of `line-object` (optional) | `kept-object-set` of valid canonical `object`s (`declared-item` and `computed-identity`, order has no meaning); defaults to empty when absent |
+| `input.kept` | array of `line-object` (optional) | `kept-object-set` of valid canonical `object`s (`declared-item` and `computed-identity`, order has no meaning; no two elements have the same `content-id`); defaults to empty when absent |
 | `values.findings[]` | array of objects (optional) | present when `file-readers`, `external-namespaces`, and the `tree-object-store` of `input.tree` are valid; absent (`values` is `{}`) when any of those three is invalid; sorted in `code-point-order` of `class` then `subject` |
 | `values.findings[].class` | string | `finding-class` `slug`: `"needs-revision"` or `"suspect"` |
 | `values.findings[].subject` | string | `finding-subject` text |
