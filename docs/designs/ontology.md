@@ -1189,18 +1189,35 @@ revision that never merged into the default branch, or to a kept object
 withdrawn by a counting void under `object-withdrawal`), `(n, l)` is a
 missing part (`conformance#report-missing-parts`).
 
-A pin **lies on a cycle of the tree's own objects** when a cycle passes
-through that pin's arrow in the directed graph whose nodes are the
-declared items of the tree and whose arrows are:
+A pin from a declared item `u` targeting `(n, l)` **lies on a cycle of
+the tree's own objects** when at least one declared item `v` of the tree
+with name `n` and label `l` can reach `u` (including `u = v`, a cycle of
+length 1) in the directed graph whose nodes are the declared items of
+the tree (in the text encoding and in valid files of `.sinter/` of the
+tree) and whose arrows are:
 
-- every `items` edge between declared items of the tree; and
-- every exact pin between declared items of the tree whose label equals
-  the current revision of the target declared item in that tree,
-  directed from the item in which the pin stands to the item of its name
-  (including a text citation written by a `pin:` content ID whose
-  `"pin"` object an input holds).
+- from each `spec` in the text encoding to each declared item in the
+  text encoding that belongs to that `spec` (`containment`), and from
+  each `spec` stored in `.sinter/` of the tree to each declared item
+  stored in `.sinter/` of the tree whose content ID is the `to` of one
+  of that `spec`'s `items` edges;
+- from each declared item `u` in the text encoding to each declared item
+  `v` of the tree whose name is `n` and whose label is `l`, whenever `u`
+  holds an exact pin `(n, l)` or holds a text citation or valid inline
+  citation written by a `pin:` content ID whose `"pin"` object `(n, l)`
+  an input holds;
+- from each declared item `u` stored in `.sinter/` of the tree to each
+  declared item `v` stored in `.sinter/` of the tree whose content ID is
+  the `to` of a citation edge of `u`, and from each declared item `u`
+  stored in `.sinter/` of the tree to each declared item `v` of the tree
+  whose name is `n` and whose label is `l` when a citation edge of `u`
+  has `to` equal to a `pin:` content ID whose `"pin"` object `(n, l)` an
+  input holds.
 
-An `items` edge always keeps its exact target.
+An `items` edge always keeps its exact target. An `"example"` object is
+uncitable and is not a declared item, so a citation that stands in an
+`"example"` object (`edge-source`) has no declared-item source and never
+lies on a cycle of the tree's own objects.
 
 In canonical form, each target of a citation edge is a content ID:
 
@@ -1247,9 +1264,10 @@ In canonical form, each target of a citation edge is a content ID:
   non-computed-identity object kind, the citation resolves to the object
   with that content ID in the tree when that object is not withdrawn in
   that tree (`object-withdrawal`), and otherwise to the unwithdrawn kept
-  object with that content ID on the log branch; a citation whose target
-  is no object of the text encoding of that tree and is withdrawn in
-  that tree (`object-withdrawal`) is a missing part.
+  object with that content ID on the log branch; when a citation's
+  target is no object of the text encoding of that tree and is withdrawn
+  in that tree (`object-withdrawal`), resolving that citation is a
+  missing part.
 
 The **cited item** of a citation edge in a tree is one item or object,
 or none:
@@ -1678,9 +1696,9 @@ carries out. A plan definition names each carried-out item with a
 identity object or the content ID of an exact `"design"`, `"spec"`, or
 `"req"` object. When a `carries-out` edge names an exact `"design"`,
 `"spec"`, or `"req"` object by its content ID, that edge carries out the
-item with that target object's member `name`; when no input holds that
-exact object, that edge has no name, and each result that needs that
-edge lacks it.
+item with that target object's member `name`. When no input holds the
+object that a `carries-out` edge names by its content ID, that edge has
+no name, and each result that needs that edge lacks it.
 
 Each alteration of a definition produces a new definition. The **plan of
 a work item in a definition** is the plan, or none, that the definition
@@ -1867,7 +1885,7 @@ judgment is one of these four kinds of statement:
 
 @term observation=v1
 @cites {
-    conformance#design=v1,
+    conformance#{design=v1, input=v1, report-missing-parts=v1},
     #{
         record=v1, job=v1, delivery-line=v1, promise=v1, task=v1,
         scope-object=v1, work-item-definition=v1,
@@ -1902,6 +1920,13 @@ current definition at the landing commit names with `scoped-by`, the
 `"delivered"` observation holds no `observes` edge and no
 `kept-satisfies` or `kept-verifies` edge.
 
+A `kept-satisfies` or `kept-verifies` edge of a `"delivered"`
+observation is **readable** in a tree when an input holds the
+requirement object that the edge names and no counting void in that tree
+(`object-withdrawal`) withdraws that requirement object. Otherwise (when
+no input holds that requirement object, or when a counting void in that
+tree withdraws it), that edge is **unreadable** in that tree.
+
 When no counting void in a tree (`object-withdrawal`) withdraws the
 `"scope"` object that a task definition `D` names with `scoped-by`, a
 `"delivered"` observation **completes `D`** in that tree (is a
@@ -1915,9 +1940,30 @@ five conditions hold:
 4. the member `hash` of the `"delivered"` observation is the first six
    hex digits of the content hash of the `"scope"` object that `D` names
    with `scoped-by`;
-5. for each promise of `D`, the `"delivered"` observation holds a
-   matching `kept-satisfies` or `kept-verifies` edge to a requirement
-   object whose name is the name of that promise.
+5. every promise of `D` has a name (`promise`), and for each promise of
+   `D`, the `"delivered"` observation holds a matching readable
+   `kept-satisfies` or `kept-verifies` edge to a requirement object
+   whose name is the name of that promise.
+
+When no counting void in a tree withdraws the `"scope"` object of `D`
+and a `"delivered"` observation meets the first four conditions, these
+three cases decide whether that `"delivered"` observation completes `D`
+in that tree:
+
+1. If some promise of `D` that has a name has no matching readable
+   `kept-satisfies` or `kept-verifies` edge on that `"delivered"`
+   observation and that `"delivered"` observation holds no unreadable
+   edge of the kind that matches that promise, the `"delivered"`
+   observation does not complete `D` in that tree.
+2. Otherwise, if some promise of `D` has no name because no input holds
+   its target object (`promise`, `conformance#input`,
+   `conformance#report-missing-parts`), or if some promise of `D` that
+   has a name has no matching readable edge on that `"delivered"`
+   observation, whether that `"delivered"` observation completes `D` in
+   that tree is withheld (the observation neither completes `D` nor
+   fails to complete `D` in that tree).
+3. Otherwise, condition 5 holds and the `"delivered"` observation
+   completes `D` in that tree.
 
 When a counting void in that tree withdraws the `"scope"` object that
 `D` names with `scoped-by`, the `"delivered"` observation does not
@@ -2093,7 +2139,8 @@ latest statement.
 @cites #{
     topic=v1, statement=v1, definition-statement=v1, judgment=v1,
     void-statement=v1, observation=v1, work-item-definition=v1,
-    declared-item=v1, work-item=v1, scope-object=v1, edge=v1, tree=v1,
+    declared-item=v1, work-item=v1, task=v1, scope-object=v1,
+    content-id=v1, edge=v1, tree=v1,
 }
 
 Two or more latest statements of one group of statements of a topic
@@ -2102,62 +2149,80 @@ Two or more latest statements of one group of statements of a topic
 - two `"approval"` judgments of the same declared-item object agree;
 - two `"decline"` judgments of the same declared-item object agree;
 - two definition statements of one work item agree when they record the
-  same definition (equal display name, equal scope object or carried-out
-  items, equal plan, equal waits, and equal external item), whoever
-  wrote them;
-- two `"done"` judgments that judge the same task definition agree;
-- two `"abandoned"` judgments that judge the same work-item definition
-  agree.
+  same definition, whoever wrote them:
+  - for two `"task-def"` statements: equal `name`, equal `scoped-by`
+    target content ID, equal `part-of` target content ID (or none),
+    equal set of `waits-for` target content IDs, and equal `tracks`
+    target content ID (or none);
+  - for two `"plan-def"` statements: equal `name`, equal `part-of`
+    target content ID (or none), equal set of `waits-for` target
+    content IDs, and equal set of `carries-out` target content IDs;
+- two `"done"` judgments of one task agree when they judge the same
+  definition unit (defined below);
+- two `"abandoned"` judgments of one work item agree when they judge the
+  same definition unit (defined below).
 
-Latest `"done"` and `"abandoned"` judgments of one work item that judge
-different definitions neither agree nor conflict; each judgment decides
-only for the definition that it judges.
+For judgments and `"delivered"` observations of one work item, when at
+least one latest counting definition statement of that work item exists
+and all latest counting definition statements of that work item agree,
+those agreeing latest counting definition statements form one
+**definition unit** (a judgment whose `judges` edge names any of those
+statements judges that definition unit, and a `"delivered"` observation
+whose `observes` edge names any of those statements observes that
+definition unit). Any other definition statement (a replaced definition
+statement, or one of two or more conflicting latest counting definition
+statements) forms a definition unit of its own, matched by its content
+ID alone. Latest `"done"` and `"abandoned"` judgments of one work item
+that judge different definition units neither agree nor conflict; each
+judgment decides only for the definition unit that it judges.
 
 A **conflict** exists in a tree in either of these two cases:
 
 - two or more latest statements of one group of statements of a topic
   neither agree nor fall under the rule for judgments of different
-  definitions (an `"approval"` judgment and a `"decline"` judgment of
-  the same declared-item object; two latest definition statements of one
-  work item that record different definitions; or a `"done"` judgment
-  and an `"abandoned"` judgment that are both latest for the same task
-  definition);
-- a completing `"delivered"` observation of a task definition `D` that
-  decides a state in that tree and any latest counting `"abandoned"`
-  judgment that judges `D` both exist (whether or not a `"done"`
-  judgment also judges `D`).
+  definition units (an `"approval"` judgment and a `"decline"` judgment
+  of the same declared-item object; two latest definition statements of
+  one work item that record different definitions; or a `"done"`
+  judgment and an `"abandoned"` judgment that are both latest for the
+  same definition unit of a task);
+- a completing `"delivered"` observation of a definition statement in a
+  definition unit `U` of a task that decides a state in that tree and
+  any latest counting `"abandoned"` judgment that judges `U` both exist
+  (whether or not a `"done"` judgment also judges `U`).
 
-When a `"delivered"` observation of a task definition `D` has whether it
-completes `D` in that tree withheld (`observation`) and at least one
-latest counting `"abandoned"` judgment judges `D`, whether the second
-case of conflict holds for `D` in that tree is withheld (and when no
-conflict holds for those judgments under the first case, whether a
-conflict exists for those judgments in that tree is withheld).
+When a `"delivered"` observation of a definition statement in a
+definition unit `U` of a task has whether it completes that definition
+statement in that tree withheld (`observation`) and at least one latest
+counting `"abandoned"` judgment judges `U`, whether the second case of
+conflict holds for `U` in that tree is withheld (and when no conflict
+holds for those judgments under the first case, whether a conflict
+exists for those judgments in that tree is withheld).
 
 A conflict decides nothing: no latest statement that takes part in a
 conflict decides a state. One new counting statement of the group whose
 `revises` edges name every latest statement that takes part in the
-conflict settles a conflict of statements. For a conflict between a
-completing `"delivered"` observation of `D` and one or more latest
-`"abandoned"` judgments of `D`, any of these settles the conflict: a
-`"done"` judgment whose `revises` edges name every latest `"abandoned"`
-judgment of `D`, a counting void for each latest `"abandoned"` judgment
-of `D`, or a counting void that withdraws the `"delivered"` observation.
+conflict settles a conflict of statements. For a conflict between one or
+more completing `"delivered"` observations of a definition unit `U` and
+one or more latest `"abandoned"` judgments of `U`, any of these settles
+the conflict: a `"done"` judgment whose `revises` edges name every
+latest `"abandoned"` judgment of `U`, a counting void for each latest
+`"abandoned"` judgment of `U`, or a counting void for each such
+completing `"delivered"` observation of `U`.
 
-@example Suppose a task has two
-[definition statements](sinter:#definition-statement=v1) `D1` and `D2`.
-In the task's judgment group ([topic](sinter:#topic=v1)), a latest
-counting `"abandoned"` [judgment](sinter:#judgment=v1) judging `D1` and
-a latest counting `"done"` judgment judging `D2` judge different
-definitions, so they neither agree nor conflict. In another tree where
-the only latest judgment judging `D2` is a counting `"abandoned"`
-judgment, a completing `"delivered"`
-[observation](sinter:#observation=v1) of `D2` that decides a state in
-that tree conflicts with that judgment; writing a `"done"` judgment
-whose `revises` edge names that `"abandoned"` judgment, or writing a
-counting [void statement](sinter:#void-statement=v1) withdrawing either
-the `"abandoned"` judgment or the `"delivered"` observation, settles the
-conflict.
+@example Suppose a task has an earlier replaced
+[definition statement](sinter:#definition-statement=v1) `D1` and a newer
+definition statement `D2` that replaces `D1`. In the task's judgment
+group ([topic](sinter:#topic=v1)), a latest counting `"abandoned"`
+[judgment](sinter:#judgment=v1) judging `D1` and a latest counting
+`"done"` judgment judging `D2` judge different definition units, so they
+neither agree nor conflict. In another tree where the only latest
+judgment judging `D2` is a counting `"abandoned"` judgment, a completing
+`"delivered"` [observation](sinter:#observation=v1) of `D2` that decides
+a state in that tree conflicts with that judgment; writing a `"done"`
+judgment whose `revises` edge names that `"abandoned"` judgment, or
+writing a counting [void statement](sinter:#void-statement=v1)
+withdrawing either the `"abandoned"` judgment or the `"delivered"`
+observation, settles the conflict.
 
 ### Writing judgments and voids only for persons
 
@@ -2214,45 +2279,50 @@ each plan, and the state of each task and each plan:
    exists in a tree, each plan that has a current definition, that is
    not abandoned, and that has no part that is not done has no state in
    that tree.
-2. A work item is a **part of** a plan when, and only when, the current
-   definition of the work item names that plan with `part-of` and the
-   work item is not abandoned. When the current definition of a task
-   names a plan with `part-of` and whether that task is abandoned in
-   that tree is withheld under item 3, whether that task is a part of
-   that plan (and whether that task is under that plan or under any plan
-   that that plan is under) is withheld in that tree. A work item stays
-   a part of its plan when the plan is abandoned. A part of a plan is a
-   task or a plan. A work item `W` is **under** a plan `P` when `W` is a
-   part of `P`, or when a finite chain of one or more work items runs
-   from `W` to `P` in which each work item is a part of the next.
-3. For a task with a current definition `D`, judgments whose `judges`
-   edge names a replaced definition other than `D` do not decide the
-   state of the task under `D`. When a `"delivered"` observation has
-   whether it completes `D` in that tree withheld (`observation`) and no
-   latest counting `"done"` judgment of the task judges `D`, the task
-   has no state in that tree: when no latest counting `"abandoned"`
-   judgment judges `D`, whether the task is done or delivered is
-   withheld and the task is not abandoned; when at least one latest
-   counting `"abandoned"` judgment judges `D`, whether the task is
-   abandoned or delivered is withheld and whether the task is abandoned
-   is withheld. Otherwise, the task has one of four states:
+2. A work item is a **part of** a plan when, and only when, that plan
+   exists in that tree, the current definition of the work item names
+   that plan with `part-of`, and the work item is not abandoned. When
+   the current definition of a task names a plan that exists in that
+   tree with `part-of` and whether that task is abandoned in that tree
+   is withheld under item 3, whether that task is a part of that plan
+   (and whether that task is under that plan or under any plan that that
+   plan is under) is withheld in that tree. A work item stays a part of
+   its plan when the plan is abandoned. A part of a plan is a task or a
+   plan. A work item `W` is **under** a plan `P` when `W` is a part of
+   `P`, or when a finite chain of one or more work items runs from `W`
+   to `P` in which each work item is a part of the next.
+3. For a task with a current definition whose agreeing latest counting
+   definition statements form definition unit `U` (`conflict`),
+   judgments that do not judge `U` do not decide the state of the task
+   under that current definition. When a `"delivered"` observation of a
+   statement in `U` has whether it completes that statement in that tree
+   withheld (`observation`) and no latest counting `"done"` judgment of
+   the task judges `U`, the task has no state in that tree: when no
+   latest counting `"abandoned"` judgment judges `U`, whether the task
+   is done or delivered is withheld and the task is not abandoned; when
+   at least one latest counting `"abandoned"` judgment judges `U`,
+   whether the task is abandoned or delivered is withheld and whether
+   the task is abandoned is withheld. Otherwise, the task has one of
+   four states:
    - **abandoned**: at least one latest counting judgment of the task
-     judges `D`, every latest counting judgment of the task that judges
-     `D` is an `"abandoned"` judgment, and no completing `"delivered"`
-     observation that decides a state in that tree observes `D`;
+     judges `U`, every latest counting judgment of the task that judges
+     `U` is an `"abandoned"` judgment, and no completing `"delivered"`
+     observation that decides a state in that tree observes a statement
+     in `U`;
    - **done**: either at least one latest counting judgment of the task
-     judges `D` and every latest counting judgment of the task that
-     judges `D` is a `"done"` judgment, or a completing `"delivered"`
-     observation that decides a state in that tree observes `D` and no
-     latest counting judgment of the task that judges `D` is an
-     `"abandoned"` judgment;
+     judges `U` and every latest counting judgment of the task that
+     judges `U` is a `"done"` judgment, or a completing `"delivered"`
+     observation that decides a state in that tree observes a statement
+     in `U` and no latest counting judgment of the task that judges `U`
+     is an `"abandoned"` judgment;
    - **delivered**: the task is neither abandoned nor done, and a
      `"delivered"` observation of the task that decides a state in that
      tree exists (including when a completing `"delivered"` observation
-     that decides a state in that tree observes `D` and a latest
-     counting `"abandoned"` judgment judges `D`, or when a `"done"`
-     judgment and an `"abandoned"` judgment conflict and a `"delivered"`
-     observation of the task that decides a state in that tree exists);
+     that decides a state in that tree observes a statement in `U` and a
+     latest counting `"abandoned"` judgment judges `U`, or when a
+     `"done"` judgment and an `"abandoned"` judgment conflict for `U`
+     and a `"delivered"` observation of the task that decides a state in
+     that tree exists);
    - **open**: the task is none of abandoned, done, and delivered.
 4. A task is **unfinished** when it is open or delivered. When a task
    has no state in a tree, no result is returned for whether that task
@@ -2260,13 +2330,14 @@ each plan, and the state of each task and each plan:
 5. A **cycle of plans** in a tree is a finite sequence of one or more
    plans in which each plan is a part of the next and the last plan is a
    part of the first. Except when the no-state conditions of this item
-   hold, each plan with a current definition `D`, other than a plan that
-   has no state under item 1, has one of three states (judgments whose
-   `judges` edge names a replaced definition other than `D` do not
-   decide the state of the plan under `D`):
+   hold, each plan with a current definition (whose agreeing latest
+   counting definition statements form definition unit `U` under
+   `conflict`), other than a plan that has no state under item 1, has
+   one of three states (judgments that do not judge `U` do not decide
+   the state of the plan under that current definition):
    - **abandoned**: at least one latest counting judgment of the plan
-     judges `D` and every latest counting judgment of the plan that
-     judges `D` is an `"abandoned"` judgment;
+     judges `U` and every latest counting judgment of the plan that
+     judges `U` is an `"abandoned"` judgment;
    - **done**: the plan is not abandoned, has at least one part, every
      part of the plan is done, no task whose current definition names
      the plan with `part-of` has whether that task is a part of the plan
@@ -2275,7 +2346,7 @@ each plan, and the state of each task and each plan:
    - **open**: the plan is neither abandoned nor done and does not meet
      the no-state conditions of this item.
 
-   A plan with a current definition `D` meets the no-state conditions of
+   A plan with a current definition meets the no-state conditions of
    this item (and has no state in that tree) when the plan is not
    abandoned, has no part that is open or delivered, neither the plan
    nor any plan under it lies on a cycle of plans, and either (a) the
@@ -2443,9 +2514,11 @@ and both `A` and `B` remain **in force**.
 
 A wait states that the work of the waiting item starts only after the
 work item that the waiting item waits for is done. A wait is **met** in
-a tree when, and only when, the work item that it waits for is done in
-that tree. When the work item that a wait waits for has no state in a
-tree, no result is returned for that wait in that tree.
+a tree when, and only when, the work item that it waits for exists in
+that tree and is done in that tree. A wait for a work item that does
+not exist in a tree is not met in that tree. When the work item that a
+wait waits for exists in a tree and has no state in that tree, no result
+is returned for that wait in that tree.
 
 #### Ready task
 
@@ -2463,9 +2536,10 @@ conditions hold:
 - each wait of the current definition of each plan that the task is
   under is met in that tree.
 
-When the task, a work item that a wait of these definitions waits for,
-or a plan that the task is under has no current definition or no state
-in that tree, no result is returned for that task in that tree.
+Regardless of the task's own state, when the task, a work item that
+exists in that tree and that a wait of these definitions waits for, or a
+plan that the task is under has no current definition or no state in
+that tree, no result is returned for that task in that tree.
 
 #### Accounted-for requirement
 
@@ -2474,7 +2548,8 @@ in that tree, no result is returned for that task in that tree.
     declared-item=v1, containment=v1, item-name=v1, item-revision=v1,
     content-id=v1, task=v1, plan=v1, promise=v1, scope-object=v1,
     work-item-definition=v1, work-item-state=v1, judgment=v1,
-    observation=v1, object-withdrawal=v1, topic=v1, edge=v1, tree=v1,
+    observation=v1, object-withdrawal=v1, topic=v1, conflict=v1,
+    edge=v1, tree=v1,
 }
 
 An item of the kind requirement, with current declared-item object `O`
@@ -2488,12 +2563,13 @@ when, any of these conditions holds:
   item of the kind requirement in that tree, or the name of the item of
   the kind design that holds that item of the kind requirement in that
   tree;
-- for a task that is done in that tree with current definition `D`,
-  either some latest counting `"done"` judgment of that task that judges
-  `D` holds a `records` edge naming the content ID of `O`, or a
-  completing `"delivered"` observation of `D` that decides a state in
-  that tree holds a `kept-satisfies` or `kept-verifies` edge naming the
-  content ID of `O`.
+- for a task that is done in that tree with a current definition whose
+  agreeing latest counting definition statements form definition unit
+  `U` (`conflict`), either some latest counting `"done"` judgment of
+  that task that judges `U` holds a `records` edge naming the content ID
+  of `O`, or a completing `"delivered"` observation of a statement in
+  `U` that decides a state in that tree holds a `kept-satisfies` or
+  `kept-verifies` edge naming the content ID of `O`.
 
 When none of those conditions holds, no result is returned for that item
 of the kind requirement in that tree if any of these conditions holds:
@@ -2501,16 +2577,22 @@ of the kind requirement in that tree if any of these conditions holds:
 - a task with no current definition exists in that tree;
 - a task that is unfinished or has no state in that tree has a current
   definition whose `"scope"` object a counting void in that tree
-  withdraws;
+  withdraws, or has a current definition with a promise edge that has no
+  name because no input holds its target object (`promise`);
+- a plan that is open or has no state in that tree has a current
+  definition with a `carries-out` edge that has no name because no input
+  holds its target object (`work-item-definition`);
 - a plan that has no state in that tree has a current definition that
   names, as carried out, the name `N`, the name of the item of the kind
   specification that holds that item of the kind requirement in that
   tree, or the name of the item of the kind design that holds that item
   of the kind requirement in that tree;
-- for a task with current definition `D` that is done or has no state in
-  that tree, a `"delivered"` observation whose completion of `D` in that
-  tree is withheld (`observation`) holds a `kept-satisfies` or
-  `kept-verifies` edge naming the content ID of `O`.
+- for a task with a current definition (whose agreeing latest counting
+  definition statements form definition unit `U` under `conflict`) that
+  is done or has no state in that tree, a `"delivered"` observation
+  whose completion of a statement in `U` in that tree is withheld
+  (`observation`) holds a `kept-satisfies` or `kept-verifies` edge
+  naming the content ID of `O`.
 
 #### State input
 
