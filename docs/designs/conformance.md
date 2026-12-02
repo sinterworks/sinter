@@ -2,7 +2,7 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Conformance
-@design conformance@v1
+@design conformance@r1
 A Sinter design declares specifications, requirements, terms, schemas, and atoms, and a conforming program of a design meets the requirements of that design, ends a run at a resource limit, rejects invalid inputs, reports missing parts, and returns the same results over canonical objects in every encoding.
 
 Sinter designs specify what conforming programs return and what actions
@@ -18,7 +18,7 @@ store those objects in inputs.
 
 ### Design
 
-@term design@v1
+@term design@r1
 
 A **design** is a Sinter document that declares items under names, each
 with a kind and a revision. A **declared item** is a named unit that a
@@ -55,8 +55,8 @@ part of what that design defines.
 
 ### Safety obligation
 
-@term safety-obligation@v1
-@cites #{design@v1}
+@term safety-obligation@r1
+@cites #{design@r1}
 
 A **safety obligation** is an obligation of a requirement that states
 one of these guarantees:
@@ -71,8 +71,8 @@ one of these guarantees:
 
 ### Input
 
-@term input@v1
-@cites #{design@v1, safety-obligation@v1}
+@term input@r1
+@cites #{design@r1, safety-obligation@r1}
 
 An **input** is a thing that a program takes, such as a file, a
 directory tree, or a command argument. A program takes a thing as an
@@ -160,21 +160,21 @@ In this term:
 operating system refuses permission to read the file, reports a device
 error, or rejects as unsupported every operation that lets the program
 read the file while the program keeps every
-[safety obligation](sinter:#safety-obligation@v1). The directory tree
+[safety obligation](sinter:#safety-obligation@r1). The directory tree
 remains valid and lacks that file's content. When a result
-[needs](sinter:#dependence@v1) that file, the program reports the
+[needs](sinter:#dependence@r1) that file, the program reports the
 missing file and withholds that result. The program still returns every
 result that does not need that file
-([report-missing-parts](sinter:#report-missing-parts@v1)). By contrast,
+([report-missing-parts](sinter:#report-missing-parts@r1)). By contrast,
 when the program stops a read of a 10 GB file because the file exceeds
 the program's memory bound or because the run hits the open-files bound,
-the program reaches a [resource limit](sinter:#resource-limit@v1) and
-ends the run ([end-runs-at-limits](sinter:#end-runs-at-limits@v1)).
+the program reaches a [resource limit](sinter:#resource-limit@r1) and
+ends the run ([end-runs-at-limits](sinter:#end-runs-at-limits@r1)).
 
 ### Dependence
 
-@term dependence@v1
-@cites #{design@v1, input@v1}
+@term dependence@r1
+@cites #{design@r1, input@r1}
 
 What a program returns or does includes any value, summary over several
 inputs, exit status, report, or action. A program returns a thing when
@@ -210,8 +210,8 @@ depends.
 
 ### Resource limit
 
-@term resource-limit@v1
-@cites #{input@v1}
+@term resource-limit@r1
+@cites #{input@r1}
 
 A **resource limit** is a bound of a program, its run, or its machine on
 a resource that the program uses, such as size, memory, time, open
@@ -231,8 +231,8 @@ lacks is a resource limit:
 
 ### Report
 
-@term report@v1
-@cites #{design@v1, input@v1, resource-limit@v1}
+@term report@r1
+@cites #{design@r1, input@r1, resource-limit@r1}
 
 A **report** is an output that a program returns to identify a stop at a
 resource limit, an invalid input, or a missing part of a valid input.
@@ -252,8 +252,8 @@ input when its owner design defines no finer location for that input.
 
 ### Object
 
-@term object@v1
-@cites #{design@v1}
+@term object@r1
+@cites #{design@r1}
 
 A design defines a kind of thing as a **kind of object** when, and only
 when, a definition of that design cites `object` and states that things
@@ -271,8 +271,8 @@ equal.
 
 ### Encoding
 
-@term encoding@v1
-@cites #{design@v1, input@v1, object@v1}
+@term encoding@r1
+@cites #{design@r1, input@r1, object@r1}
 
 An **encoding** is a form, defined by a design, in which objects are
 stored in an input. The design that defines an encoding specifies what
@@ -282,12 +282,12 @@ canonical objects a valid input in that encoding holds.
 
 ### Conforming program
 
-@term conforming-program@v1
+@term conforming-program@r1
 @cites #{
-    design@v1, input@v1, dependence@v1, resource-limit@v1,
-    safety-obligation@v1, end-runs-at-limits@v1,
-    reject-invalid-inputs@v1, report-missing-parts@v1,
-    give-results-over-canonical-objects@v1, read-defined-encodings@v1,
+    design@r1, input@r1, dependence@r1, resource-limit@r1,
+    safety-obligation@r1, end-runs-at-limits@r1,
+    reject-invalid-inputs@r1, report-missing-parts@r1,
+    give-results-over-canonical-objects@r1, read-defined-encodings@r1,
 }
 
 The **general requirements** are `end-runs-at-limits`,
@@ -341,8 +341,8 @@ No other obligation binds a conforming program beyond that scope.
 
 ### Ending runs at resource limits
 
-@req end-runs-at-limits@v1
-@cites #{input@v1, resource-limit@v1, report@v1}
+@req end-runs-at-limits@r1
+@cites #{input@r1, resource-limit@r1, report@r1}
 
 When a program reaches a resource limit, the program must end the run
 (for a part of a program, that call). Unless the program's machine ends
@@ -354,9 +354,9 @@ program must report no resource-limit stop that did not occur.
 
 ### Rejecting invalid inputs
 
-@req reject-invalid-inputs@v1
+@req reject-invalid-inputs@r1
 @cites #{
-    design@v1, input@v1, dependence@v1, resource-limit@v1, report@v1,
+    design@r1, input@r1, dependence@r1, resource-limit@r1, report@r1,
 }
 
 When a program takes an invalid input `I` for a requirement `R`, the
@@ -376,8 +376,8 @@ for `I` when `I` is invalid, that report is the report of `I` for `R`.
 
 ### Reporting missing parts
 
-@req report-missing-parts@v1
-@cites #{design@v1, input@v1, dependence@v1, report@v1}
+@req report-missing-parts@r1
+@cites #{design@r1, input@r1, dependence@r1, report@r1}
 
 When a program takes a valid input `I` for a requirement `R` and a thing
 that `R` obliges the program to return or do needs a part that `I` lacks,
@@ -402,8 +402,8 @@ reports, the program must return each design's report for its requirement.
 
 ### Returning results over canonical objects
 
-@req give-results-over-canonical-objects@v1
-@cites #{design@v1, input@v1, dependence@v1, object@v1, encoding@v1}
+@req give-results-over-canonical-objects@r1
+@cites #{design@r1, input@r1, dependence@r1, object@r1, encoding@r1}
 
 When a requirement `R` defines what a program returns or does over
 objects, the program must return and do what `R` obliges for the set of
@@ -422,22 +422,22 @@ The designs that define those kinds of object and those encodings govern
 whether two valid inputs that hold different canonical objects conflict;
 this requirement does not.
 
-@example Suppose a design defines one [encoding](sinter:#encoding@v1)
+@example Suppose a design defines one [encoding](sinter:#encoding@r1)
 that stores objects as source files in a directory tree and a second
 encoding that stores objects of the same kinds in a file of records. A
 person moves an object from the first encoding into the second encoding
 without changing the object's canonical form
-([object](sinter:#object@v1)), while all [inputs](sinter:#input@v1) stay
-valid and hold every [needed](sinter:#dependence@v1) part, and the
-program reaches no [resource limit](sinter:#resource-limit@v1). Both
+([object](sinter:#object@r1)), while all [inputs](sinter:#input@r1) stay
+valid and hold every [needed](sinter:#dependence@r1) part, and the
+program reaches no [resource limit](sinter:#resource-limit@r1). Both
 input sets hold the same set of canonical objects, so results defined
 over those canonical objects stay identical, whereas results defined
 from a file path or a source line location can change.
 
 ### Reading defined encodings
 
-@req read-defined-encodings@v1
-@cites #{design@v1, input@v1, object@v1, encoding@v1}
+@req read-defined-encodings@r1
+@cites #{design@r1, input@r1, object@r1, encoding@r1}
 
 A program that meets a requirement `R` must read every object of a kind
 that a valid input in an encoding holds when all of these conditions
@@ -452,4 +452,4 @@ hold:
 ## Conformance
 
 A program, or a part of a program, conforms to this design when it is a
-[conforming program](sinter:#conforming-program@v1) of this design.
+[conforming program](sinter:#conforming-program@r1) of this design.
