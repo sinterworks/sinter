@@ -1480,9 +1480,11 @@ byte order mark in `.gitignore`:
 
 Commits in a git repository form a directed graph through their parent
 links. Ancestry, reachability, commit ranges, and merge bases are
-relations and sets of commits determined by that graph. The commit
-change and change base of a commit compare that commit with the commit
-of the default branch to isolate the commits of one unit of work.
+relations and sets of commits determined by that graph. Commit change
+and change base isolate the commits of one unit of work. Base comparison
+chooses the base tree that a check compares against a checked commit or
+working tree: by the change base, by the first parent, or by a provided
+base commit.
 
 ### Definitions
 
@@ -1571,6 +1573,76 @@ commit `m2` has parents `c` and `b`. The common ancestors of `m1` and
 [commit change](sinter:#commit-change@r1) of `m1` holds `m1`, and `m1`
 has no change base. By contrast, when the default branch points to `m1`,
 the commit change of `b` is empty and the change base of `b` is `b`.
+
+#### Base comparison
+
+@term base-comparison@r1
+@cites {
+    gitdoc/gitglossary, gitdoc/git-config,
+    conformance#{input@r1, dependence@r1, reject-invalid-inputs@r1},
+    text#{text@r1, hex-digit@r1},
+    ontology#{tree@r1, default-branch@r1, parameter@r1},
+    #{
+        commit@r1, commit-file@r1, working-tree@r1,
+        working-tree-file@r1, head-commit@r1, default-branch-name@r1,
+        commit-change@r1, change-base@r1, shallow-commit@r1,
+    },
+}
+
+The **base comparison** of a check chooses a head `tree` `H` and a base
+`tree` `B` from two `input`s of the run: the comparison mode (either
+**branch-change mode** or **default-branch mode**) and an optional
+provided base commit.
+
+- **Branch-change mode:** For a checked `commit` `h` or a checked
+  `working-tree` (with `h` equal to its `head-commit`, when it has one),
+  `H` is the tree of that commit (`commit-file`) or working tree
+  (`working-tree-file`). When no base commit is provided, `B` is the
+  tree (`commit-file`) of the `change-base` of `h` (the base of its
+  `commit-change`).
+- **Default-branch mode:** For a checked `commit` `h` (such as a commit
+  of the `default-branch`), `H` is the tree of `h` (`commit-file`). When
+  no base commit is provided, `B` is the tree (`commit-file`) of the
+  first parent of `h`, or the empty tree with zero files when `h` has no
+  parent and is not a `shallow-commit`.
+
+Default-branch mode applies only to a checked `commit`; a check of a
+`working-tree` uses branch-change mode.
+
+A provided base commit is a `text` representing a full object name
+(`gitglossary`) for the git repository's object format: it is a valid
+object name when it holds exactly 40 lowercase `hex-digit` characters in
+a git repository whose object format is SHA-1, or exactly 64 lowercase
+`hex-digit` characters in a git repository whose object format is
+SHA-256 (`extensions.objectFormat` under `git-config`, SHA-1 when
+unset). Abbreviated object names are not valid object names here. When a
+run provides a base commit, that provided base commit overrides the
+mode's default base tree:
+
+- when the provided base commit is a valid object name and the git
+  repository holds a `commit` object under that object name, `B` is the
+  tree (`commit-file`) of that commit;
+- when the provided base commit is a valid object name and the git
+  repository holds no git object under that object name, `B` is a part
+  that the git repository lacks under `conformance#input`; and
+- when the provided base commit is not a valid object name, or when the
+  git repository holds a git object under that object name that is not a
+  commit object (such as a blob, git tree object, or tag object), that
+  provided base commit yields no base tree `B` and is an invalid input
+  under `conformance#reject-invalid-inputs`.
+
+When no base commit is provided and either (in branch-change mode) the
+working tree has no head commit or `h` has no `change-base`, or (in
+default-branch mode) `h` is a `shallow-commit`, `B` is a part that the
+git repository lacks under `conformance#input`. Whenever `B` is a part
+that the git repository lacks under `conformance#input`, each result of
+a check comparing `H` with `B` that depends on `B` (`dependence`) needs
+that part.
+
+Under an invalid binding of the `parameter` `default-branch-name`,
+`base-comparison` yields no base tree `B` and does not treat `B` as a
+missing part; `conformance#reject-invalid-inputs` governs every result
+that uses `base-comparison`.
 
 ### Deciding reach
 
