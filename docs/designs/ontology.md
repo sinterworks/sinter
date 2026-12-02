@@ -2,9 +2,9 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Ontology
-@design ontology@v1
+@design ontology@r1
 @cites {
-    conformance@v1, data-forms@v1, files@v1, identifiers@v1, text@v1,
+    conformance@r1, data-forms@r1, files@r1, identifiers@r1, text@r1,
 }
 Sinter traces items (declared items, tests, sites, and external items) and canonical objects (declared items, examples, computed identity objects, and records), linked by typed edges, deriving item and approval states from repository trees and parameter bindings.
 
@@ -20,12 +20,12 @@ canonical objects and state inputs without depending on record order.
 
 ### Tree
 
-@term tree@v1
+@term tree@r1
 @cites {
-    files#{path@v1, directory@v1, directory-tree@v1},
+    files#{path@r1, directory@r1, directory-tree@r1},
     text#{
-        byte-sequence@v1, valid-utf-8@v1, utf-8-text@v1,
-        line@v1, text@v1,
+        byte-sequence@r1, valid-utf-8@r1, utf-8-text@r1,
+        line@r1, text@r1,
     },
 }
 
@@ -49,14 +49,14 @@ starts with `.sinter/` and does not start with `.sinter/local/`.
 
 ### Person
 
-@term person@v1
+@term person@r1
 
 A **person** is a human who works on a repository.
 
 ### Agent
 
-@term agent@v1
-@cites {text#text@v1, #person@v1}
+@term agent@r1
+@cites {text#text@r1, #person@r1}
 
 An **agent** is a program that uses a language model to write texts
 (`text#text`), such as code, as one person runs that program. Several
@@ -65,18 +65,18 @@ agent. Each agent acts for one person: the person who runs that agent.
 
 ### Default branch
 
-@term default-branch@v1
-@cites #person@v1
+@term default-branch@r1
+@cites #person@r1
 
 The **default branch** of a git repository is the branch into which the
 people who work on the repository bring their work.
 
 ### Parameter
 
-@term parameter@v1
+@term parameter@r1
 @cites {
-    conformance#{design@v1, input@v1, reject-invalid-inputs@v1},
-    identifiers#{external-namespaces@v1, part-name@v1},
+    conformance#{design@r1, input@r1, reject-invalid-inputs@r1},
+    identifiers#{external-namespaces@r1, part-name@r1},
 }
 
 A **parameter** is a word, such as `external-namespaces`, whose value a
@@ -93,8 +93,8 @@ An invalid binding of a parameter is an invalid input
 
 ### Finding class
 
-@term finding-class@v1
-@cites identifiers#{ack-line@v1, namespace-name@v1}
+@term finding-class@r1
+@cites identifiers#{ack-line@r1, namespace-name@r1}
 
 A **finding** is a diagnostic result naming one condition at one part of
 a repository. A finding is a result and not an object. A **finding
@@ -110,7 +110,7 @@ The namespace `sinter` is reserved and names no extension finding class.
 
 ## Canonical objects and withdrawal
 
-@spec objects@v1
+@spec objects@r1
 
 Sinter represents declared items, examples, computed identity objects,
 core records, and extension records as canonical JSON objects. Each
@@ -121,16 +121,16 @@ counting `"void"` record can withdraw a durable record in `.sinter/`.
 
 #### Object kind
 
-@term object-kind@v1
+@term object-kind@r1
 @cites {
-    conformance#input@v1,
-    data-forms#{json-value@v1, line-object@v1, canonical-form@v1},
-    text#{text@v1, hex-digit@v1, code-point-order@v1},
+    conformance#input@r1,
+    data-forms#{json-value@r1, line-object@r1, canonical-form@r1},
+    text#{text@r1, hex-digit@r1, code-point-order@r1},
     identifiers#{
-        slug@v1, full-name@v1, name@v1, label@v1, external-id@v1,
-        content-id@v1, namespace-name@v1, sinter-tag-word@v1,
+        slug@r1, full-name@r1, name@r1, label@r1, external-id@r1,
+        content-id@r1, namespace-name@r1, sinter-tag-word@r1,
     },
-    #{tree@v1, agent@v1},
+    #{tree@r1, agent@r1},
 }
 
 Sinter defines fourteen **core object kinds** in the schema table of
@@ -272,24 +272,24 @@ condition of the extension-record rule of this term. An object **meets
 the extension-record rule of `object-kind`.
 
 @example An `"example"` object for `billing#amount`, with its `edges` in
-[code point order](sinter:text#code-point-order@v1) of their
-[canonical forms](sinter:data-forms#canonical-form@v1) and its `to`
-values in [content-ID](sinter:identifiers#content-id@v1) form (targeting
+[code point order](sinter:text#code-point-order@r1) of their
+[canonical forms](sinter:data-forms#canonical-form@r1) and its `to`
+values in [content-ID](sinter:identifiers#content-id@r1) form (targeting
 the `"name"` object for `billing#amount` and the `"pin"` object for
-`billing#amount` at `v1` with `target-kind` `"term"`):
+`billing#amount` at `r1` with `target-kind` `"term"`):
 
 ```json
-{"edges":[{"kind":"about","to":"name:6b0304008f2b8f613ff8a27edbf38909"},{"kind":"cites","to":"pin:8c1b9781eac8e9453f00b525623e4af2"}],"index":1,"kind":"example","text":"Amount 100 passes.","v":1}
+{"edges":[{"kind":"about","to":"name:6b0304008f2b8f613ff8a27edbf38909"},{"kind":"cites","to":"pin:7defbb175171ebce0027a45bb821b857"}],"index":1,"kind":"example","text":"Amount 100 passes.","v":1}
 ```
 
 #### Object
 
-@term object@v1
+@term object@r1
 @cites {
-    conformance#object@v1,
-    data-forms#line-object@v1,
-    identifiers#content-id@v1,
-    #{finding-class@v1, person@v1, agent@v1, object-kind@v1},
+    conformance#object@r1,
+    data-forms#line-object@r1,
+    identifiers#content-id@r1,
+    #{finding-class@r1, person@r1, agent@r1, object-kind@r1},
 }
 
 Entities of each of the fourteen core kinds and each extension record
@@ -329,10 +329,10 @@ Every object other than a declared item is not an item.
 
 #### Content hash
 
-@term content-hash@v1
+@term content-hash@r1
 @cites {
-    data-forms#{canonical-byte-sequence@v1, hash@v1},
-    #object@v1,
+    data-forms#{canonical-byte-sequence@r1, hash@r1},
+    #object@r1,
 }
 
 The **content hash** of an object is the hash (`data-forms#hash`, 64 hex
@@ -342,14 +342,14 @@ member `id` and no final line feed.
 
 #### Content ID
 
-@term content-id@v1
+@term content-id@r1
 @cites {
     data-forms#{
-        canonical-byte-sequence@v1, hash@v1, id-prefix@v1, hash-id@v1,
+        canonical-byte-sequence@r1, hash@r1, id-prefix@r1, hash-id@r1,
     },
-    text#slice@v1,
-    identifiers#content-id@v1,
-    #{object@v1, object-kind@v1, content-hash@v1},
+    text#slice@r1,
+    identifiers#content-id@r1,
+    #{object@r1, object-kind@r1, content-hash@r1},
 }
 
 The **content ID** of an object is the text that joins the object's
@@ -365,25 +365,25 @@ content ID in the sense of `identifiers#content-id`. The prefix
 `<kind>:` is not part of the canonical byte sequence hashed for the
 content hash; the member `kind` is part of that canonical byte sequence.
 
-@example The `"name"` [object](sinter:#object@v1)
+@example The `"name"` [object](sinter:#object@r1)
 `{"kind":"name","name":"billing#amount","v":1}`
-([object kind](sinter:#object-kind@v1)) has the
-[canonical byte sequence](sinter:data-forms#canonical-byte-sequence@v1)
+([object kind](sinter:#object-kind@r1)) has the
+[canonical byte sequence](sinter:data-forms#canonical-byte-sequence@r1)
 of those 45 UTF-8 bytes, with no `id` and no final line feed. Its
-[content hash](sinter:#content-hash@v1) is
+[content hash](sinter:#content-hash@r1) is
 `6b0304008f2b8f613ff8a27edbf389094c5ef0616e3df2103aae85792d67f093`. Its
 content ID is `name:6b0304008f2b8f613ff8a27edbf38909`
-([slice](sinter:text#slice@v1) `(0, 32)`).
+([slice](sinter:text#slice@r1) `(0, 32)`).
 
 #### Object withdrawal
 
-@term object-withdrawal@v1
+@term object-withdrawal@r1
 @cites {
-    conformance#{design@v1, object@v1, input@v1},
-    text#text@v1,
+    conformance#{design@r1, object@r1, input@r1},
+    text#text@r1,
     #{
-        tree@v1, person@v1, parameter@v1, object-kind@v1, object@v1,
-        content-id@v1,
+        tree@r1, person@r1, parameter@r1, object-kind@r1, object@r1,
+        content-id@r1,
     },
 }
 
@@ -415,18 +415,18 @@ content ID with a `withdraws` edge, and is not withdrawn otherwise. A
 counting void withdraws no declared item, no `"example"` object, no
 computed identity object, and no `"void"`.
 
-@example Suppose `.sinter/` of a [tree](sinter:#tree@v1) holds a
+@example Suppose `.sinter/` of a [tree](sinter:#tree@r1) holds a
 `"decline"` judgment `A` and an `"approval"` judgment `B` for the same
 declared-item object, where `B` holds a `revises` edge naming `A`, and a
 counting `"void"` withdraws `B` (carrying `withdraws` naming `B` and a
 copied `revises` edge naming `A`, with no `judges` edge, per
-[object kind](sinter:#object-kind@v1)). In that tree, `B` is withdrawn
+[object kind](sinter:#object-kind@r1)). In that tree, `B` is withdrawn
 and `A` stays replaced through the counting `"void"`'s copied `revises`
 edge.
 
 ## Traceable items, identity, and encodings
 
-@spec items@v1
+@spec items@r1
 
 Sinter traces declared items, tests, sites, and external items across
 the trees of a repository. Each declared item has a name, revisions, and
@@ -439,14 +439,14 @@ records.
 
 #### Declared item
 
-@term declared-item@v1
+@term declared-item@r1
 @cites {
     identifiers#{
-        declaration@v1, sinter-tag-word@v1, external-namespaces@v1,
-        line-result@v1, give-line-results@v1,
+        declaration@r1, sinter-tag-word@r1, external-namespaces@r1,
+        line-result@r1, give-line-results@r1,
     },
-    conformance#{design@v1, conforming-program@v1, encoding@v1},
-    #{tree@v1, object-kind@v1, object@v1},
+    conformance#{design@r1, conforming-program@r1, encoding@r1},
+    #{tree@r1, object-kind@r1, object@r1},
 }
 
 A **declared item** is an item of one of seven declared-item kinds:
@@ -480,8 +480,8 @@ declares a declared item in the text encoding.
 
 #### Containment
 
-@term containment@v1
-@cites #{object@v1, object-kind@v1, declared-item@v1}
+@term containment@r1
+@cites #{object@r1, object-kind@r1, declared-item@r1}
 
 **Containment** is a relation in which one declared item **holds**
 another declared item, and that other declared item **belongs to** the
@@ -515,12 +515,12 @@ that a design holds are not part of its canonical object.
 
 #### Item name
 
-@term item-name@v1
+@term item-name@r1
 @cites {
     identifiers#{
-        slug@v1, full-name@v1, segment@v1, declaration@v1, target@v1,
+        slug@r1, full-name@r1, segment@r1, declaration@r1, target@r1,
     },
-    #{tree@v1, declared-item@v1, containment@v1},
+    #{tree@r1, declared-item@r1, containment@r1},
 }
 
 In a tree, the canonical member `name` of a declared item holds its
@@ -545,40 +545,40 @@ encoding is:
 - otherwise, the name in the target of its declaration.
 
 @example In this text-encoded design, the
-[declared items](sinter:#declared-item@v1) form a
-[containment](sinter:#containment@v1) hierarchy in which `billing` holds
+[declared items](sinter:#declared-item@r1) form a
+[containment](sinter:#containment@r1) hierarchy in which `billing` holds
 specification `invoice`, and `invoice` holds term `amount` and
 requirement `limit-amount`:
 
 ```markdown
 # Billing
-@design billing@v4
+@design billing@r4
 
 ## Invoices
-@spec invoice@v2
+@spec invoice@r2
 
 ### Amount
-@term amount@v1
+@term amount@r1
 
 ### Amount limit
-@req limit-amount@v2
+@req limit-amount@r2
 ```
 
 Their resolved names are `billing`, `billing#invoice`, `billing#amount`,
 and `billing#limit-amount`. In canonical form
-([object](sinter:#object@v1)), `billing#invoice` holds `items` edges
+([object](sinter:#object@r1)), `billing#invoice` holds `items` edges
 targeting the `"name"` computed identity objects for `billing#amount`
 and `billing#limit-amount`, while `billing` holds no `items` edge. When
-`@spec invoice@v2` stands at top level outside any `@design` and holds
-`@term amount@v1`, their resolved names are `invoice` and
+`@spec invoice@r2` stands at top level outside any `@design` and holds
+`@term amount@r1`, their resolved names are `invoice` and
 `invoice#amount`.
 
 #### Test
 
-@term test@v1
+@term test@r1
 @cites {
-    identifiers#declaration@v1,
-    #{tree@v1, object@v1},
+    identifiers#declaration@r1,
+    #{tree@r1, object@r1},
 }
 
 A **test** is a unit of code that a test runner runs and that can pass
@@ -600,11 +600,11 @@ the test, such as the comment immediately before a test function.
 
 #### Site
 
-@term site@v1
+@term site@r1
 @cites {
-    identifiers#{citation@v1, inline-citation@v1, directive@v1},
-    text#line@v1,
-    #{tree@v1, object@v1, declared-item@v1, test@v1},
+    identifiers#{citation@r1, inline-citation@r1, directive@r1},
+    text#line@r1,
+    #{tree@r1, object@r1, declared-item@r1, test@r1},
 }
 
 A **site** is a part of a file of a tree that lies outside every
@@ -616,8 +616,8 @@ A site is an item and not an object.
 
 #### External item
 
-@term external-item@v1
-@cites identifiers#{external-id@v1, part-name@v1}
+@term external-item@r1
+@cites identifiers#{external-id@r1, part-name@r1}
 
 An **external item** is an entity outside the repository that an
 external ID names, even when nothing outside the repository holds that
@@ -627,13 +627,13 @@ also an external item.
 
 #### Computed identity object
 
-@term computed-identity@v1
+@term computed-identity@r1
 @cites {
-    data-forms#canonical-byte-sequence@v1,
-    identifiers#{kind-word@v1, external-id@v1, citation@v1},
+    data-forms#canonical-byte-sequence@r1,
+    identifiers#{kind-word@r1, external-id@r1, citation@r1},
     #{
-        tree@v1, object-kind@v1, object@v1, content-id@v1,
-        declared-item@v1, item-name@v1, external-item@v1,
+        tree@r1, object-kind@r1, object@r1, content-id@r1,
+        declared-item@r1, item-name@r1, external-item@r1,
     },
 }
 
@@ -669,8 +669,8 @@ and one content ID:
 
 #### Item
 
-@term item@v1
-@cites #{object@v1, declared-item@v1, test@v1, site@v1, external-item@v1}
+@term item@r1
+@cites #{object@r1, declared-item@r1, test@r1, site@r1, external-item@r1}
 
 An **item** is an entity that Sinter traces. Each item has exactly one
 of ten **kinds of item**:
@@ -683,12 +683,12 @@ An `"example"` object is an object and not an item.
 
 #### Item identity across trees
 
-@term same-item@v1
+@term same-item@r1
 @cites {
-    files#path@v1,
+    files#path@r1,
     #{
-        tree@v1, declared-item@v1, item-name@v1, test@v1,
-        external-item@v1, computed-identity@v1, item@v1,
+        tree@r1, declared-item@r1, item-name@r1, test@r1,
+        external-item@r1, computed-identity@r1, item@r1,
     },
 }
 
@@ -704,16 +704,16 @@ when one of these conditions holds, and in no other case:
 
 #### Revised content
 
-@term revised-content@v1
+@term revised-content@r1
 @cites {
     identifiers#{
-        label@v1, declaration@v1, declaration-line@v1, match@v1,
+        label@r1, declaration@r1, declaration-line@r1, match@r1,
     },
-    text#text@v1,
+    text#text@r1,
     #{
-        tree@v1, object@v1, content-hash@v1, content-id@v1,
-        declared-item@v1, containment@v1, test@v1, site@v1,
-        external-item@v1, item@v1, same-item@v1,
+        tree@r1, object@r1, content-hash@r1, content-id@r1,
+        declared-item@r1, containment@r1, test@r1, site@r1,
+        external-item@r1, item@r1, same-item@r1,
     },
 }
 
@@ -738,12 +738,12 @@ external item have no revised content.
 
 #### Item revision
 
-@term item-revision@v1
+@term item-revision@r1
 @cites {
-    identifiers#label@v1,
+    identifiers#label@r1,
     #{
-        tree@v1, object@v1, declared-item@v1, item-name@v1, item@v1,
-        revised-content@v1,
+        tree@r1, object@r1, declared-item@r1, item-name@r1, item@r1,
+        revised-content@r1,
     },
 }
 
@@ -760,16 +760,17 @@ object in that tree.
 
 The **current revision** of a declared item in a tree is the label of
 its current declared-item object in that tree, regardless of what its
-revised content is (for example, `v2` in `@req limit-amount@v2`). A term
-with no label has a revised content and no revision. An item that has no
-revised content has no revision.
+revised content is (for example, `r2` in `@req limit-amount@r2`; any
+`label` such as `v1` or `2026-01` is equally valid, with no required
+prefix or ordering). A term with no label has a revised content and no
+revision. An item that has no revised content has no revision.
 
 #### Subject of approval
 
-@term subject-of-approval@v1
+@term subject-of-approval@r1
 @cites #{
-    tree@v1, person@v1, declared-item@v1, same-item@v1,
-    revised-content@v1,
+    tree@r1, person@r1, declared-item@r1, same-item@r1,
+    revised-content@r1,
 }
 
 A **subject of approval** is a declared item that a person approves as a
@@ -785,13 +786,13 @@ declared items are the same item (`same-item`), and not otherwise.
 
 #### Encoding
 
-@term encoding@v1
+@term encoding@r1
 @cites {
-    conformance#{design@v1, encoding@v1},
-    data-forms#canonical-byte-sequence@v1,
+    conformance#{design@r1, encoding@r1},
+    data-forms#canonical-byte-sequence@r1,
     #{
-        tree@v1, object-kind@v1, object@v1, declared-item@v1,
-        computed-identity@v1,
+        tree@r1, object-kind@r1, object@r1, declared-item@r1,
+        computed-identity@r1,
     },
 }
 
@@ -818,7 +819,7 @@ rest in a tree:
 
 ## Edges and citations
 
-@spec edges@v1
+@spec edges@r1
 
 Objects and items link to one another through typed, directed edges.
 Citation edges connect declared items, `"example"` objects, tests, and
@@ -831,13 +832,13 @@ change to the cited item's revision label makes a pinned edge suspect.
 
 #### Edge source
 
-@term edge-source@v1
+@term edge-source@r1
 @cites {
-    identifiers#{citation@v1, inline-citation@v1, example-tag@v1},
-    text#line@v1,
+    identifiers#{citation@r1, inline-citation@r1, example-tag@r1},
+    text#line@r1,
     #{
-        tree@v1, object@v1, object-kind@v1, declared-item@v1, test@v1,
-        site@v1, item@v1, encoding@v1,
+        tree@r1, object@r1, object-kind@r1, declared-item@r1, test@r1,
+        site@r1, item@r1, encoding@r1,
     },
 }
 
@@ -867,24 +868,24 @@ is its **edge source**):
 
 #### Edge
 
-@term edge@v1
+@term edge@r1
 @cites {
     identifiers#{
-        slug@v1, citation@v1, citation-entry@v1, canonical-entry@v1,
-        sinter-tag-word@v1, example-tag@v1, inline-citation@v1,
-        external-namespaces@v1, give-line-results@v1,
-        give-link-results@v1, line-result@v1, link-result@v1,
-        kind-word@v1, label@v1, revision@v1, citation-line@v1,
-        inline-destination@v1, destination@v1, match@v1,
-        external-target@v1, content-id@v1,
+        slug@r1, citation@r1, citation-entry@r1, canonical-entry@r1,
+        sinter-tag-word@r1, example-tag@r1, inline-citation@r1,
+        external-namespaces@r1, give-line-results@r1,
+        give-link-results@r1, line-result@r1, link-result@r1,
+        kind-word@r1, label@r1, revision@r1, citation-line@r1,
+        inline-destination@r1, destination@r1, match@r1,
+        external-target@r1, content-id@r1,
     },
-    conformance#{design@v1, conforming-program@v1},
-    text#text@v1,
+    conformance#{design@r1, conforming-program@r1},
+    text#text@r1,
     #{
-        tree@v1, object@v1, object-kind@v1, content-id@v1,
-        declared-item@v1, containment@v1, item-name@v1, test@v1,
-        site@v1, external-item@v1, item@v1, computed-identity@v1,
-        encoding@v1, edge-source@v1,
+        tree@r1, object@r1, object-kind@r1, content-id@r1,
+        declared-item@r1, containment@r1, item-name@r1, test@r1,
+        site@r1, external-item@r1, item@r1, computed-identity@r1,
+        encoding@r1, edge-source@r1,
     },
 }
 
@@ -994,34 +995,34 @@ The five structural and record kinds of edge have these meanings:
 - `withdraws`: from a `"void"` to the one withdrawable record in
   `.sinter/` that the void withdraws.
 
-@example In a [design](sinter:#declared-item@v1) `billing` that holds a
-term `billing#amount@v1` and a requirement `billing#limit-amount@v2`
-([item-name](sinter:#item-name@v1),
-[item-revision](sinter:#item-revision@v1)):
+@example In a [design](sinter:#declared-item@r1) `billing` that holds a
+term `billing#amount@r1` and a requirement `billing#limit-amount@r2`
+([item-name](sinter:#item-name@r1),
+[item-revision](sinter:#item-revision@r1)):
 
-- `@cites #{amount@v1}` on `billing#limit-amount` is an exact pin whose
-  canonical target is the [content ID](sinter:#content-id@v1) of the
-  `"pin"` [computed identity](sinter:#computed-identity@v1) object
-  `{"kind":"pin","label":"v1","name":"billing#amount","target-kind":"term","v":1}`.
+- `@cites #{amount@r1}` on `billing#limit-amount` is an exact pin whose
+  canonical target is the [content ID](sinter:#content-id@r1) of the
+  `"pin"` [computed identity](sinter:#computed-identity@r1) object
+  `{"kind":"pin","label":"r1","name":"billing#amount","target-kind":"term","v":1}`.
   Changing `billing#amount` from `@term` to `@req` changes `target-kind`
   to `"req"` and therefore changes the content hash of
   `billing#limit-amount`.
 - `@cites billing#amount@*` targets the `"name"` computed identity
   object for `billing#amount`.
-- An [inline citation](sinter:identifiers#inline-citation@v1)
-  `[amount](sinter:#amount@v1)` inside a trailing `@example` block of
-  `billing#limit-amount` ([edge-source](sinter:#edge-source@v1))
+- An [inline citation](sinter:identifiers#inline-citation@r1)
+  `[amount](sinter:#amount@r1)` inside a trailing `@example` block of
+  `billing#limit-amount` ([edge-source](sinter:#edge-source@r1))
   produces a `cites` edge whose source is that `"example"` object, and
   produces no edge whose source is `billing#limit-amount`.
 
 #### Pinned edge
 
-@term pinned-edge@v1
+@term pinned-edge@r1
 @cites {
-    identifiers#{label@v1, citation-entry@v1, inline-citation@v1},
+    identifiers#{label@r1, citation-entry@r1, inline-citation@r1},
     #{
-        content-id@v1, declared-item@v1, item-revision@v1,
-        computed-identity@v1, encoding@v1, edge@v1,
+        content-id@r1, declared-item@r1, item-revision@r1,
+        computed-identity@r1, encoding@r1, edge@r1,
     },
 }
 
@@ -1037,10 +1038,10 @@ pinned edge relates its source to its cited item at the `"pin"` object's
 
 #### Cites edge
 
-@term cites-edge@v1
+@term cites-edge@r1
 @cites #{
-    object@v1, object-kind@v1, declared-item@v1, test@v1, site@v1,
-    external-item@v1, computed-identity@v1, edge@v1, pinned-edge@v1,
+    object@r1, object-kind@r1, declared-item@r1, test@r1, site@r1,
+    external-item@r1, computed-identity@r1, edge@r1, pinned-edge@r1,
 }
 
 A `cites` edge states that its source refers to its cited item and rests
@@ -1051,8 +1052,8 @@ an external item (`"ext"`) as its cited item.
 
 #### Satisfies edge
 
-@term satisfies-edge@v1
-@cites #{object-kind@v1, declared-item@v1, test@v1, site@v1, edge@v1}
+@term satisfies-edge@r1
+@cites #{object-kind@r1, declared-item@r1, test@r1, site@r1, edge@r1}
 
 A `satisfies` edge states that its source does what its cited item
 states. The kind of edge `satisfies` is for a declared item, a test, or
@@ -1061,8 +1062,8 @@ the kind requirement or a schema as its cited item.
 
 #### Verifies edge
 
-@term verifies-edge@v1
-@cites #{object-kind@v1, declared-item@v1, test@v1, site@v1, edge@v1}
+@term verifies-edge@r1
+@cites #{object-kind@r1, declared-item@r1, test@r1, site@r1, edge@r1}
 
 A `verifies` edge states that its source checks code. The kind of edge
 `verifies` is for a test as its source (never a declared item, an
@@ -1073,8 +1074,8 @@ schema.
 
 #### Refines edge
 
-@term refines-edge@v1
-@cites #{declared-item@v1, item@v1, edge@v1}
+@term refines-edge@r1
+@cites #{declared-item@r1, item@r1, edge@r1}
 
 A `refines` edge states that its source specifies all or part of its
 cited item in more detail. The kind of edge `refines` is for a declared
@@ -1088,26 +1089,26 @@ to the same group among these three:
 
 #### Supersedes edge
 
-@term supersedes-edge@v1
-@cites #{declared-item@v1, item@v1, edge@v1}
+@term supersedes-edge@r1
+@cites #{declared-item@r1, item@r1, edge@r1}
 
 A `supersedes` edge states that its source replaces a different declared
 item (its cited item). The kind of edge `supersedes` is for a declared
 item as its source and for a declared item of the same kind of item as
 its cited item.
 
-@example Writing `@supersedes billing#old-limit@v1` on an item of the
-kind requirement `billing#limit-amount@v2`
-([declared-item](sinter:#declared-item@v1)) produces a `supersedes`
-[edge](sinter:#edge@v1) stating that `billing#limit-amount` replaces the
+@example Writing `@supersedes billing#old-limit@r1` on an item of the
+kind requirement `billing#limit-amount@r2`
+([declared-item](sinter:#declared-item@r1)) produces a `supersedes`
+[edge](sinter:#edge@r1) stating that `billing#limit-amount` replaces the
 different declared item `billing#old-limit`.
 
 #### Suspect edge
 
-@atom suspect-edge@v1
+@atom suspect-edge@r1
 @cites #{
-    tree@v1, declared-item@v1, item-name@v1, item-revision@v1,
-    computed-identity@v1, edge@v1, pinned-edge@v1,
+    tree@r1, declared-item@r1, item-name@r1, item-revision@r1,
+    computed-identity@r1, edge@r1, pinned-edge@r1,
 }
 
 An edge is **suspect** in a tree when all three of these conditions
@@ -1123,18 +1124,18 @@ hold:
 
 Otherwise, the edge is not suspect in that tree.
 
-@example Suppose a [pinned edge](sinter:#pinned-edge@v1) targets the
-`"pin"` [computed identity](sinter:#computed-identity@v1) object for
-`billing#limit-amount` at label `v1`
-([item-revision](sinter:#item-revision@v1)). If the current `"req"`
-object for `billing#limit-amount` in the [tree](sinter:#tree@v1) carries
-label `v2`, the `"pin"` object's `label` differs from `v2`, so the edge
-is suspect. If no [declared item](sinter:#declared-item@v1) named
+@example Suppose a [pinned edge](sinter:#pinned-edge@r1) targets the
+`"pin"` [computed identity](sinter:#computed-identity@r1) object for
+`billing#limit-amount` at label `r1`
+([item-revision](sinter:#item-revision@r1)). If the current `"req"`
+object for `billing#limit-amount` in the [tree](sinter:#tree@r1) carries
+label `r2`, the `"pin"` object's `label` differs from `r2`, so the edge
+is suspect. If no [declared item](sinter:#declared-item@r1) named
 `billing#limit-amount` exists in that tree, the edge is not suspect.
 
 ## Records
 
-@spec records@v1
+@spec records@r1
 
 Persons write core statements (`"approval"`, `"decline"`, and `"void"`)
 as fixed object files of `.sinter/`, and extensions store extension
@@ -1146,10 +1147,10 @@ approval states that a tree records.
 
 #### Record
 
-@term record@v1
+@term record@r1
 @cites #{
-    object@v1, object-kind@v1, content-id@v1, edge@v1, person@v1,
-    agent@v1, tree@v1,
+    object@r1, object-kind@r1, content-id@r1, edge@r1, person@r1,
+    agent@r1, tree@r1,
 }
 
 A **record** is a durable object stored in `.sinter/` of a tree: either
@@ -1162,8 +1163,8 @@ timestamp), and carries no `agent`.
 
 #### Statement
 
-@term statement@v1
-@cites #{record@v1, object-kind@v1, encoding@v1, agent@v1, tree@v1}
+@term statement@r1
+@cites #{record@r1, object-kind@r1, encoding@r1, agent@r1, tree@r1}
 
 A **statement** is a core record of one of the three core record kinds
 in `object-kind` (`"approval"`, `"decline"`, or `"void"`) held in a
@@ -1172,13 +1173,13 @@ and no statement carries `agent`.
 
 #### Void statement
 
-@term void-statement@v1
+@term void-statement@r1
 @cites {
-    conformance#input@v1,
+    conformance#input@r1,
     #{
-        statement@v1, record@v1, object-kind@v1, object-withdrawal@v1,
-        declared-item@v1, computed-identity@v1, edge@v1, content-id@v1,
-        person@v1, tree@v1,
+        statement@r1, record@r1, object-kind@r1, object-withdrawal@r1,
+        declared-item@r1, computed-identity@r1, edge@r1, content-id@r1,
+        person@r1, tree@r1,
     },
 }
 
@@ -1206,11 +1207,11 @@ void has no topic.
 
 #### Judgment
 
-@term judgment@v1
+@term judgment@r1
 @cites #{
-    statement@v1, person@v1, subject-of-approval@v1,
-    revised-content@v1, declared-item@v1, item-name@v1, edge@v1,
-    content-id@v1,
+    statement@r1, person@r1, subject-of-approval@r1,
+    revised-content@r1, declared-item@r1, item-name@r1, edge@r1,
+    content-id@r1,
 }
 
 A **judgment** is a statement that records a decision of a person about
@@ -1229,14 +1230,14 @@ of statement:
 
 #### Topic
 
-@term topic@v1
+@term topic@r1
 @cites {
-    conformance#{design@v1, input@v1},
+    conformance#{design@r1, input@r1},
     #{
-        object-kind@v1, object-withdrawal@v1, content-id@v1,
-        computed-identity@v1, statement@v1, judgment@v1,
-        void-statement@v1, declared-item@v1, edge@v1, parameter@v1,
-        person@v1, tree@v1,
+        object-kind@r1, object-withdrawal@r1, content-id@r1,
+        computed-identity@r1, statement@r1, judgment@r1,
+        void-statement@r1, declared-item@r1, edge@r1, parameter@r1,
+        person@r1, tree@r1,
     },
 }
 
@@ -1297,10 +1298,10 @@ statement of a topic, that topic has no latest statement.
 
 #### Conflict
 
-@term conflict@v1
+@term conflict@r1
 @cites #{
-    topic@v1, statement@v1, judgment@v1, void-statement@v1,
-    declared-item@v1, content-id@v1, edge@v1, tree@v1,
+    topic@r1, statement@r1, judgment@r1, void-statement@r1,
+    declared-item@r1, content-id@r1, edge@r1, tree@r1,
 }
 
 Two or more latest statements of a topic **agree** when they assign
@@ -1323,20 +1324,20 @@ for topic `t`:
 - counting voids that withdraw every latest `"approval"` judgment of
   topic `t`, or every latest `"decline"` judgment of topic `t`.
 
-@example Suppose topic `t` ([topic](sinter:#topic@v1)) has one latest
-counting `"approval"` [judgment](sinter:#judgment@v1) `A` and one latest
+@example Suppose topic `t` ([topic](sinter:#topic@r1)) has one latest
+counting `"approval"` [judgment](sinter:#judgment@r1) `A` and one latest
 counting `"decline"` judgment `D`. Those two judgments form a conflict
 and decide nothing. Writing a new counting `"approval"` judgment `A2` of
-topic `t` whose `revises` [edges](sinter:#edge@v1) name both `A` and
-`D`, or writing a counting [void statement](sinter:#void-statement@v1)
+topic `t` whose `revises` [edges](sinter:#edge@r1) name both `A` and
+`D`, or writing a counting [void statement](sinter:#void-statement@r1)
 withdrawing `D`, settles the conflict.
 
 ### Writing judgments and voids only for persons
 
-@req write-judgments-only-for-persons@v1
+@req write-judgments-only-for-persons@r1
 @cites {
-    conformance#conforming-program@v1,
-    #{judgment@v1, void-statement@v1, person@v1},
+    conformance#conforming-program@r1,
+    #{judgment@r1, void-statement@r1, person@r1},
 }
 
 A conforming program must write a judgment (`"approval"` or `"decline"`)
@@ -1346,7 +1347,7 @@ arguments, and the environment of the program cannot supply.
 
 ## Derived states
 
-@spec states@v1
+@spec states@r1
 
 A state is a named condition of an item, an edge, or a subject of
 approval in a tree, such as approved, declined, deprecated, suspect, or
@@ -1358,14 +1359,14 @@ behavior while another process changes a state input.
 
 #### Deprecated item
 
-@atom deprecated-item@v1
+@atom deprecated-item@r1
 @cites {
-    conformance#{design@v1, conforming-program@v1},
+    conformance#{design@r1, conforming-program@r1},
     identifiers#{
-        status-tag@v1, external-namespaces@v1, give-line-results@v1,
-        line-result@v1,
+        status-tag@r1, external-namespaces@r1, give-line-results@r1,
+        line-result@r1,
     },
-    #{declared-item@v1, tree@v1, edge-source@v1, encoding@v1},
+    #{declared-item@r1, tree@r1, edge-source@r1, encoding@r1},
 }
 
 A declared item is **deprecated** in a tree when the member `status` of
@@ -1379,13 +1380,13 @@ item.
 
 #### Approved and declined
 
-@term approval-state@v1
+@term approval-state@r1
 @cites {
-    conformance#design@v1,
+    conformance#design@r1,
     #{
-        subject-of-approval@v1, person@v1, revised-content@v1,
-        item-revision@v1, containment@v1, declared-item@v1, tree@v1,
-        judgment@v1, topic@v1, conflict@v1, parameter@v1, edge@v1,
+        subject-of-approval@r1, person@r1, revised-content@r1,
+        item-revision@r1, containment@r1, declared-item@r1, tree@r1,
+        judgment@r1, topic@r1, conflict@r1, parameter@r1, edge@r1,
     },
 }
 
@@ -1434,14 +1435,14 @@ In `T`, these rules determine the approval state of each declared item
   is **declined** in `T` when its own subject of approval is declined in
   `T`, and is **neither** (a **draft**) otherwise.
 
-@example Suppose a [design](sinter:#declared-item@v1) `billing` holds
+@example Suppose a [design](sinter:#declared-item@r1) `billing` holds
 specification `billing#invoice`, which holds requirement
-`billing#limit-amount` ([containment](sinter:#containment@v1)), and both
+`billing#limit-amount` ([containment](sinter:#containment@r1)), and both
 `spec` and `req` need approval by a person while `design` does not. If
 `billing#invoice` has a counting `"approval"`
-[judgment](sinter:#judgment@v1) but `billing#limit-amount` has none,
+[judgment](sinter:#judgment@r1) but `billing#limit-amount` has none,
 then `billing#invoice`'s own
-[subject of approval](sinter:#subject-of-approval@v1) is approved,
+[subject of approval](sinter:#subject-of-approval@r1) is approved,
 neither `billing#limit-amount` nor `billing#invoice` is approved as a
 declared item, and `billing` is a **draft**. Once
 `billing#limit-amount` gains a counting `"approval"` judgment, all three
@@ -1449,10 +1450,10 @@ items are **approved**.
 
 #### Effective supersedes edge
 
-@atom effective-supersedes-edge@v1
+@atom effective-supersedes-edge@r1
 @cites #{
-    edge@v1, supersedes-edge@v1, declared-item@v1,
-    containment@v1, deprecated-item@v1, approval-state@v1, tree@v1,
+    edge@r1, supersedes-edge@r1, declared-item@r1,
+    containment@r1, deprecated-item@r1, approval-state@r1, tree@r1,
 }
 
 A `supersedes` edge is **effective** in a tree when all of these
@@ -1467,10 +1468,10 @@ Otherwise, the `supersedes` edge is not effective in that tree.
 
 #### Retired item
 
-@atom retired-item@v1
+@atom retired-item@r1
 @cites #{
-    declared-item@v1, deprecated-item@v1, supersedes-edge@v1,
-    effective-supersedes-edge@v1, edge@v1, containment@v1, tree@v1,
+    declared-item@r1, deprecated-item@r1, supersedes-edge@r1,
+    effective-supersedes-edge@r1, edge@r1, containment@r1, tree@r1,
 }
 
 A **cycle of `supersedes` edges** in a tree is a finite sequence of one
@@ -1504,20 +1505,20 @@ In a tree, each declared item is either **retired** or **in force**:
 A retired item no longer applies in that tree.
 
 @example Suppose two declared items `A` and `B` of the same kind each
-hold an [effective](sinter:#effective-supersedes-edge@v1) `supersedes`
-edge ([supersedes-edge](sinter:#supersedes-edge@v1)) naming the other,
-and neither item is [deprecated](sinter:#deprecated-item@v1) or belongs
+hold an [effective](sinter:#effective-supersedes-edge@r1) `supersedes`
+edge ([supersedes-edge](sinter:#supersedes-edge@r1)) naming the other,
+and neither item is [deprecated](sinter:#deprecated-item@r1) or belongs
 to a retired design or specification
-([containment](sinter:#containment@v1)). Both `A` and `B` lie on a cycle
+([containment](sinter:#containment@r1)). Both `A` and `B` lie on a cycle
 of `supersedes` edges, so neither `supersedes` edge retires its target
 and both `A` and `B` remain **in force**.
 
 #### State input
 
-@term state-input@v1
+@term state-input@r1
 @cites {
-    conformance#design@v1,
-    #{tree@v1, default-branch@v1, parameter@v1},
+    conformance#design@r1,
+    #{tree@r1, default-branch@r1, parameter@r1},
 }
 
 A **state input** of a repository is one of these:
@@ -1530,13 +1531,13 @@ A **state input** of a repository is one of these:
 
 ### Computing states from repository artifacts
 
-@req compute-states-from-artifacts@v1
+@req compute-states-from-artifacts@r1
 @cites {
-    conformance#{conforming-program@v1, input@v1},
+    conformance#{conforming-program@r1, input@r1},
     #{
-        state-input@v1, item@v1, edge@v1, subject-of-approval@v1,
-        suspect-edge@v1, deprecated-item@v1, approval-state@v1,
-        effective-supersedes-edge@v1, retired-item@v1,
+        state-input@r1, item@r1, edge@r1, subject-of-approval@r1,
+        suspect-edge@r1, deprecated-item@r1, approval-state@r1,
+        effective-supersedes-edge@r1, retired-item@r1,
     },
 }
 
@@ -1550,15 +1551,15 @@ inputs that meet both of these conditions:
 
 ### Treating equivalent records alike
 
-@req treat-records-alike@v1
+@req treat-records-alike@r1
 @cites {
-    conformance#{conforming-program@v1, input@v1},
+    conformance#{conforming-program@r1, input@r1},
     #{
-        item@v1, edge@v1, subject-of-approval@v1, record@v1,
-        object-kind@v1, content-id@v1, judgment@v1, void-statement@v1,
-        topic@v1, person@v1, agent@v1, parameter@v1, suspect-edge@v1,
-        deprecated-item@v1, approval-state@v1,
-        effective-supersedes-edge@v1, retired-item@v1,
+        item@r1, edge@r1, subject-of-approval@r1, record@r1,
+        object-kind@r1, content-id@r1, judgment@r1, void-statement@r1,
+        topic@r1, person@r1, agent@r1, parameter@r1, suspect-edge@r1,
+        deprecated-item@r1, approval-state@r1,
+        effective-supersedes-edge@r1, retired-item@r1,
     },
 }
 
