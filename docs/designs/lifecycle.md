@@ -2,11 +2,11 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Lifecycle
-@design lifecycle@v1
+@design lifecycle@r1
 @cites {
-    conformance@v1, text@v1, files@v1, data-forms@v1, identifiers@v1,
-    ontology@v1, object-store@v1, changes@v1, findings@v1, documents@v1,
-    approval@v1,
+    conformance@r1, text@r1, files@r1, data-forms@r1, identifiers@r1,
+    ontology@r1, object-store@r1, changes@r1, findings@r1, documents@r1,
+    approval@r1,
 }
 Lifecycle checks trace in-force successors of retired declared items and return findings for retired references, edge cycles, and deleted decision records.
 
@@ -19,8 +19,8 @@ against approval state, configured historical paths, and base trees.
 
 ### Historical paths
 
-@schema historical-paths@v1
-@cites {files#path-set@v1, ontology#parameter@v1}
+@schema historical-paths@r1
+@cites {files#path-set@r1, ontology#parameter@r1}
 
 The `parameter` `historical-paths` is optional. A binding of
 `historical-paths` is a `path-set`. A binding meets the schema
@@ -33,12 +33,12 @@ binding.
 
 ### Historical files
 
-@term historical-file@v1
+@term historical-file@r1
 @cites {
-    files#{path@v1, path-set@v1, path-set-membership@v1},
-    object-store#store-file@v1,
-    ontology#{parameter@v1, tree@v1},
-    #historical-paths@v1,
+    files#{path@r1, path-set@r1, path-set-membership@r1},
+    object-store#store-file@r1,
+    ontology#{parameter@r1, tree@r1},
+    #historical-paths@r1,
 }
 
 Under a valid binding `H` of the `parameter` `historical-paths` (a valid
@@ -52,7 +52,7 @@ under `H` when both of these conditions hold:
 
 ## Retirement and successors
 
-@spec retirement@v1
+@spec retirement@r1
 
 Declared items retire over time when authors deprecate them or replace
 them with newer items. In-force declared items can replace a retired
@@ -67,21 +67,21 @@ return `retired` findings for references outside historical files.
 
 #### Successor
 
-@term successor@v1
+@term successor@r1
 @cites {
-    identifiers#external-namespaces@v1,
+    identifiers#external-namespaces@r1,
     ontology#{
-        declared-item@v1, item@v1, edge@v1, supersedes-edge@v1,
-        effective-supersedes-edge@v1, retired-item@v1,
-        deprecated-item@v1, containment@v1, tree@v1, parameter@v1,
-        encoding@v1,
+        declared-item@r1, item@r1, edge@r1, supersedes-edge@r1,
+        effective-supersedes-edge@r1, retired-item@r1,
+        deprecated-item@r1, containment@r1, tree@r1, parameter@r1,
+        encoding@r1,
     },
-    object-store#tree-object-store@v1,
+    object-store#tree-object-store@r1,
     documents#{
-        file-readers@v1, item-file@v1, tree-edge@v1,
-        tree-containment@v1,
+        file-readers@r1, item-file@r1, tree-edge@r1,
+        tree-containment@r1,
     },
-    approval#{approval-kinds@v1, persons@v1, in-force-item@v1},
+    approval#{approval-kinds@r1, persons@r1, in-force-item@r1},
 }
 
 This term applies for a `tree` `T` whose `tree-object-store` is valid,
@@ -120,49 +120,49 @@ successor. An `item` of `T` that is not a declared item has no
 successor.
 
 @example Assume every item is approved and no item is
-[deprecated](sinter:ontology#deprecated-item@v1), so every
-[supersedes edge](sinter:ontology#supersedes-edge@v1) is
-[effective](sinter:ontology#effective-supersedes-edge@v1):
+[deprecated](sinter:ontology#deprecated-item@r1), so every
+[supersedes edge](sinter:ontology#supersedes-edge@r1) is
+[effective](sinter:ontology#effective-supersedes-edge@r1):
 
 - **Diamond:** `d2` and `d3` each supersede `d1`, and `d4` supersedes
   both `d2` and `d3`. Both `d2` and `d3` are
-  [retired](sinter:ontology#retired-item@v1) and `d4` is in force, so
+  [retired](sinter:ontology#retired-item@r1) and `d4` is in force, so
   `d1` has the single successor `d4`.
 - **Cycle inside a retired design:** design `new` supersedes design
   `old`, so `old#p` and `old#q` are retired by
-  [containment](sinter:ontology#containment@v1). Inside `old`, `old#p`
+  [containment](sinter:ontology#containment@r1). Inside `old`, `old#p`
   and `old#q` supersede each other; neither reaches an in-force item, so
   neither has a successor. If an in-force `new#q` supersedes `old#q`,
   both `old#p` and `old#q` have the single successor `new#q`.
 - **Edge into an in-force cycle:** `y` and `z` supersede each other and
-  stay in force ([retired-item](sinter:ontology#retired-item@v1)), while
+  stay in force ([retired-item](sinter:ontology#retired-item@r1)), while
   `y` also supersedes `x`. Because `y` is in force, direct replacement
   from `x` stops at `y`: `y` is the only successor of `x`, and `z` is
   not a successor of `x`.
 
 #### Findings of the class `retired`
 
-@atom retired-finding@v1
+@atom retired-finding@r1
 @cites {
     identifiers#{
-        external-namespaces@v1, citation-entry@v1, inline-citation@v1,
+        external-namespaces@r1, citation-entry@r1, inline-citation@r1,
     },
     ontology#{
-        declared-item@v1, edge@v1, cites-edge@v1, satisfies-edge@v1,
-        verifies-edge@v1, refines-edge@v1, retired-item@v1, test@v1,
-        site@v1, object-kind@v1, content-id@v1, tree@v1, parameter@v1,
-        encoding@v1,
+        declared-item@r1, edge@r1, cites-edge@r1, satisfies-edge@r1,
+        verifies-edge@r1, refines-edge@r1, retired-item@r1, test@r1,
+        site@r1, object-kind@r1, content-id@r1, tree@r1, parameter@r1,
+        encoding@r1,
     },
-    object-store#tree-object-store@v1,
-    findings#{ackable-finding@v1, finding-part@v1, location@v1},
+    object-store#tree-object-store@r1,
+    findings#{ackable-finding@r1, finding-part@r1, location@r1},
     documents#{
-        file-readers@v1, item-file@v1, example-block@v1,
-        canonical-object@v1, tree-edge@v1, origin@v1,
-        origin-position@v1, position-subject@v1,
-        edge-finding-subject@v1, slice-location@v1,
+        file-readers@r1, item-file@r1, example-block@r1,
+        canonical-object@r1, tree-edge@r1, origin@r1,
+        origin-position@r1, position-subject@r1,
+        edge-finding-subject@r1, slice-location@r1,
     },
-    approval#{approval-kinds@v1, persons@v1, in-force-item@v1},
-    #{historical-paths@v1, historical-file@v1, successor@v1},
+    approval#{approval-kinds@r1, persons@r1, in-force-item@r1},
+    #{historical-paths@r1, historical-file@r1, successor@r1},
 }
 
 This atom applies to a `tree` `T` whose `tree-object-store` is valid,
@@ -230,39 +230,39 @@ Otherwise, that finding is not ackable.
 
 @example Suppose in-force `billing-2` supersedes `billing`, in-force
 `billing-2#limit` supersedes `billing#limit`, and `old-spec#row` is
-[deprecated](sinter:ontology#deprecated-item@v1) with no
-[successor](sinter:#successor@v1):
+[deprecated](sinter:ontology#deprecated-item@r1) with no
+[successor](sinter:#successor@r1):
 
-- A trailing [example block](sinter:documents#example-block@v1) on an
-  in-force item containing `[limit](sinter:billing#limit@v1)` produces
+- A trailing [example block](sinter:documents#example-block@r1) on an
+  in-force item containing `[limit](sinter:billing#limit@r1)` produces
   one non-ackable `retired` finding with
-  [edge finding subject](sinter:documents#edge-finding-subject@v1)
+  [edge finding subject](sinter:documents#edge-finding-subject@r1)
   `example:<32 hex> cites pin:<32 hex>` and the
-  [slice location](sinter:documents#slice-location@v1) of that inline
+  [slice location](sinter:documents#slice-location@r1) of that inline
   citation. The same inline citation inside an example block of a
-  retired item, or in a [historical file](sinter:#historical-file@v1),
+  retired item, or in a [historical file](sinter:#historical-file@r1),
   produces no `retired` finding.
-- A [site](sinter:ontology#site@v1) with `@cites billing#limit@v1`
+- A [site](sinter:ontology#site@r1) with `@cites billing#limit@r1`
   produces a non-ackable `retired` finding (because `billing#limit` has
-  successor `billing-2#limit`), whereas `@cites old-spec#row@v1`
+  successor `billing-2#limit`), whereas `@cites old-spec#row@r1`
   produces an ackable `retired` finding (because `old-spec#row` has no
   successor).
 
 ### Returning successors
 
-@req give-successors@v1
+@req give-successors@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        give-results-over-canonical-objects@v1,
-        read-defined-encodings@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        give-results-over-canonical-objects@r1,
+        read-defined-encodings@r1,
     },
-    identifiers#external-namespaces@v1,
-    ontology#{declared-item@v1, tree@v1, parameter@v1},
-    object-store#tree-object-store@v1,
-    documents#file-readers@v1,
-    approval#{approval-kinds@v1, persons@v1},
-    #{historical-paths@v1, successor@v1},
+    identifiers#external-namespaces@r1,
+    ontology#{declared-item@r1, tree@r1, parameter@r1},
+    object-store#tree-object-store@r1,
+    documents#file-readers@r1,
+    approval#{approval-kinds@r1, persons@r1},
+    #{historical-paths@r1, successor@r1},
 }
 
 For a `tree` `T` whose `tree-object-store` is valid, valid bindings of
@@ -281,20 +281,20 @@ is invalid, a conforming program must return no successor for `x`
 
 ### Returning `retired` findings
 
-@req give-retired-findings@v1
+@req give-retired-findings@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        give-results-over-canonical-objects@v1,
-        read-defined-encodings@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        give-results-over-canonical-objects@r1,
+        read-defined-encodings@r1,
     },
-    identifiers#external-namespaces@v1,
-    ontology#{finding-class@v1, tree@v1, parameter@v1},
-    object-store#tree-object-store@v1,
-    findings#finding-part@v1,
-    documents#file-readers@v1,
-    approval#{approval-kinds@v1, persons@v1},
-    #{historical-paths@v1, retired-finding@v1},
+    identifiers#external-namespaces@r1,
+    ontology#{finding-class@r1, tree@r1, parameter@r1},
+    object-store#tree-object-store@r1,
+    findings#finding-part@r1,
+    documents#file-readers@r1,
+    approval#{approval-kinds@r1, persons@r1},
+    #{historical-paths@r1, retired-finding@r1},
 }
 
 For a `tree` `T` whose `tree-object-store` is valid, valid bindings of
@@ -316,29 +316,29 @@ is invalid, a conforming program must return no finding of the class
 The groups `successors` and `retired` are in the design-level
 test-vector file
 [lifecycle.test-vectors.jsonl](lifecycle.test-vectors.jsonl), a
-test-vector set under [test-vectors](sinter:data-forms#test-vectors@v1).
+test-vector set under [test-vectors](sinter:data-forms#test-vectors@r1).
 Neither group uses `needs` or `result`.
 
 #### Successors vectors
 
-@schema successors-vector@v1
+@schema successors-vector@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#{text@v1, decimal-numeral@v1},
+    conformance#conforming-program@r1,
+    text#{text@r1, decimal-numeral@r1},
     data-forms#{
-        index@v1, json-value@v1, vector-line@v1, group-schema@v1,
-        vector-meaning@v1,
+        index@r1, json-value@r1, vector-line@r1, group-schema@r1,
+        vector-meaning@r1,
     },
-    identifiers#external-namespaces@v1,
+    identifiers#external-namespaces@r1,
     ontology#{
-        declared-item@v1, containment@v1, item-name@v1, edge@v1,
-        supersedes-edge@v1, effective-supersedes-edge@v1,
-        retired-item@v1, tree@v1,
+        declared-item@r1, containment@r1, item-name@r1, edge@r1,
+        supersedes-edge@r1, effective-supersedes-edge@r1,
+        retired-item@r1, tree@r1,
     },
-    object-store#tree-object-store@v1,
-    documents#file-readers@v1,
-    approval#{approval-kinds@v1, persons@v1, in-force-item@v1},
-    #{successor@v1, give-successors@v1},
+    object-store#tree-object-store@r1,
+    documents#file-readers@r1,
+    approval#{approval-kinds@r1, persons@r1, in-force-item@r1},
+    #{successor@r1, give-successors@r1},
 }
 
 `successors-vector` is a `group-schema` for group `successors` and tests
@@ -370,42 +370,42 @@ item at each index in `values.successors` once and returns no other
 item.
 
 @example Sample lines testing
-[give-successors](sinter:#give-successors@v1) and
-[successor](sinter:#successor@v1) on a diamond and on a cycle inside a
+[give-successors](sinter:#give-successors@r1) and
+[successor](sinter:#successor@r1) on a diamond and on a cycle inside a
 retired design with an in-force exit
-([vector-line](sinter:data-forms#vector-line@v1)):
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#successors-vector@v1","group":"successors","input":{"edges":[{"cited":1,"effective":true,"source":2},{"cited":1,"effective":true,"source":3},{"cited":2,"effective":true,"source":4},{"cited":3,"effective":true,"source":4}],"items":[{"in-force":false,"kind":"decision","name":"d1"},{"in-force":false,"kind":"decision","name":"d2"},{"in-force":false,"kind":"decision","name":"d3"},{"in-force":true,"kind":"decision","name":"d4"}],"target":1},"note":"diamond reports the single final successor once","values":{"successors":[4]}}
-{"form":"#successors-vector@v1","group":"successors","input":{"edges":[{"cited":1,"effective":true,"source":4},{"cited":3,"effective":true,"source":2},{"cited":2,"effective":true,"source":3},{"cited":3,"effective":true,"source":5}],"items":[{"in-force":false,"kind":"design","name":"old"},{"design":"old","in-force":false,"kind":"req","name":"old#p"},{"design":"old","in-force":false,"kind":"req","name":"old#q"},{"in-force":true,"kind":"design","name":"new"},{"design":"new","in-force":true,"kind":"req","name":"new#q"}],"target":2},"note":"cycle inside a retired design with an exit reaches the in-force exit","values":{"successors":[5]}}
+{"form":"#successors-vector@r1","group":"successors","input":{"edges":[{"cited":1,"effective":true,"source":2},{"cited":1,"effective":true,"source":3},{"cited":2,"effective":true,"source":4},{"cited":3,"effective":true,"source":4}],"items":[{"in-force":false,"kind":"decision","name":"d1"},{"in-force":false,"kind":"decision","name":"d2"},{"in-force":false,"kind":"decision","name":"d3"},{"in-force":true,"kind":"decision","name":"d4"}],"target":1},"note":"diamond reports the single final successor once","values":{"successors":[4]}}
+{"form":"#successors-vector@r1","group":"successors","input":{"edges":[{"cited":1,"effective":true,"source":4},{"cited":3,"effective":true,"source":2},{"cited":2,"effective":true,"source":3},{"cited":3,"effective":true,"source":5}],"items":[{"in-force":false,"kind":"design","name":"old"},{"design":"old","in-force":false,"kind":"req","name":"old#p"},{"design":"old","in-force":false,"kind":"req","name":"old#q"},{"in-force":true,"kind":"design","name":"new"},{"design":"new","in-force":true,"kind":"req","name":"new#q"}],"target":2},"note":"cycle inside a retired design with an exit reaches the in-force exit","values":{"successors":[5]}}
 ```
 
 #### Retired finding vectors
 
-@schema retired-vector@v1
+@schema retired-vector@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    text#{text@v1, code-point-order@v1},
-    files#{path@v1, path-set@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    text#{text@r1, code-point-order@r1},
+    files#{path@r1, path-set@r1},
     data-forms#{
-        json-value@v1, vector-line@v1, group-schema@v1,
-        vector-meaning@v1,
+        json-value@r1, vector-line@r1, group-schema@r1,
+        vector-meaning@r1,
     },
-    identifiers#external-namespaces@v1,
+    identifiers#external-namespaces@r1,
     ontology#{
-        declared-item@v1, edge@v1, test@v1, site@v1, external-item@v1,
-        object-kind@v1, computed-identity@v1, tree@v1, finding-class@v1,
+        declared-item@r1, edge@r1, test@r1, site@r1, external-item@r1,
+        object-kind@r1, computed-identity@r1, tree@r1, finding-class@r1,
     },
-    object-store#tree-object-store@v1,
-    findings#{ackable-finding@v1, finding-part@v1},
+    object-store#tree-object-store@r1,
+    findings#{ackable-finding@r1, finding-part@r1},
     documents#{
-        file-readers@v1, read-file@v1, example-block@v1, tree-edge@v1,
-        position-subject@v1, edge-finding-subject@v1,
+        file-readers@r1, read-file@r1, example-block@r1, tree-edge@r1,
+        position-subject@r1, edge-finding-subject@r1,
     },
-    approval#{approval-kinds@v1, persons@v1, in-force-item@v1},
+    approval#{approval-kinds@r1, persons@r1, in-force-item@r1},
     #{
-        historical-paths@v1, successor@v1, retired-finding@v1,
-        give-retired-findings@v1,
+        historical-paths@r1, successor@r1, retired-finding@r1,
+        give-retired-findings@r1,
     },
 }
 
@@ -444,20 +444,20 @@ element of `values.findings`, with its `subject` and `ackable` value,
 and returns no other finding of that class.
 
 @example Sample lines testing
-[give-retired-findings](sinter:#give-retired-findings@v1) and
-[retired-finding](sinter:#retired-finding@v1) on an `example` object
-source ([example-block](sinter:documents#example-block@v1)) and on an
-invalid [historical-paths](sinter:#historical-paths@v1) binding
-([vector-line](sinter:data-forms#vector-line@v1)):
+[give-retired-findings](sinter:#give-retired-findings@r1) and
+[retired-finding](sinter:#retired-finding@r1) on an `example` object
+source ([example-block](sinter:documents#example-block@r1)) and on an
+invalid [historical-paths](sinter:#historical-paths@r1) binding
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#retired-vector@v1","group":"retired","input":{"edges":[{"cited-has-successor":true,"cited-in-force":false,"cited-kind":"declared","fits":true,"kind":"cites","path":"docs/guide.md","source-in-force":true,"source-kind":"example","subject":"example:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee cites pin:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],"historical-paths":[]},"note":"inline citation inside an example block of an in-force item to a retired item gives a finding","values":{"findings":[{"ackable":false,"subject":"example:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee cites pin:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}}
-{"form":"#retired-vector@v1","group":"retired","input":{"edges":[{"cited-has-successor":true,"cited-in-force":false,"cited-kind":"declared","fits":true,"kind":"cites","path":"docs/guide.md","source-kind":"other","subject":"docs/guide.md@L3C1"}],"historical-paths":["!docs/archive/**"]},"note":"invalid historical-paths binding gives empty values","values":{}}
+{"form":"#retired-vector@r1","group":"retired","input":{"edges":[{"cited-has-successor":true,"cited-in-force":false,"cited-kind":"declared","fits":true,"kind":"cites","path":"docs/guide.md","source-in-force":true,"source-kind":"example","subject":"example:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee cites pin:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],"historical-paths":[]},"note":"inline citation inside an example block of an in-force item to a retired item gives a finding","values":{"findings":[{"ackable":false,"subject":"example:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee cites pin:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}}
+{"form":"#retired-vector@r1","group":"retired","input":{"edges":[{"cited-has-successor":true,"cited-in-force":false,"cited-kind":"declared","fits":true,"kind":"cites","path":"docs/guide.md","source-kind":"other","subject":"docs/guide.md@L3C1"}],"historical-paths":["!docs/archive/**"]},"note":"invalid historical-paths binding gives empty values","values":{}}
 ```
 
 ## Edge cycles
 
-@spec cycles@v1
+@spec cycles@r1
 
 Replacement (`supersedes`) and specialization (`refines`) edges link
 declared items in the text encoding of a tree. A `cycle` finding reports
@@ -467,22 +467,22 @@ a loop that those edges form.
 
 #### Cycle findings
 
-@atom cycle-finding@v1
+@atom cycle-finding@r1
 @cites {
-    text#code-point-order@v1,
+    text#code-point-order@r1,
     identifiers#{
-        external-namespaces@v1, declaration@v1, tag-line-text@v1,
+        external-namespaces@r1, declaration@r1, tag-line-text@r1,
     },
     ontology#{
-        declared-item@v1, item-name@v1, edge@v1, supersedes-edge@v1,
-        refines-edge@v1, tree@v1, parameter@v1, encoding@v1,
+        declared-item@r1, item-name@r1, edge@r1, supersedes-edge@r1,
+        refines-edge@r1, tree@r1, parameter@r1, encoding@r1,
     },
-    findings#location@v1,
+    findings#location@r1,
     documents#{
-        file-readers@v1, item-file@v1, tree-edge@v1, origin@v1,
-        slice-location@v1, tree-finding@v1,
+        file-readers@r1, item-file@r1, tree-edge@r1, origin@r1,
+        slice-location@r1, tree-finding@r1,
     },
-    #{historical-paths@v1, historical-file@v1},
+    #{historical-paths@r1, historical-file@r1},
 }
 
 This atom applies to a `tree` `T`, valid bindings of the `parameter`s
@@ -528,34 +528,34 @@ text of the file of `d` in `T`.
 handling:
 
 1. Decision records `a` and `b` supersede each other
-   ([supersedes-edge](sinter:ontology#supersedes-edge@v1)) while `b` and
+   ([supersedes-edge](sinter:ontology#supersedes-edge@r1)) while `b` and
    `c` refine each other
-   ([refines-edge](sinter:ontology#refines-edge@v1)). Every member of
+   ([refines-edge](sinter:ontology#refines-edge@r1)). Every member of
    `{a, b, c}` reaches every other member along cycle steps, so they
    form one maximal edge cycle and produce one `cycle`
-   [tree finding](sinter:documents#tree-finding@v1) with subject `a`.
+   [tree finding](sinter:documents#tree-finding@r1) with subject `a`.
 2. Requirements `old#p` and `old#q` supersede each other, making `old#p`
    the anchor member in
-   [code-point order](sinter:text#code-point-order@v1). When `old#p`
-   stands in a [historical file](sinter:#historical-file@v1) under
-   [historical-paths](sinter:#historical-paths@v1) and `old#q` does not,
+   [code-point order](sinter:text#code-point-order@r1). When `old#p`
+   stands in a [historical file](sinter:#historical-file@r1) under
+   [historical-paths](sinter:#historical-paths@r1) and `old#q` does not,
    the cycle produces no `cycle` finding. When only `old#q` stands in a
    historical file, the tree still has one `cycle` finding anchored at
    `old#p`.
 
 ### Returning cycle findings
 
-@req give-cycle-findings@v1
+@req give-cycle-findings@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        give-results-over-canonical-objects@v1,
-        read-defined-encodings@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        give-results-over-canonical-objects@r1,
+        read-defined-encodings@r1,
     },
-    identifiers#external-namespaces@v1,
-    ontology#{finding-class@v1, tree@v1, parameter@v1},
-    documents#{file-readers@v1, tree-finding@v1},
-    #{historical-paths@v1, cycle-finding@v1},
+    identifiers#external-namespaces@r1,
+    ontology#{finding-class@r1, tree@r1, parameter@r1},
+    documents#{file-readers@r1, tree-finding@r1},
+    #{historical-paths@r1, cycle-finding@r1},
 }
 
 For a `tree` `T`, valid bindings of the `parameter`s `file-readers` and
@@ -572,28 +572,28 @@ finding of the class `cycle` for `T` (`reject-invalid-inputs`).
 
 ### Test vectors
 
-@schema cycles-vector@v1
+@schema cycles-vector@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    text#{text@v1, code-point-order@v1, position@v1, span@v1},
-    files#{path@v1, path-set@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    text#{text@r1, code-point-order@r1, position@r1, span@r1},
+    files#{path@r1, path-set@r1},
     data-forms#{
-        index@v1, json-value@v1, vector-line@v1, test-vector-set@v1,
-        group-schema@v1, vector-meaning@v1,
+        index@r1, json-value@r1, vector-line@r1, test-vector-set@r1,
+        group-schema@r1, vector-meaning@r1,
     },
     identifiers#{
-        external-namespaces@v1, declaration@v1, tag-line-text@v1,
+        external-namespaces@r1, declaration@r1, tag-line-text@r1,
     },
     ontology#{
-        declared-item@v1, item-name@v1, object-kind@v1, content-id@v1,
-        edge@v1, supersedes-edge@v1, refines-edge@v1, tree@v1,
+        declared-item@r1, item-name@r1, object-kind@r1, content-id@r1,
+        edge@r1, supersedes-edge@r1, refines-edge@r1, tree@r1,
     },
-    findings#{finding-subject@v1, location@v1},
+    findings#{finding-subject@r1, location@r1},
     documents#{
-        file-readers@v1, read-file@v1, canonical-object@v1,
-        tree-edge@v1, origin-position@v1,
+        file-readers@r1, read-file@r1, canonical-object@r1,
+        tree-edge@r1, origin-position@r1,
     },
-    #{historical-paths@v1, cycle-finding@v1, give-cycle-findings@v1},
+    #{historical-paths@r1, cycle-finding@r1, give-cycle-findings@r1},
 }
 
 `cycles-vector` is a `group-schema` for group `cycles` in the
@@ -642,21 +642,21 @@ has the `path` and start `position` given by `line` and `column` that
 the element states.
 
 @example Sample lines testing
-[give-cycle-findings](sinter:#give-cycle-findings@v1) and
-[cycle-finding](sinter:#cycle-finding@v1) on a mixed
-[supersedes](sinter:ontology#supersedes-edge@v1) and
-[refines](sinter:ontology#refines-edge@v1) cycle and on an invalid
-binding of [historical-paths](sinter:#historical-paths@v1)
-([vector-line](sinter:data-forms#vector-line@v1)):
+[give-cycle-findings](sinter:#give-cycle-findings@r1) and
+[cycle-finding](sinter:#cycle-finding@r1) on a mixed
+[supersedes](sinter:ontology#supersedes-edge@r1) and
+[refines](sinter:ontology#refines-edge@r1) cycle and on an invalid
+binding of [historical-paths](sinter:#historical-paths@r1)
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#cycles-vector@v1","group":"cycles","input":{"edges":[{"cited":2,"fits":true,"kind":"supersedes","source":1},{"cited":1,"fits":true,"kind":"refines","source":2}],"historical-paths":[],"items":[{"column":1,"id":"req:000000000000000000000000000001cd","kind":"req","line":5,"name":"d#r1","path":"docs/d.md"},{"column":1,"id":"req:000000000000000000000000000001ce","kind":"req","line":12,"name":"d#r2","path":"docs/d.md"},{"column":1,"id":"design:000000000000000000000000000001cf","kind":"design","line":2,"name":"d","path":"docs/d.md"}]},"note":"mixed cycle of one supersedes edge and one refines edge","values":{"findings":[{"column":1,"line":5,"path":"docs/d.md","subject":"d#r1"}]}}
-{"form":"#cycles-vector@v1","group":"cycles","input":{"edges":[{"cited":1,"fits":true,"kind":"supersedes","source":1}],"historical-paths":["docs/**","docs/**"],"items":[{"column":1,"id":"decision:00000000000000000000000000000227","kind":"decision","line":2,"name":"d1","path":"docs/d1.md"}]},"note":"invalid historical-paths binding gives empty values","values":{}}
+{"form":"#cycles-vector@r1","group":"cycles","input":{"edges":[{"cited":2,"fits":true,"kind":"supersedes","source":1},{"cited":1,"fits":true,"kind":"refines","source":2}],"historical-paths":[],"items":[{"column":1,"id":"req:000000000000000000000000000001cd","kind":"req","line":5,"name":"d#r1","path":"docs/d.md"},{"column":1,"id":"req:000000000000000000000000000001ce","kind":"req","line":12,"name":"d#r2","path":"docs/d.md"},{"column":1,"id":"design:000000000000000000000000000001cf","kind":"design","line":2,"name":"d","path":"docs/d.md"}]},"note":"mixed cycle of one supersedes edge and one refines edge","values":{"findings":[{"column":1,"line":5,"path":"docs/d.md","subject":"d#r1"}]}}
+{"form":"#cycles-vector@r1","group":"cycles","input":{"edges":[{"cited":1,"fits":true,"kind":"supersedes","source":1}],"historical-paths":["docs/**","docs/**"],"items":[{"column":1,"id":"decision:00000000000000000000000000000227","kind":"decision","line":2,"name":"d1","path":"docs/d1.md"}]},"note":"invalid historical-paths binding gives empty values","values":{}}
 ```
 
 ## Decision permanence
 
-@spec decision-permanence@v1
+@spec decision-permanence@r1
 
 Decision records document standing choices and practices of a
 repository, so authors revise or supersede a decision record instead of
@@ -668,17 +668,17 @@ of the tree.
 
 #### Findings of the class `deleted-decision`
 
-@atom deleted-decision-finding@v1
+@atom deleted-decision-finding@r1
 @cites {
-    identifiers#external-namespaces@v1,
+    identifiers#external-namespaces@r1,
     ontology#{
-        declared-item@v1, item-name@v1, same-item@v1, tree@v1,
-        parameter@v1, encoding@v1,
+        declared-item@r1, item-name@r1, same-item@r1, tree@r1,
+        parameter@r1, encoding@r1,
     },
-    findings#location@v1,
-    documents#{file-readers@v1, item-file@v1, name-set@v1, tree-finding@v1},
-    text#text@v1,
-    #historical-paths@v1,
+    findings#location@r1,
+    documents#{file-readers@r1, item-file@r1, name-set@r1, tree-finding@r1},
+    text#text@r1,
+    #historical-paths@r1,
 }
 
 This atom is for a `tree` `T`, a base `tree` `B`, and valid bindings of
@@ -699,28 +699,28 @@ The subject of that `tree-finding` is `t`. That `tree-finding` has no
 `deleted-decision` findings.
 
 @example When a change deletes the text file of
-`@decision rust-bridge@v1` or leaves its file with invalid UTF-8
+`@decision rust-bridge@r1` or leaves its file with invalid UTF-8
 content, the tree has one `deleted-decision` finding with subject
-`rust-bridge` and no [location](sinter:findings#location@v1). By
+`rust-bridge` and no [location](sinter:findings#location@r1). By
 contrast, moving a decision record between directories, or replacing
-`@decision x@v1` with `@req x@v1` in the shared set
-([name-set](sinter:documents#name-set@v1),
-[same-item](sinter:ontology#same-item@v1)), keeps the name in the shared
+`@decision x@r1` with `@req x@r1` in the shared set
+([name-set](sinter:documents#name-set@r1),
+[same-item](sinter:ontology#same-item@r1)), keeps the name in the shared
 set and produces no `deleted-decision` finding.
 
 ### Returning `deleted-decision` findings
 
-@req give-deleted-decision-findings@v1
+@req give-deleted-decision-findings@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        give-results-over-canonical-objects@v1,
-        read-defined-encodings@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        give-results-over-canonical-objects@r1,
+        read-defined-encodings@r1,
     },
-    identifiers#external-namespaces@v1,
-    ontology#{finding-class@v1, tree@v1, parameter@v1},
-    documents#{file-readers@v1, tree-finding@v1},
-    #{historical-paths@v1, deleted-decision-finding@v1},
+    identifiers#external-namespaces@r1,
+    ontology#{finding-class@r1, tree@r1, parameter@r1},
+    documents#{file-readers@r1, tree-finding@r1},
+    #{historical-paths@r1, deleted-decision-finding@r1},
 }
 
 For a `tree` `T`, a base `tree` `B`, valid bindings of the `parameter`s
@@ -738,18 +738,18 @@ When `file-readers`, `external-namespaces`, or (when bound)
 
 ### Comparing a commit change for deleted decisions
 
-@req compare-change-for-deleted-decisions@v1
+@req compare-change-for-deleted-decisions@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    identifiers#external-namespaces@v1,
-    ontology#{finding-class@v1, tree@v1, parameter@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    identifiers#external-namespaces@r1,
+    ontology#{finding-class@r1, tree@r1, parameter@r1},
     changes#{
-        commit@v1, commit-file@v1, default-branch-name@v1,
-        commit-change@v1, change-base@v1, repository-read@v1,
-        undisturbed-read@v1,
+        commit@r1, commit-file@r1, default-branch-name@r1,
+        commit-change@r1, change-base@r1, repository-read@r1,
+        undisturbed-read@r1,
     },
-    documents#file-readers@v1,
-    #{historical-paths@v1, give-deleted-decision-findings@v1},
+    documents#file-readers@r1,
+    #{historical-paths@r1, give-deleted-decision-findings@r1},
 }
 
 For a `commit` `h` of a git repository under valid bindings of the
@@ -769,20 +769,20 @@ return no `deleted-decision` finding for `h` (`reject-invalid-inputs`).
 
 ### Reporting a commit change with no base
 
-@req report-change-missing-base@v1
+@req report-change-missing-base@r1
 @cites {
     conformance#{
-        conforming-program@v1, report@v1, reject-invalid-inputs@v1,
-        report-missing-parts@v1,
+        conforming-program@r1, report@r1, reject-invalid-inputs@r1,
+        report-missing-parts@r1,
     },
-    identifiers#external-namespaces@v1,
-    ontology#{finding-class@v1, parameter@v1},
+    identifiers#external-namespaces@r1,
+    ontology#{finding-class@r1, parameter@r1},
     changes#{
-        commit@v1, default-branch-name@v1, commit-change@v1,
-        change-base@v1, repository-read@v1, undisturbed-read@v1,
+        commit@r1, default-branch-name@r1, commit-change@r1,
+        change-base@r1, repository-read@r1, undisturbed-read@r1,
     },
-    documents#file-readers@v1,
-    #{historical-paths@v1, deleted-decision-finding@v1},
+    documents#file-readers@r1,
+    #{historical-paths@r1, deleted-decision-finding@r1},
 }
 
 For a `commit` `h` of a git repository under valid bindings of the
@@ -811,25 +811,25 @@ return neither `deleted-decision` findings for `h` nor that `h` has no
 
 ### Test vectors
 
-@schema deleted-decisions-vector@v1
+@schema deleted-decisions-vector@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    text#{text@v1, code-point-order@v1},
-    files#path-set@v1,
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    text#{text@r1, code-point-order@r1},
+    files#path-set@r1,
     data-forms#{
-        group-schema@v1, json-value@v1, vector-line@v1,
-        test-vector-set@v1, vector-meaning@v1,
+        group-schema@r1, json-value@r1, vector-line@r1,
+        test-vector-set@r1, vector-meaning@r1,
     },
-    identifiers#external-namespaces@v1,
+    identifiers#external-namespaces@r1,
     ontology#{
-        declared-item@v1, item-name@v1, tree@v1, finding-class@v1,
-        parameter@v1,
+        declared-item@r1, item-name@r1, tree@r1, finding-class@r1,
+        parameter@r1,
     },
-    findings#{finding-subject@v1, location@v1},
-    documents#{file-readers@v1, name-set@v1, tree-finding@v1},
+    findings#{finding-subject@r1, location@r1},
+    documents#{file-readers@r1, name-set@r1, tree-finding@r1},
     #{
-        historical-paths@v1, deleted-decision-finding@v1,
-        give-deleted-decision-findings@v1,
+        historical-paths@r1, deleted-decision-finding@r1,
+        give-deleted-decision-findings@r1,
     },
 }
 
@@ -865,15 +865,15 @@ of the `finding-class` `deleted-decision` of `input.tree` against
 `values.findings` and returns no other finding of that class.
 
 @example Sample lines testing
-[give-deleted-decision-findings](sinter:#give-deleted-decision-findings@v1)
-and [deleted-decision-finding](sinter:#deleted-decision-finding@v1) on a
+[give-deleted-decision-findings](sinter:#give-deleted-decision-findings@r1)
+and [deleted-decision-finding](sinter:#deleted-decision-finding@r1) on a
 deleted decision record, under a valid wildcard
-[historical-paths](sinter:#historical-paths@v1) binding, and under an
+[historical-paths](sinter:#historical-paths@r1) binding, and under an
 invalid `historical-paths` binding
-([vector-line](sinter:data-forms#vector-line@v1)):
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#deleted-decisions-vector@v1","group":"deleted-decisions","input":{"base":[{"kind":"decision","name":"rust-bridge","set":"shared"}],"historical-paths":[],"tree":[]},"note":"deleted decision record gives one finding","values":{"findings":["rust-bridge"]}}
-{"form":"#deleted-decisions-vector@v1","group":"deleted-decisions","input":{"base":[{"kind":"decision","name":"rust-bridge","set":"shared"}],"historical-paths":["**"],"tree":[]},"note":"historical paths never remove deleted-decision findings because they have no location","values":{"findings":["rust-bridge"]}}
-{"form":"#deleted-decisions-vector@v1","group":"deleted-decisions","input":{"base":[{"kind":"decision","name":"rust-bridge","set":"shared"}],"historical-paths":["!docs/**"],"tree":[]},"note":"invalid historical-paths binding gives empty values","values":{}}
+{"form":"#deleted-decisions-vector@r1","group":"deleted-decisions","input":{"base":[{"kind":"decision","name":"rust-bridge","set":"shared"}],"historical-paths":[],"tree":[]},"note":"deleted decision record gives one finding","values":{"findings":["rust-bridge"]}}
+{"form":"#deleted-decisions-vector@r1","group":"deleted-decisions","input":{"base":[{"kind":"decision","name":"rust-bridge","set":"shared"}],"historical-paths":["**"],"tree":[]},"note":"historical paths never remove deleted-decision findings because they have no location","values":{"findings":["rust-bridge"]}}
+{"form":"#deleted-decisions-vector@r1","group":"deleted-decisions","input":{"base":[{"kind":"decision","name":"rust-bridge","set":"shared"}],"historical-paths":["!docs/**"],"tree":[]},"note":"invalid historical-paths binding gives empty values","values":{}}
 ```
