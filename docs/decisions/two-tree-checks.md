@@ -1,0 +1,116 @@
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+<!-- Copyright 2026 The Sinter Authors -->
+
+# Limit routine checks to two trees, keep declared items in text, and defer work tracking
+@decision two-tree-checks
+@supersedes ledger-event-log v1
+@supersedes delivery-lines v1
+@cites layered-designs
+Each routine check of `sinter check` reads only the tree of the checked commit and, for a change, the tree of its base commit; declared items live only in human text files, `.sinter/` holds durable records, and work tracking leaves v0.1 for a future external extension.
+
+## Context
+
+Records `ledger-event-log` and `delivery-lines` added a post-merge job on
+the default branch, a dedicated log branch (`sinter-log`) with kept
+copies of past items and observations, git reflog checks, first-parent
+merge walks, and work-tracking objects (`task`, `plan`, `scope`,
+`task-def`, `plan-def`, `done`, `abandoned`, `delivered`, `progress`)
+with commit delivery lines. That model coupled routine local and CI
+checks to a separate branch, a host pull-request adapter, and a walk
+over git history.
+
+In practice, routine checks of requirements, specifications, citations,
+revisions, approvals, and test evidence need only the checked commit's
+tree and, for a change, the base commit's tree. Holding work items,
+plans, and delivery tracking inside the core substrate also forced every
+repository to carry work-management rules, log-branch protection, and
+sidecar identity files in `.sinter/`.
+
+The terms of this record come from the designs in `docs/designs/`,
+chiefly Conformance (`conformance.md`), Changes (`changes.md`), the
+Ontology (`ontology.md`), Object store (`object-store.md`), Approval
+(`approval.md`), and Lifecycle (`lifecycle.md`).
+
+## Decision
+
+- **Two-tree routine checks.** Each routine check of `sinter check`
+  reads only the tree of the checked commit `T` and, for a change, the
+  tree of its base commit `B` (plus any supplied test reports and
+  configuration). Any check that needs a walk over git history or needs
+  another branch leaves the routine check.
+- **No log branch and no post-merge job.** v0.1 drops the `sinter-log`
+  branch, kept object copies, `kept-object-set`, `pin-cycle`,
+  `ambiguous-pin`, and the post-merge job. Pinned text citations encode
+  locally as deterministic `pin:` computed identity objects holding the
+  cited name, the cited label, and (when `T` holds one declared item of
+  that name) the cited item's resolved kind.
+- **No default-branch merge history in routine checks.** Approval drops
+  `merged-content`, `incomplete-first-parent-line`, and merge-history
+  lattices: a declared item whose kind falls outside `approval-kinds`
+  counts as approved directly in `T`. Changes drops `first-parent-line`,
+  `landing-commit`, and `parents-first-order`.
+- **Full-history audits move to the roadmap.** Checking whether a change
+  reuses an earlier revision label (`reused-label`) leaves routine
+  `sinter check` and moves to the roadmap as a future history audit.
+- **Work tracking moves to a future extension.** The design Work, its
+  nine work object kinds, commit delivery lines (`Delivers:` and
+  `Task:`), and host pull-request adapters leave v0.1 and move to the
+  roadmap as a future external extension (`sinter-work`).
+- **Text-only declared items.** Declared items live only in human text
+  files and compile transiently into canonical objects during scanning.
+  `.sinter/` holds durable records (`approval`, `decline`, `void`, and
+  namespaced extension records) only, with no declared-item object files
+  and no sidecar identity files (`needed-identity-file` and
+  `missing-identity-file` leave v0.1).
+- **No program-owned store abstraction.** Conformance removes
+  `own-store` and its locationless branches. Every semantic result stays
+  defined over canonical objects read from repository files and
+  Interchange streams.
+- **Folded store checks.** Surviving `.sinter/` store checks (valid
+  store files, append-only store changes, and withdrawn store files)
+  live in Object store (`object-store.md`), and the separate Ledger
+  design retires.
+- **Missing base on a shallow clone.** When a change check cannot reach
+  its base commit, Sinter reports the missing base, skips only the
+  surviving base-comparison checks (`needs-revision`,
+  `altered-store-file`, `withdrawn-store-file`, and `deleted-decision`),
+  and returns every single-tree check normally.
+
+## Alternatives considered
+
+- **Keep `work.md` and `sinter-log` in v0.1.** Not chosen: every
+  repository would configure a second branch, a post-merge job, and a
+  host adapter before using core traceability checks.
+- **Keep `sinter-log` without `work.md` to resolve pinned revisions and
+  `reused-label` across history.** Not chosen: local `pin:` keys
+  detect target re-edits and kind changes across two trees without a
+  separate branch or history walk, and `reused-label` fits an explicit
+  history audit better than a routine check.
+- **Keep `pin:` keys with `(name, label)` alone, without the cited
+  item's resolved kind.** Not chosen: changing a cited item's kind while
+  keeping its name and label would leave the citing item's hash
+  unchanged.
+- **Keep `.sinter/` declared-item storage and sidecar identity files.**
+  Not chosen: text files already hold every declared item in v0.1, and
+  sidecar identity files add store-closure rules and failure modes for
+  no v0.1 user.
+- **Keep `conformance#own-store` for custom external stores.** Not
+  chosen: `own-store` added locationless branches across lower designs
+  without a concrete v0.1 store outside repository files and JSONL
+  streams.
+- **Keep `ledger.md` as a separate design for `.sinter/` store checks.**
+  Not chosen: after removing the log branch and observations, only three
+  `.sinter/` checks remained, and Object store already owns `.sinter/`
+  files.
+
+## Consequences
+
+Every routine check of `sinter check` runs locally and in CI with no
+second branch, no post-merge job, and no host API token. A shallow clone
+still runs every single-tree check and skips only the four
+base-comparison checks with a report. Because local `pin:` keys carry
+the resolved kind from `T`, resolving a forward pin or creating or
+removing a duplicate target changes the pin's canonical hash and asks
+the citing item for a revision. Repositories that want task and plan
+tracking wait for the future `sinter-work` extension, which can store
+its own namespaced records in `.sinter/`.
