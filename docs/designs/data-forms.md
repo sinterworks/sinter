@@ -226,8 +226,8 @@ whose group is that group, in order.
     #{json-value@v1, group-name@v1, vector-object@v1},
 }
 
-A **test-vector scope** is either a design `D` or a specification `S` of a
-design:
+A **test-vector scope** is either a design `D` or a specification `S`
+(inside or outside a design):
 
 - For a design `D`, the schemas and requirements in scope are all schemas
   and requirements declared anywhere in `D`, whether at design level or
