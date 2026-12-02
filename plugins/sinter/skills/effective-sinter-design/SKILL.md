@@ -25,7 +25,7 @@ distinct audience and job:
 |---|---|---|---|
 | **Non-normative prose** (design intro, `@spec` intro, `@example` blocks) | Readers and the human author | Orient the reader on what the part does and illustrate concrete cases. | Brief and readable so the human author can edit it directly. Editing a `@design` or `@spec` introduction changes the hash of that `@design` or `@spec` but never the hashes of its child items (`@schema`, `@req`, `@atom`, `@term`), and editing an `@example` block never changes its parent item's hash. |
 | **Normative items** (`@spec`, `@schema`, `@req`, `@atom`, `@term`) | Engineers and future agents that implement or investigate code | State directly what is or must be true; ground code and reviews in declared behavior. | Precise within reason for plain language; consistent with and covering the test vectors. |
-| **Test vectors** (JSON Lines vector files linked in `sinter.toml` and vector-group `@schema`s) | Implementations and conformance suites | Decide whether an implementation conforms on exact inputs and boundary cases. | Exact concrete inputs, boundary values, and subtle interactions. |
+| **Test vectors** (JSON Lines vector files bound in configuration and vector-group `@schema`s) | Implementations and conformance suites | Decide whether an implementation conforms on exact inputs and boundary cases. | Exact concrete inputs, boundary values, and subtle interactions. |
 
 Plain language cannot match the arbitrary precision of code or structured data
 without turning into unreadable legal prose. Do not force normative prose to do
@@ -35,7 +35,7 @@ and a normative item disagree, the design has a defect that the author must
 resolve.
 
 In Sinter, a **pin** is a citation that names an item at one revision, such as
-`#retry-policy=v1`. A **layer** is a level in a dependency stack of designs: a
+`#retry-policy@r1`. A **layer** is a level in a dependency stack of designs: a
 **cited design** sits below a **citing design**.
 
 ## Before you write: know your reader
@@ -187,13 +187,12 @@ genuinely implement them independently.
 
 ### 3. Test vectors (conformance arbiter)
 
-Treat each test-vector JSON Lines file (linked explicitly in a root or nested
-`sinter.toml` via `[designs.<design>]` or `[designs.<design>.specs.<spec>]`
-with `test-vectors = "<path>"`) as part of the specification, not an
-afterthought. A design-level `test-vectors` file tests schemas and cited
-requirements anywhere in that design (including inside `@spec` sections); a
-`@spec`-level `test-vectors` file tests schemas and requirements declared in
-that `@spec`.
+Treat each test-vector JSON Lines file (bound explicitly one-to-one to a design
+or specification—inside or outside a design—through Sinter's `vector-files`
+configuration, never inside `.sinter/`) as part of the specification, not an
+afterthought. A design-level vector file tests schemas and cited requirements
+anywhere in that design (including inside `@spec` sections); a `@spec`-level
+vector file tests schemas and requirements declared in that `@spec`.
 
 - **Cover normal inputs and real edge cases thoroughly.** Every boundary value,
   error case, derivation rule, and non-obvious interaction that a real user or

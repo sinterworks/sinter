@@ -14,7 +14,7 @@ schema.
 ```markdown
 ## Retries
 
-@spec retries=v1
+@spec retries@r1
 
 Webhook delivery can fail when a receiver is temporarily unavailable, so the
 dispatcher retries failed deliveries with exponential backoff and stops after
@@ -34,8 +34,8 @@ forever. Three concrete rules make retry scheduling predictable and safe:
 
 #### Retryable failure
 
-@term retryable-failure=v1
-@cites #{delivery-outcome=v1}
+@term retryable-failure@r1
+@cites #{delivery-outcome@r1}
 
 A delivery attempt produces a retryable failure when, and only when, all two
 conditions hold:
@@ -46,8 +46,8 @@ conditions hold:
 
 #### Scheduling retries
 
-@req schedule-retry=v1
-@cites #{retryable-failure=v1, retry-delay=v1}
+@req schedule-retry@r1
+@cites #{retryable-failure@r1, retry-delay@r1}
 
 When a delivery attempt produces a `retryable-failure`, a conforming program
 must schedule exactly one next attempt at the computed `retry-delay` and no
@@ -84,7 +84,7 @@ that the specification declares. The vectors of this specification stand in
 ```markdown
 ## Retries
 
-@spec retries=v1
+@spec retries@r1
 
 Receivers occasionally fail or throttle incoming webhooks. The dispatcher
 retries temporary failures with bounded backoff and stops on permanent errors
@@ -92,8 +92,8 @@ or exhausted deliveries.
 
 ### Scheduling retries
 
-@req schedule-retry=v1
-@cites {rfc/9110, rfc/6585, #{retry-policy=v1, delivery-state=v1}}
+@req schedule-retry@r1
+@cites {rfc/9110, rfc/6585, #{retry-policy@r1, delivery-state@r1}}
 
 After a failed delivery attempt under a valid `retry-policy`, a conforming
 program must act according to the failure kind:
@@ -113,10 +113,10 @@ section 10.2.3), the program must use
 `min(max(computed-delay, retry-after), max-delay)` as the retry delay.
 
 @example Under `base-delay = 10s`, `max-delay = 60s`, and `max-attempts = 3`
-([retry-policy](sinter:#retry-policy=v1)), a first attempt returning HTTP 429
+([retry-policy](sinter:#retry-policy@r1)), a first attempt returning HTTP 429
 with `Retry-After: 45` schedules attempt 2 at 45s. A third attempt returning
 HTTP 503 marks the delivery `exhausted`
-([delivery-state](sinter:#delivery-state=v1)).
+([delivery-state](sinter:#delivery-state@r1)).
 ```
 
 (Example 3 shows the single-group `### Test vectors` `@schema` section that
@@ -132,10 +132,11 @@ closes `retries`.)
   non-temporary failed HTTP status is permanent).
 - **`@example` at the end of the item:** Sits directly beside `schedule-retry`,
   hashes separately from `schedule-retry`, and carries checked inline citations
-  to both `#retry-policy=v1` and `#delivery-state=v1`.
+  to both `#retry-policy@r1` and `#delivery-state@r1`.
 - **Test vectors settle edge cases:** Malformed `Retry-After` strings, HTTP 408
   vs. 429, `Retry-After: 0`, and `Retry-After > max-delay` live cleanly in
-  `webhooks-vectors.jsonl` (linked from `[designs.webhooks]` in `sinter.toml`).
+  `webhooks-vectors.jsonl` (bound to `webhooks` in `vector-files`
+  configuration).
 
 ---
 
@@ -145,7 +146,7 @@ closes `retries`.)
 
 ```markdown
 # Audit log
-@design audit-log=v1
+@design audit-log@r1
 @cites {rfc/8259, rfc/7493, rfc/3339}
 Specifies the JSON envelope format for audit log entries.
 
@@ -168,14 +169,14 @@ takes timestamp syntax.
 
 ### Checking envelope bytes
 
-@req check-envelope=v1
+@req check-envelope@r1
 
 When a conforming program checks whether a byte sequence is an audit envelope,
 the program must give "valid" when valid and "invalid" otherwise.
 
 ### Reading envelope values
 
-@req read-envelope=v1
+@req read-envelope@r1
 
 When a conforming program reads an audit envelope, the program must give that
 envelope and no other envelope. A conforming program never gives an envelope
@@ -202,7 +203,7 @@ for a byte sequence that is not a valid audit envelope.
 
 ```markdown
 # Audit log
-@design audit-log=v1
+@design audit-log@r1
 @cites {rfc/8259, rfc/3339}
 Services write each audit event as a single-line UTF-8 JSON object with a UTC timestamp.
 
@@ -211,11 +212,11 @@ languages.
 
 ## Audit records
 
-@spec audit-record=v1
+@spec audit-record@r1
 
 ### Envelope schema
 
-@schema audit-envelope=v1
+@schema audit-envelope@r1
 @cites {rfc/8259, rfc/3339}
 
 An audit envelope is a valid UTF-8 byte sequence matching an RFC 8259 JSON
@@ -235,8 +236,8 @@ because the timestamp uses a numeric offset instead of `Z`.
 
 ### Decoding audit envelopes
 
-@req decode-audit-envelope=v1
-@cites #{audit-envelope=v1}
+@req decode-audit-envelope@r1
+@cites #{audit-envelope@r1}
 
 When decoding a byte sequence as an audit envelope, a conforming program must
 return the decoded audit envelope if the bytes match `audit-envelope`, and
@@ -273,8 +274,8 @@ Vectors for `retries` stand in `webhooks-vectors.jsonl`.
 
 #### Retry scheduling vectors
 
-@schema retry-schedule-vector=v1
-@cites {rfc/8259, #{schedule-retry=v1}}
+@schema retry-schedule-vector@r1
+@cites {rfc/8259, #{schedule-retry@r1}}
 
 The group `retry-schedule` holds the vector lines whose vectors each give a
 delivery attempt input and the scheduling output that a conforming program
@@ -303,8 +304,8 @@ vector has a `values` member, which is a JSON object with `state` (`"retry"`,
 ````markdown
 ### Test vectors
 
-@schema retry-schedule-vector=v1
-@cites #{schedule-retry=v1}
+@schema retry-schedule-vector@r1
+@cites #{schedule-retry@r1}
 
 Group `retry-schedule` in
 [`webhooks-vectors.jsonl`](webhooks-vectors.jsonl) tests
@@ -321,12 +322,12 @@ Group `retry-schedule` in
 | `values.state` | string | `"retry"`, `"exhausted"`, or `"failed"` |
 | `values.delay` | integer (optional) | scheduled delay; present only when `state` is `"retry"` |
 
-@example Sample line testing [schedule-retry](sinter:#schedule-retry=v1) with
-[retry-policy](sinter:#retry-policy=v1) and
-[delivery-state](sinter:#delivery-state=v1):
+@example Sample line testing [schedule-retry](sinter:#schedule-retry@r1) with
+[retry-policy](sinter:#retry-policy@r1) and
+[delivery-state](sinter:#delivery-state@r1):
 
 ```json
-{"form":"#retry-schedule-vector=v1","group":"retry-schedule","input":{"attempt":1,"policy":{"base-delay":10,"max-attempts":3,"max-delay":60},"retry-after":"45","status":429},"note":"429 Retry-After overrides shorter exponential backoff","values":{"delay":45,"state":"retry"}}
+{"form":"#retry-schedule-vector@r1","group":"retry-schedule","input":{"attempt":1,"policy":{"base-delay":10,"max-attempts":3,"max-delay":60},"retry-after":"45","status":429},"note":"429 Retry-After overrides shorter exponential backoff","values":{"delay":45,"state":"retry"}}
 ```
 ````
 
@@ -339,6 +340,6 @@ Group `retry-schedule` in
   prose, and `result` is omitted because this group does not use it.
 - The sample vector line stands inside a trailing `@example` block copied
   verbatim from the vector file, with a lead line inline-citing
-  `#schedule-retry=v1`, `#retry-policy=v1`, and `#delivery-state=v1` so Sinter
+  `#schedule-retry@r1`, `#retry-policy@r1`, and `#delivery-state@r1` so Sinter
   flags the sample when those items change while keeping sample edits out of
   the `@schema` hash.

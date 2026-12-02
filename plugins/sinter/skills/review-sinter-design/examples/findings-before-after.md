@@ -14,8 +14,8 @@ structural hygiene.
 ```markdown
 ### Scheduling retries
 
-@req schedule-retry=v1
-@cites {rfc/9110, rfc/6585, #{retry-policy=v1, delivery-state=v1}}
+@req schedule-retry@r1
+@cites {rfc/9110, rfc/6585, #{retry-policy@r1, delivery-state@r1}}
 
 After a failed delivery attempt under a valid `retry-policy`, a conforming
 program must act according to the failure kind:
@@ -49,7 +49,7 @@ section 10.2.3), the program must use
 > `delay-seconds` means for negative integers, HTTP-date values, or leading
 > whitespace.
 >
-> **Fix:** Add a new `@term retry-after-integer=v1` with an ABNF grammar for
+> **Fix:** Add a new `@term retry-after-integer@r1` with an ABNF grammar for
 > integer header values, and state in prose that negative values, HTTP-date
 > strings, and leading whitespace are rejected.
 
@@ -87,8 +87,8 @@ section 10.2.3), the program must use
 >   leaving two common real-world inputs untested.
 > - **Simplest fix:** Add two vectors to group `retry-schedule` (no prose
 >   change needed):
->   - `{"form":"#retry-schedule-vector=v1","group":"retry-schedule","input":{"attempt":1,"policy":{"base-delay":10,"max-attempts":3,"max-delay":60},"retry-after":"-5","status":429},"note":"negative Retry-After is not delay-seconds and is ignored","values":{"delay":10,"state":"retry"}}`
->   - `{"form":"#retry-schedule-vector=v1","group":"retry-schedule","input":{"attempt":1,"policy":{"base-delay":10,"max-attempts":3,"max-delay":60},"retry-after":"Wed, 21 Oct 2026 07:28:00 GMT","status":503},"note":"HTTP-date Retry-After is not delay-seconds and is ignored","values":{"delay":10,"state":"retry"}}`
+>   - `{"form":"#retry-schedule-vector@r1","group":"retry-schedule","input":{"attempt":1,"policy":{"base-delay":10,"max-attempts":3,"max-delay":60},"retry-after":"-5","status":429},"note":"negative Retry-After is not delay-seconds and is ignored","values":{"delay":10,"state":"retry"}}`
+>   - `{"form":"#retry-schedule-vector@r1","group":"retry-schedule","input":{"attempt":1,"policy":{"base-delay":10,"max-attempts":3,"max-delay":60},"retry-after":"Wed, 21 Oct 2026 07:28:00 GMT","status":503},"note":"HTTP-date Retry-After is not delay-seconds and is ignored","values":{"delay":10,"state":"retry"}}`
 
 ---
 
@@ -99,8 +99,8 @@ section 10.2.3), the program must use
 ```markdown
 ### Scheduling retries
 
-@req schedule-retry=v1
-@cites {rfc/9110, rfc/6585, #{retry-policy=v1, delivery-state=v1}}
+@req schedule-retry@r1
+@cites {rfc/9110, rfc/6585, #{retry-policy@r1, delivery-state@r1}}
 
 After a failed delivery attempt under a valid `retry-policy`, a conforming
 program must act according to the failure kind:
@@ -121,7 +121,7 @@ computed 10s delay and schedules attempt 2 at 45s (capped at `max-delay`).
 Vector line 14 in `webhooks-vectors.jsonl`:
 
 ```json
-{"form":"#retry-schedule-vector=v1","group":"retry-schedule","input":{"attempt":1,"policy":{"base-delay":10,"max-attempts":3,"max-delay":60},"retry-after":"45","status":429},"note":"429 Retry-After overrides shorter exponential backoff","values":{"delay":45,"state":"retry"}}
+{"form":"#retry-schedule-vector@r1","group":"retry-schedule","input":{"attempt":1,"policy":{"base-delay":10,"max-attempts":3,"max-delay":60},"retry-after":"45","status":429},"note":"429 Retry-After overrides shorter exponential backoff","values":{"delay":45,"state":"retry"}}
 ```
 
 ### Weak critique (rubber-stamping — do not write this)
@@ -155,9 +155,9 @@ Vector line 14 in `webhooks-vectors.jsonl`:
 > **B-1 (`schedule-retry`, `@example`):**
 > - **Quoted text:** ``@example Under `base-delay = 10s`, `max-delay = 60s`, and `max-attempts = 3`,``
 > - **Defect:** The `@example` relies on fields of `retry-policy` without an
->   inline `[retry-policy](sinter:#retry-policy=v1)` citation, so Sinter does
+>   inline `[retry-policy](sinter:#retry-policy@r1)` citation, so Sinter does
 >   not flag the example when `retry-policy` changes.
-> - **Simplest fix:** Add `([retry-policy](sinter:#retry-policy=v1))` inside
+> - **Simplest fix:** Add `([retry-policy](sinter:#retry-policy@r1))` inside
 >   the `@example` block.
 
 ---
@@ -169,7 +169,7 @@ Vector line 14 in `webhooks-vectors.jsonl`:
 ```markdown
 ### Envelope schema
 
-@schema audit-envelope=v1
+@schema audit-envelope@r1
 @cites {rfc/8259, rfc/3339}
 
 An audit envelope is a valid UTF-8 byte sequence matching an RFC 8259 JSON
@@ -184,8 +184,8 @@ object, with these narrowings:
 
 ### Decoding audit envelopes
 
-@req decode-audit-envelope=v1
-@cites #{audit-envelope=v1}
+@req decode-audit-envelope@r1
+@cites #{audit-envelope@r1}
 
 When decoding a byte sequence as an audit envelope, a conforming program must
 return the decoded audit envelope if the bytes match `audit-envelope`, and
@@ -195,7 +195,7 @@ reject the input with no audit envelope otherwise.
 Vector line 9 in `audit-log-vectors.jsonl`:
 
 ```json
-{"form":"#decode-envelope-vector=v1","group":"decode-envelope","input":"7b22616374696f6e223a226c6f67696e222c226163746f72223a22616461222c227473223a22323032362d30352d30315431323a30303a30302e3530305a227d","note":"fractional seconds in ts are rejected","result":"invalid","values":{}}
+{"form":"#decode-envelope-vector@r1","group":"decode-envelope","input":"7b22616374696f6e223a226c6f67696e222c226163746f72223a22616461222c227473223a22323032362d30352d30315431323a30303a30302e3530305a227d","note":"fractional seconds in ts are rejected","result":"invalid","values":{}}
 ```
 
 ### Weak critique (adversarial + standard re-litigation — do not write this)
@@ -252,8 +252,8 @@ quiet structural flaws (`backoff-delay` is shared by both `schedule-retry` and
 ````markdown
 ### Backoff delay
 
-@term backoff-delay=v1
-@cites {#{retry-policy=v1, delivery-state=v1}}
+@term backoff-delay@r1
+@cites {#{retry-policy@r1, delivery-state@r1}}
 
 The backoff delay after failed 1-based attempt `n` (shared by `schedule-retry`
 and `estimate-retry-window`) is `min(base-delay * 2^(n - 1), max-delay)`
@@ -264,8 +264,8 @@ and `estimate-retry-window`) is `min(base-delay * 2^(n - 1), max-delay)`
 
 ### Test vectors
 
-@schema retry-schedule-vector=v1
-@cites #{schedule-retry=v1}
+@schema retry-schedule-vector@r1
+@cites #{schedule-retry@r1}
 
 Group `retry-schedule` in
 [`webhooks-vectors.jsonl`](webhooks-vectors.jsonl) tests
@@ -277,7 +277,7 @@ Group `retry-schedule` in
 | `values.delay` | integer | final scheduled delay |
 
 ```json
-{"form":"#retry-schedule-vector=v1","group":"retry-schedule","input":{"computed-delay":10},"values":{"delay":10}}
+{"form":"#retry-schedule-vector@r1","group":"retry-schedule","input":{"computed-delay":10},"values":{"delay":10}}
 ```
 ````
 
@@ -294,23 +294,23 @@ Group `retry-schedule` in
 ### Grounded critique (Class `B` structural findings)
 
 > **B-1 (`backoff-delay`, `@cites` and RFC reference):**
-> - **Quoted text:** "`@cites {#{retry-policy=v1, delivery-state=v1}}`" and
+> - **Quoted text:** "`@cites {#{retry-policy@r1, delivery-state@r1}}`" and
 >   "`(RFC 9110, section 10.2.3)`"
 > - **Defect:** `backoff-delay` never uses `delivery-state`, and cites RFC 9110
 >   in prose without pinning `rfc/9110` in `@cites`. Furthermore, RFC 9110
 >   section 10.2.3 covers `Retry-After`, not exponential backoff. Unused pins
 >   cause false review churn, and a wrong section reference misleads
 >   implementers.
-> - **Simplest fix:** Remove `delivery-state=v1` from `@cites`, remove the
+> - **Simplest fix:** Remove `delivery-state@r1` from `@cites`, remove the
 >   incorrect RFC 9110 reference from `backoff-delay`, and cite `rfc/9110`
 >   (section 10.2.3) in `schedule-retry` where `Retry-After` lives.
 >
 > **B-2 (`backoff-delay`, `@example`):**
 > - **Quoted text:** ``@example Under `base-delay = 10s` and `max-delay = 60s`,``
 > - **Defect:** The example relies on fields of `retry-policy` without an
->   inline `[retry-policy](sinter:#retry-policy=v1)` citation, so Sinter does
+>   inline `[retry-policy](sinter:#retry-policy@r1)` citation, so Sinter does
 >   not flag the example when `retry-policy` changes.
-> - **Simplest fix:** Add `([retry-policy](sinter:#retry-policy=v1))` inside
+> - **Simplest fix:** Add `([retry-policy](sinter:#retry-policy@r1))` inside
 >   the `@example` block.
 >
 > **B-3 (`retry-schedule-vector`, `input.computed-delay`):**
@@ -322,14 +322,14 @@ Group `retry-schedule` in
 >   attempt fields so vectors test the derivation directly.
 >
 > **B-4 (`retry-schedule-vector`, trailing `json` block):**
-> - **Quoted text:** ``{"form":"#retry-schedule-vector=v1","group":"retry-schedule","input":{"computed-delay":10},"values":{"delay":10}}``
+> - **Quoted text:** ``{"form":"#retry-schedule-vector@r1","group":"retry-schedule","input":{"computed-delay":10},"values":{"delay":10}}``
 > - **Defect:** The fenced `json` block has no `@example` tag, omits the
 >   vector's `"note"` field, and carries no lead inline citation. Sample edits
 >   therefore change the `@schema` hash, and the copy already differs from the
 >   vector file.
 > - **Simplest fix:** Place the verbatim vector line inside a trailing
 >   `@example` block with a lead line inline-citing
->   `[schedule-retry](sinter:#schedule-retry=v1)` (and any key definition), or
+>   `[schedule-retry](sinter:#schedule-retry@r1)` (and any key definition), or
 >   delete the sample block.
 
 ---
@@ -350,7 +350,7 @@ not say which unit the author wants, the unit choice is also an open choice
 
 - **Patchwork fix (avoid):** *"Add a paragraph explaining that characters do
   not mean UTF-8 bytes, UTF-16 code units, or grapheme clusters, and define a
-  new `@term actor-character-count=v1` specifying how to iterate over decoded
+  new `@term actor-character-count@r1` specifying how to iterate over decoded
   strings."*
 - **Simple grounded finding (right):**
   - **Class `A` + `O`:** Flag the ambiguity as Class `A` and present the unit
@@ -361,7 +361,7 @@ not say which unit the author wants, the unit choice is also an open choice
     with `16 Unicode scalar values`, and add one boundary vector with a
     16-scalar multi-byte `actor` string (15 `"a"` characters plus `"é"`,
     17 UTF-8 bytes, `"result":"valid"`):
-    `{"form":"#decode-envelope-vector=v1","group":"decode-envelope","input":"7b22616374696f6e223a226c6f67696e222c226163746f72223a22616161616161616161616161616161c3a9222c227473223a22323032362d30352d30315431323a30303a30305a227d","note":"16 Unicode scalar values (17 UTF-8 bytes) is valid","result":"valid","values":{}}`
+    `{"form":"#decode-envelope-vector@r1","group":"decode-envelope","input":"7b22616374696f6e223a226c6f67696e222c226163746f72223a22616161616161616161616161616161c3a9222c227473223a22323032362d30352d30315431323a30303a30305a227d","note":"16 Unicode scalar values (17 UTF-8 bytes) is valid","result":"valid","values":{}}`
 
 ---
 
@@ -372,7 +372,7 @@ Suppose a draft contains:
 ```markdown
 ## Retries
 
-@spec retries=v1
+@spec retries@r1
 
 Three rules govern webhook retries cleanly and predictably:
 1. Only temporary failures retry.
@@ -381,7 +381,7 @@ Three rules govern webhook retries cleanly and predictably:
 
 ### Delivery state
 
-@atom delivery-state=v1
+@atom delivery-state@r1
 
 A delivery is in state `retry`, `exhausted`, or `failed`.
 
@@ -390,7 +390,7 @@ A delivery is in state `retry`, `exhausted`, or `failed`.
 
 ### Grounded critique (right approach)
 
-> **B-1 (`@spec retries=v1`, opening list):**
+> **B-1 (`@spec retries@r1`, opening list):**
 > - **Quoted text:** ``Three rules govern webhook retries cleanly and predictably: 1. Only temporary failures retry. 2. `Retry-After` overrides backoff up to `max-delay`. 3. Deliveries stop after `max-attempts` attempts.``
 > - **Defect:** The opening prose uses a rule-counting lead-in and restates the
 >   three rules that `@req schedule-retry` declares below, forcing the human

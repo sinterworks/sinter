@@ -28,7 +28,7 @@ editing the prose. It does not exist to defeat a bad-faith adversary who tries
 to misread ordinary English.
 
 In Sinter, a **pin** is a citation that names an item at one revision, such as
-`#retry-policy=v1`. A **layer** is a level in a dependency stack of designs: a
+`#retry-policy@r1`. A **layer** is a level in a dependency stack of designs: a
 **cited design** sits below a **citing design**.
 
 Evaluate each tier of a design against its own job:
@@ -37,7 +37,7 @@ Evaluate each tier of a design against its own job:
 |---|---|---|
 | **Non-normative prose and `@example` blocks** | Concise domain orientation; zero behavioral rules absent from normative items; every `@example` agrees with its parent and cited items; `@example` blocks appear only where a concrete case resolves a real subtlety. | Exhaustive rule summaries, mechanical inventories of `@cites` targets, mandatory Glossaries for basic words, or `@example` blocks on straightforward items. |
 | **Normative items** (`@spec`, `@schema`, `@req`, `@atom`, `@term`) | Direct, consistent rules that cover all behaviors tested by the vectors; standard engineering vocabulary with one meaning per term inside the design and its cited definitions; declarative definitions with `must` and `may` reserved for `@req`; accurate, acyclic `@cites` pins (neither missing nor unused); accurate section numbers and declared departures for cited standards; genuine safety invariants stated cleanly. | Legalistic closure of contrived loopholes, definitions of ordinary verbs such as "return" or "represent", renaming standard engineering words solely because another design uses the same word in its own scope, restatement of cited standards, or boilerplate exclusivity clauses (`"once and only once"`). |
-| **Test vectors** (JSON Lines vector files linked in `sinter.toml` and vector-group `@schema`s) | Agreement with normative items; coverage of normal inputs, error cases, derivation rules, and real boundary interactions; accurate `field \| type \| meaning` tables and one Markdown file reference (matching `sinter.toml`) per `@spec` or design-level `## Test vectors` section; any sample lines inside `@schema` tagged `@example` with a lead inline citation and copied verbatim. | Prose restating every boundary combination that the vectors already settle. |
+| **Test vectors** (JSON Lines vector files bound in configuration and vector-group `@schema`s) | Agreement with normative items; coverage of normal inputs, error cases, derivation rules, and real boundary interactions; accurate `field \| type \| meaning` tables and one Markdown file reference (matching its configured path) per `@spec` or design-level `## Test vectors` section; any sample lines inside `@schema` tagged `@example` with a lead inline citation and copied verbatim. | Prose restating every boundary combination that the vectors already settle. |
 
 ## Two review lenses
 

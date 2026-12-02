@@ -112,21 +112,21 @@ Classify every finding with one of four letters, or drop it entirely:
 - Vector `"note"` fields are non-normative human aids: a note that states a
   false or misleading reason is Class `B`; terminology drift in notes is
   Class `C`.
-- Test-vector files are linked explicitly in `sinter.toml` via
-  `[designs.<design>]` or `[designs.<design>.specs.<spec>]` with
-  `test-vectors = "<path>"` (never matched by filename convention). A
+- Test-vector files are bound explicitly one-to-one to a design or specification
+  (inside or outside a design) through Sinter's `vector-files` configuration
+  (never inside `.sinter/` and never matched by filename convention). A
   design-level file tests schemas and cited requirements anywhere in the design
   (including inside `@spec` sections), while a `@spec`-level file tests schemas
   and cited requirements in that `@spec`.
 - Vector-group `@schema` sections name the test-vector file with a Markdown link
-  (matching the path that `sinter.toml` links) once per `@spec` or once in a
-  design-level `## Test vectors` section. When a `@spec` has only one group,
-  place the file reference and the single `@schema` directly under
-  `### Test vectors` without an extra wrapper heading. Each group table matches
-  the JSON fields in the test-vector file accurately (`field | type | meaning`
-  with path notation, omitting `result` when unused, marking optional fields and
-  empty `"values":{}` cases clearly), and states `needs` conventions once per
-  `@spec` (or once in a design-level `## Test vectors` section).
+  (matching its configured path) once per `@spec` or once in a design-level
+  `## Test vectors` section. When a `@spec` has only one group, place the file
+  reference and the single `@schema` directly under `### Test vectors` without
+  an extra wrapper heading. Each group table matches the JSON fields in the
+  test-vector file accurately (`field | type | meaning` with path notation,
+  omitting `result` when unused, marking optional fields and empty `"values":{}`
+  cases clearly), and states `needs` conventions once per `@spec` (or once in a
+  design-level `## Test vectors` section).
 - Any sample JSONL lines embedded at the end of a vector-group `@schema` stand
   inside a trailing `@example` block with a lead line inline-citing the tested
   requirement (and any key definition) and match the vector file verbatim
