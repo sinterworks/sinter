@@ -2,9 +2,9 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Identifiers
-@design identifiers@v1
+@design identifiers@r1
 @cites {
-    conformance@v1, text@v1, rfc/5234, rfc/7405, rfc/8259,
+    conformance@r1, text@r1, rfc/5234, rfc/7405, rfc/8259,
     commonmark/0.31.2,
 }
 Sinter identifiers name items and external references through tag lines, inline Markdown citations, external namespaces, and canonical entry forms.
@@ -19,8 +19,8 @@ uniform text.
 
 ### Segment
 
-@term segment@v1
-@cites text#{text@v1, production@v1}
+@term segment@r1
+@cites text#{text@r1, production@r1}
 
 A segment is a text that matches the production `segment`:
 
@@ -31,8 +31,8 @@ segment    = 1*alnum *( ( "-" / "_" / "." ) 1*alnum )
 
 ### Slug
 
-@term slug@v1
-@cites {#{segment@v1}, text#{text@v1, production@v1}}
+@term slug@r1
+@cites {#{segment@r1}, text#{text@r1, production@r1}}
 
 A slug is a text that matches the production `slug`:
 
@@ -42,8 +42,8 @@ slug       = segment *( "/" segment )
 
 ### Part name
 
-@term part-name@v1
-@cites {#{segment@v1}, text#{text@v1, production@v1}}
+@term part-name@r1
+@cites {#{segment@r1}, text#{text@r1, production@r1}}
 
 A part name is a text that matches the production `part-name`:
 
@@ -53,8 +53,8 @@ part-name  = segment
 
 ### Full name
 
-@term full-name@v1
-@cites {#{slug@v1, part-name@v1}, text#{text@v1, production@v1}}
+@term full-name@r1
+@cites {#{slug@r1, part-name@r1}, text#{text@r1, production@r1}}
 
 A full name is a text that matches the production `full-name`:
 
@@ -64,10 +64,10 @@ full-name  = slug "#" part-name
 
 ### Name
 
-@term name@v1
+@term name@r1
 @cites {
-    #{slug@v1, part-name@v1, full-name@v1},
-    text#{text@v1, production@v1},
+    #{slug@r1, part-name@r1, full-name@r1},
+    text#{text@r1, production@r1},
 }
 
 A name is a text that matches the production `name`:
@@ -78,8 +78,8 @@ name       = slug / full-name / "#" part-name
 
 ### Kind word
 
-@term kind-word@v1
-@cites text#{text@v1, production@v1}
+@term kind-word@r1
+@cites text#{text@r1, production@r1}
 
 A kind word is a text that matches the production `kind-word`:
 
@@ -90,8 +90,8 @@ kind-word  = %s"atom" / %s"decision" / %s"design" / %s"req"
 
 ### Label
 
-@term label@v1
-@cites text#{text@v1, production@v1}
+@term label@r1
+@cites text#{text@r1, production@r1}
 
 A label is a text that matches the production `label`:
 
@@ -100,10 +100,15 @@ label     = 1*( %x21-22 / %x24-29 / %x2B / %x2D-2E / %x30-3C
               / %x3E-3F / %x41-5A / %x5C / %x5E-7A / %x7C / %x7E )
 ```
 
+@example Revision labels carry no required prefix or numbering format:
+`r1`, `r2`, `v1`, `2026-01`, and `draft-2` all match `label`. Naming
+revisions `r1`, `r2`, and so on is a project convention rather than a
+grammar rule.
+
 ### Revision
 
-@term revision@v1
-@cites {#{label@v1}, text#{text@v1, production@v1}}
+@term revision@r1
+@cites {#{label@r1}, text#{text@r1, production@r1}}
 
 A revision is a text that matches the production `revision`:
 
@@ -115,10 +120,10 @@ The revision `*` stands for any label.
 
 ### Content ID
 
-@term content-id@v1
+@term content-id@r1
 @cites {
-    #{match@v1, namespace-name@v1},
-    text#{text@v1, hex-digit@v1, production@v1},
+    #{match@r1, namespace-name@r1},
+    text#{text@r1, hex-digit@r1, production@r1},
 }
 
 These productions define the syntax of object kind words and content IDs:
@@ -144,12 +149,12 @@ kind word.
 `req:0123456789abcdef0123456789abcdef` and
 `acme/review:0123456789abcdef0123456789abcdef` are content IDs.
 `sinter/req` is not an object kind word because its
-[namespace name](sinter:#namespace-name@v1) is `sinter`.
+[namespace name](sinter:#namespace-name@r1) is `sinter`.
 
 ### Match
 
-@term match@v1
-@cites text#{character@v1, text@v1, slice@v1, production@v1}
+@term match@r1
+@cites text#{character@r1, text@r1, slice@r1, production@r1}
 
 A **match** of a text by a production is one complete derivation in which
 the text **matches the production**. That derivation fixes one
@@ -176,15 +181,15 @@ through other rules.
 
 ## External namespaces
 
-@spec external-ids@v1
+@spec external-ids@r1
 
 External references identify artifacts outside a repository, such as
 issue numbers or published standards, under named external namespaces.
 
 ### Parameters
 
-@schema external-namespaces@v1
-@cites {#{namespace-name@v1}, text#{text@v1, production@v1}}
+@schema external-namespaces@r1
+@cites {#{namespace-name@r1}, text#{text@r1, production@r1}}
 
 A binding of the parameter `external-namespaces` is a finite set of
 texts. Each text is an **external namespace** of the binding. A binding
@@ -198,8 +203,8 @@ does not meet the schema `external-namespaces` and is invalid.
 
 #### Namespace names
 
-@term namespace-name@v1
-@cites text#{text@v1, production@v1}
+@term namespace-name@r1
+@cites text#{text@r1, production@r1}
 
 The production `namespace-name` defines the valid form of a namespace
 name:
@@ -211,10 +216,10 @@ namespace-name  = %x61-7A *( %x61-7A / DIGIT )
 
 #### External IDs
 
-@term external-id@v1
+@term external-id@r1
 @cites {
-    #{part-name@v1, namespace-name@v1},
-    text#{text@v1, production@v1},
+    #{part-name@r1, namespace-name@r1},
+    text#{text@r1, production@r1},
 }
 
 An external ID is a text that matches the production `external-id`, and
@@ -230,10 +235,10 @@ id-text       = 1*( %x21-22 / %x24-2B / %x2D-2E / %x30-3C / %x3E-3F
 
 #### External targets
 
-@term external-target@v1
+@term external-target@r1
 @cites {
-    #{kind-word@v1, external-namespaces@v1, external-id@v1},
-    text#{text@v1, production@v1},
+    #{kind-word@r1, external-namespaces@r1, external-id@r1},
+    text#{text@r1, production@r1},
 }
 
 A text **starts with a kind word** when the text contains `:` and the
@@ -258,21 +263,21 @@ external target** when both of these conditions hold:
 - The unprefixed text of that text matches the production `external-ref`.
 
 @example Under a valid
-[external-namespaces](sinter:#external-namespaces@v1) binding that holds
+[external-namespaces](sinter:#external-namespaces@r1) binding that holds
 `gh`:
 
 - `gh/42`, `gh/0`, and `spec:gh/42#section-1` are valid external targets
-  ([kind-word](sinter:#kind-word@v1),
-  [external-id](sinter:#external-id@v1)).
-- `gh@v1` and `gh/42@v1` are external targets, but neither is a valid
+  ([kind-word](sinter:#kind-word@r1),
+  [external-id](sinter:#external-id@r1)).
+- `gh@r1` and `gh/42@r1` are external targets, but neither is a valid
   external target because neither unprefixed text matches `external-ref`.
 
 ### Validating external-namespace bindings
 
-@req validate-bindings@v1
+@req validate-bindings@r1
 @cites {
-    conformance#conforming-program@v1,
-    #{external-namespaces@v1},
+    conformance#conforming-program@r1,
+    #{external-namespaces@r1},
 }
 
 When a conforming program validates a binding of `external-namespaces`,
@@ -281,13 +286,13 @@ the program must return `"valid"` when the binding meets the schema
 
 ### Test vectors
 
-@schema binding-vector@v1
+@schema binding-vector@r1
 @cites {
     #{
-        vector-line@v1, validate-bindings@v1, external-namespaces@v1,
-        namespace-name@v1,
+        vector-line@r1, validate-bindings@r1, external-namespaces@r1,
+        namespace-name@r1,
     },
-    text#text@v1,
+    text#text@r1,
 }
 
 Group `bindings` tests `validate-bindings`. Each line meets the schema
@@ -300,17 +305,17 @@ Group `bindings` tests `validate-bindings`. Each line meets the schema
 | `values` | object | always `{}` (no output values) |
 
 @example Sample lines testing
-[validate-bindings](sinter:#validate-bindings@v1) with
-[external-namespaces](sinter:#external-namespaces@v1):
+[validate-bindings](sinter:#validate-bindings@r1) with
+[external-namespaces](sinter:#external-namespaces@r1):
 
 ```json
-{"form":"#binding-vector@v1","group":"bindings","input":[],"result":"valid","values":{}}
-{"form":"#binding-vector@v1","group":"bindings","input":["GH"],"note":"`GH` does not match `namespace-name`","result":"invalid","values":{}}
+{"form":"#binding-vector@r1","group":"bindings","input":[],"result":"valid","values":{}}
+{"form":"#binding-vector@r1","group":"bindings","input":["GH"],"note":"`GH` does not match `namespace-name`","result":"invalid","values":{}}
 ```
 
 ## Tag lines
 
-@spec tag-lines@v1
+@spec tag-lines@r1
 
 Tag lines declare items, cite targets, mark status, carry directives,
 and introduce examples in text files. A citation can continue on the
@@ -320,18 +325,18 @@ next lines while a braced list stays open.
 
 #### Tag lines
 
-@term tag-line@v1
-@cites text#{character@v1, line@v1}
+@term tag-line@r1
+@cites text#{character@r1, line@r1}
 
 A tag line is a line whose first character after any leading spaces
 (U+0020) and tabs (U+0009) is `@`.
 
 #### Tag words
 
-@term tag-word@v1
+@term tag-word@r1
 @cites {
-    #{tag-line@v1},
-    text#{line@v1, text@v1, slice@v1, production@v1},
+    #{tag-line@r1},
+    text#{line@r1, text@r1, slice@r1, production@r1},
 }
 
 The tag word of a tag line is the text of the longest slice of the line
@@ -344,8 +349,8 @@ tag-word  = "@" *( ALPHA / DIGIT / "-" )
 
 #### Sinter tag words
 
-@term sinter-tag-word@v1
-@cites {#{tag-word@v1}, text#text@v1}
+@term sinter-tag-word@r1
+@cites {#{tag-word@r1}, text#text@r1}
 
 The Sinter tag words are these sixteen tag words, in five sets:
 
@@ -362,29 +367,29 @@ texts.
 
 #### Declarations
 
-@term declaration@v1
-@cites #{tag-line@v1, tag-word@v1, sinter-tag-word@v1}
+@term declaration@r1
+@cites #{tag-line@r1, tag-word@r1, sinter-tag-word@r1}
 
 A declaration is a tag line whose tag word is a declaration word.
 
 #### Citations
 
-@term citation@v1
-@cites #{tag-line@v1, tag-word@v1, sinter-tag-word@v1}
+@term citation@r1
+@cites #{tag-line@r1, tag-word@r1, sinter-tag-word@r1}
 
 A citation is a tag line whose tag word is a citation word.
 
 #### Status tags
 
-@term status-tag@v1
-@cites #{tag-line@v1, tag-word@v1, sinter-tag-word@v1}
+@term status-tag@r1
+@cites #{tag-line@r1, tag-word@r1, sinter-tag-word@r1}
 
 A status tag is a tag line whose tag word is the status word.
 
 #### Directives
 
-@term directive@v1
-@cites #{tag-line@v1, tag-word@v1, sinter-tag-word@v1}
+@term directive@r1
+@cites #{tag-line@r1, tag-word@r1, sinter-tag-word@r1}
 
 A directive is a tag line whose tag word is a directive word. An `@ack`
 line is a directive whose tag word is `@ack`. An `@extern` line is a
@@ -392,18 +397,18 @@ directive whose tag word is `@extern`.
 
 #### Example tags
 
-@term example-tag@v1
-@cites #{tag-line@v1, tag-word@v1, sinter-tag-word@v1}
+@term example-tag@r1
+@cites #{tag-line@r1, tag-word@r1, sinter-tag-word@r1}
 
 An example tag is a tag line whose tag word is the example word
 (`@example`).
 
 #### Continuation lines
 
-@term continuation-line@v1
+@term continuation-line@r1
 @cites {
-    #{tag-line@v1, tag-word@v1, citation@v1},
-    text#{character@v1, text@v1, line@v1},
+    #{tag-line@r1, tag-word@r1, citation@r1},
+    text#{character@r1, text@r1, line@r1},
 }
 
 A blank line is a line that holds zero characters or holds only spaces
@@ -443,29 +448,29 @@ The next line is the line of the same text whose 1-based line number is
 greater than the line number of the citation's line when the scan adds
 no earlier continuation line.
 
-@example An open [citation](sinter:#citation@v1) continues across
-non-blank lines that are not [tag lines](sinter:#tag-line@v1); each
+@example An open [citation](sinter:#citation@r1) continues across
+non-blank lines that are not [tag lines](sinter:#tag-line@r1); each
 continuation line loses only its leading spaces and tabs:
 
 ```text
 @cites #{
-    segment@v1,
-    slug@v1,
+    segment@r1,
+    slug@r1,
 }
 ```
 
-Because an [example tag](sinter:#example-tag@v1) is a
-[tag line](sinter:#tag-line@v1), `@example text` after an unclosed
-`@cites {docs@v1,` stops the continuation scan and forms its own line
+Because an [example tag](sinter:#example-tag@r1) is a
+[tag line](sinter:#tag-line@r1), `@example text` after an unclosed
+`@cites {docs@r1,` stops the continuation scan and forms its own line
 input. Likewise, `@example {` followed by `x` has no continuation line
-because only a [citation](sinter:#citation@v1) has continuation lines.
+because only a [citation](sinter:#citation@r1) has continuation lines.
 
 #### Tag-line text
 
-@term tag-line-text@v1
+@term tag-line-text@r1
 @cites {
-    #{tag-line@v1, tag-word@v1, citation@v1, continuation-line@v1},
-    text#{character@v1, text@v1, line@v1},
+    #{tag-line@r1, tag-word@r1, citation@r1, continuation-line@r1},
+    text#{character@r1, text@r1, line@r1},
 }
 
 For a citation whose character immediately after the tag word is a space
@@ -475,13 +480,13 @@ every other tag line, the text of the tag line is the text of its line.
 
 #### Targets
 
-@term target@v1
+@term target@r1
 @cites {
     #{
-        tag-line@v1, tag-word@v1, declaration@v1, citation@v1,
-        directive@v1, tag-line-text@v1,
+        tag-line@r1, tag-word@r1, declaration@r1, citation@r1,
+        directive@r1, tag-line-text@r1,
     },
-    text#{character@v1, text@v1, slice@v1},
+    text#{character@r1, text@r1, slice@r1},
 }
 
 The target of a declaration, a citation, or an `@extern` line is the
@@ -494,14 +499,14 @@ space or tab follows.
 
 #### Inline descriptions
 
-@term inline-description@v1
+@term inline-description@r1
 @cites {
     #{
-        tag-line@v1, tag-word@v1, declaration@v1, citation@v1,
-        status-tag@v1, directive@v1, example-tag@v1, tag-line-text@v1,
-        target@v1,
+        tag-line@r1, tag-word@r1, declaration@r1, citation@r1,
+        status-tag@r1, directive@r1, example-tag@r1, tag-line-text@r1,
+        target@r1,
     },
-    text#{character@v1, text@v1},
+    text#{character@r1, text@r1},
 }
 
 The inline description of a tag line is a text (which can be empty):
@@ -517,8 +522,8 @@ An `@ack` line has no inline description.
 
 #### Tag-line layout
 
-@term tag-line-layout@v1
-@cites {#{tag-line@v1}, text#{character@v1, production@v1}}
+@term tag-line-layout@r1
+@cites {#{tag-line@r1}, text#{character@r1, production@r1}}
 
 These productions define the horizontal whitespace and trailing content
 of a tag line:
@@ -532,13 +537,13 @@ rest      = [ gap *line-char ]
 
 #### Declaration lines
 
-@schema declaration-line@v1
+@schema declaration-line@r1
 @cites {
     #{
-        declaration@v1, tag-line-layout@v1, slug@v1, full-name@v1,
-        label@v1,
+        declaration@r1, tag-line-layout@r1, slug@r1, full-name@r1,
+        label@r1,
     },
-    text#{text@v1, production@v1},
+    text#{text@r1, production@r1},
 }
 
 A text meets the schema `declaration-line` when it matches the
@@ -556,14 +561,14 @@ declaration-line  = indent ( %s"@decision" / %s"@design" )
 
 #### Citation lines
 
-@schema citation-line@v1
+@schema citation-line@r1
 @cites {
     #{
-        citation@v1, tag-line-text@v1, tag-line-layout@v1, kind-word@v1,
-        name@v1, slug@v1, part-name@v1, label@v1, revision@v1,
-        external-id@v1, match@v1,
+        citation@r1, tag-line-text@r1, tag-line-layout@r1, kind-word@r1,
+        name@r1, slug@r1, part-name@r1, label@r1, revision@r1,
+        external-id@r1, match@r1,
     },
-    text#{text@v1, slice@v1, production@v1},
+    text#{text@r1, slice@r1, production@r1},
 }
 
 These productions define the syntax of the text of a citation:
@@ -614,22 +619,22 @@ A text meets the schema `citation-line` when it has a match by the
 production `citation-line` in which no two entries have the same entry
 name.
 
-@example `@cites {#a@v1, req:#a@v2}` fails `citation-line` because both
+@example `@cites {#a@r1, req:#a@r2}` fails `citation-line` because both
 entries share entry name `#a` (the leading
-[kind word](sinter:#kind-word@v1) and [revision](sinter:#revision@v1) do
+[kind word](sinter:#kind-word@r1) and [revision](sinter:#revision@r1) do
 not distinguish them). By contrast,
-`@cites {catalog#descriptor@v1, catalog#size@v1}` meets `citation-line`
+`@cites {catalog#descriptor@r1, catalog#size@r1}` meets `citation-line`
 because the two entries have different entry names.
 
 #### Citation entries
 
-@term citation-entry@v1
+@term citation-entry@r1
 @cites {
     #{
-        citation@v1, tag-word@v1, sinter-tag-word@v1, tag-line-text@v1,
-        citation-line@v1, match@v1,
+        citation@r1, tag-word@r1, sinter-tag-word@r1, tag-line-text@r1,
+        citation-line@r1, match@r1,
     },
-    text#{text@v1, slice@v1, production@v1},
+    text#{text@r1, slice@r1, production@r1},
 }
 
 In a match of the text of a citation by the production `citation-line`:
@@ -654,10 +659,10 @@ citation.
 
 #### Status lines
 
-@schema status-line@v1
+@schema status-line@r1
 @cites {
-    #{status-tag@v1, tag-line-layout@v1},
-    text#{text@v1, production@v1},
+    #{status-tag@r1, tag-line-layout@r1},
+    text#{text@r1, production@r1},
 }
 
 A text meets the schema `status-line` when it matches the production
@@ -669,10 +674,10 @@ status-line  = indent %s"@deprecated" rest
 
 #### Extern lines
 
-@schema extern-line@v1
+@schema extern-line@r1
 @cites {
-    #{directive@v1, tag-line-layout@v1, kind-word@v1, part-name@v1},
-    text#{text@v1, production@v1},
+    #{directive@r1, tag-line-layout@r1, kind-word@r1, part-name@r1},
+    text#{text@r1, production@r1},
 }
 
 A text meets the schema `extern-line` when it matches the production
@@ -684,10 +689,10 @@ extern-line  = indent %s"@extern" gap kind-word ":" part-name rest
 
 #### Ack lines
 
-@schema ack-line@v1
+@schema ack-line@r1
 @cites {
-    #{directive@v1, tag-line-layout@v1, namespace-name@v1, match@v1},
-    text#{text@v1, hex-digit@v1, production@v1},
+    #{directive@r1, tag-line-layout@r1, namespace-name@r1, match@r1},
+    text#{text@r1, hex-digit@r1, production@r1},
 }
 
 These productions define the syntax of an `@ack` line:
@@ -711,10 +716,10 @@ A text meets the schema `ack-line` when both of these conditions hold:
 
 #### Example lines
 
-@schema example-line@v1
+@schema example-line@r1
 @cites {
-    #{example-tag@v1, tag-line-layout@v1},
-    text#{text@v1, production@v1},
+    #{example-tag@r1, tag-line-layout@r1},
+    text#{text@r1, production@r1},
 }
 
 A text meets the schema `example-line` when it matches the production
@@ -726,18 +731,18 @@ example-line  = indent %s"@example" rest
 
 #### Line results
 
-@atom line-result@v1
+@atom line-result@r1
 @cites {
     #{
-        tag-line@v1, tag-word@v1, sinter-tag-word@v1, declaration@v1,
-        citation@v1, status-tag@v1, directive@v1, example-tag@v1,
-        continuation-line@v1, tag-line-text@v1, target@v1,
-        declaration-line@v1, citation-line@v1, citation-entry@v1,
-        status-line@v1, extern-line@v1, ack-line@v1, example-line@v1,
-        match@v1, external-namespaces@v1, namespace-name@v1,
-        external-id@v1, external-target@v1,
+        tag-line@r1, tag-word@r1, sinter-tag-word@r1, declaration@r1,
+        citation@r1, status-tag@r1, directive@r1, example-tag@r1,
+        continuation-line@r1, tag-line-text@r1, target@r1,
+        declaration-line@r1, citation-line@r1, citation-entry@r1,
+        status-line@r1, extern-line@r1, ack-line@r1, example-line@r1,
+        match@r1, external-namespaces@r1, namespace-name@r1,
+        external-id@r1, external-target@r1,
     },
-    text#{text@v1, slice@v1, line@v1, production@v1},
+    text#{text@r1, slice@r1, line@r1, production@r1},
 }
 
 For a tag line whose tag word is a Sinter tag word, the schema of the
@@ -778,18 +783,18 @@ four outcomes:
 
 ### Returning line results
 
-@req give-line-results@v1
+@req give-line-results@r1
 @cites {
-    conformance#conforming-program@v1,
+    conformance#conforming-program@r1,
     #{
-        external-namespaces@v1, tag-line@v1, tag-word@v1,
-        declaration@v1, citation@v1, status-tag@v1, directive@v1,
-        example-tag@v1, continuation-line@v1, inline-description@v1,
-        citation-entry@v1, ack-line@v1, line-result@v1, kind-word@v1,
-        slug@v1, part-name@v1, external-id@v1, namespace-name@v1,
-        revision@v1, label@v1, match@v1,
+        external-namespaces@r1, tag-line@r1, tag-word@r1,
+        declaration@r1, citation@r1, status-tag@r1, directive@r1,
+        example-tag@r1, continuation-line@r1, inline-description@r1,
+        citation-entry@r1, ack-line@r1, line-result@r1, kind-word@r1,
+        slug@r1, part-name@r1, external-id@r1, namespace-name@r1,
+        revision@r1, label@r1, match@r1,
     },
-    text#{text@v1, line@v1},
+    text#{text@r1, line@r1},
 }
 
 Given a text and a valid binding of `external-namespaces`, a conforming
@@ -836,17 +841,17 @@ under that binding and its extracted values as follows:
 
 #### Tag lines
 
-@schema tag-line-vector@v1
+@schema tag-line-vector@r1
 @cites {
     #{
-        vector-line@v1, give-line-results@v1, external-namespaces@v1,
-        line-result@v1, tag-line@v1, tag-word@v1, sinter-tag-word@v1,
-        declaration@v1, citation@v1, status-tag@v1, directive@v1,
-        example-tag@v1, inline-description@v1, ack-line@v1,
-        citation-entry@v1, kind-word@v1, slug@v1, part-name@v1,
-        namespace-name@v1, label@v1, revision@v1,
+        vector-line@r1, give-line-results@r1, external-namespaces@r1,
+        line-result@r1, tag-line@r1, tag-word@r1, sinter-tag-word@r1,
+        declaration@r1, citation@r1, status-tag@r1, directive@r1,
+        example-tag@r1, inline-description@r1, ack-line@r1,
+        citation-entry@r1, kind-word@r1, slug@r1, part-name@r1,
+        namespace-name@r1, label@r1, revision@r1,
     },
-    text#{text@v1, line@v1},
+    text#{text@r1, line@r1},
 }
 
 Six groups test `give-line-results` on one-line texts under a valid
@@ -884,26 +889,26 @@ order for citations):
 | `revision` | string | revision (`label` or `*`) |
 
 @example Sample lines testing
-[give-line-results](sinter:#give-line-results@v1) for a
-[citation](sinter:#citation@v1) and an
-[example tag](sinter:#example-tag@v1) under
-[external-namespaces](sinter:#external-namespaces@v1):
+[give-line-results](sinter:#give-line-results@r1) for a
+[citation](sinter:#citation@r1) and an
+[example tag](sinter:#example-tag@r1) under
+[external-namespaces](sinter:#external-namespaces@r1):
 
 ```json
-{"form":"#tag-line-vector@v1","group":"citations","input":{"binding":["gh","rfc"],"text":"@cites {gh/42, rfc/8259#section-6}"},"result":"valid","values":{"entries":[{"id":"42","namespace-name":"gh"},{"id":"8259","namespace-name":"rfc","part-name":"section-6"}],"inline-description":"","tag-line-kind":"citation","tag-word":"@cites"}}
-{"form":"#tag-line-vector@v1","group":"examples","input":{"binding":["gh","rfc"],"text":"@example A short example.  "},"result":"valid","values":{"inline-description":"A short example.  ","tag-line-kind":"example tag","tag-word":"@example"}}
+{"form":"#tag-line-vector@r1","group":"citations","input":{"binding":["gh","rfc"],"text":"@cites {gh/42, rfc/8259#section-6}"},"result":"valid","values":{"entries":[{"id":"42","namespace-name":"gh"},{"id":"8259","namespace-name":"rfc","part-name":"section-6"}],"inline-description":"","tag-line-kind":"citation","tag-word":"@cites"}}
+{"form":"#tag-line-vector@r1","group":"examples","input":{"binding":["gh","rfc"],"text":"@example A short example.  "},"result":"valid","values":{"inline-description":"A short example.  ","tag-line-kind":"example tag","tag-word":"@example"}}
 ```
 
 #### Continuation lines
 
-@schema continuation-line-vector@v1
+@schema continuation-line-vector@r1
 @cites {
     #{
-        vector-line@v1, give-line-results@v1, external-namespaces@v1,
-        line-result@v1, tag-line@v1, citation@v1, continuation-line@v1,
-        citation-entry@v1,
+        vector-line@r1, give-line-results@r1, external-namespaces@r1,
+        line-result@r1, tag-line@r1, citation@r1, continuation-line@r1,
+        citation-entry@r1,
     },
-    text#{text@v1, line@v1},
+    text#{text@r1, line@r1},
 }
 
 Group `continuation-lines` tests `give-line-results` on texts of one or
@@ -920,18 +925,18 @@ inputs. Each line meets the schema `vector-line` and omits `result`.
 | `values.inputs[].values` | object | extracted values from `give-line-results` for that line input (`{}` when none); each text field is a JSON string, and `entries` is a JSON array of entry objects in citation-entry order |
 
 @example Sample lines testing
-[give-line-results](sinter:#give-line-results@v1) and
-[continuation-line](sinter:#continuation-line@v1) with an
-[example tag](sinter:#example-tag@v1):
+[give-line-results](sinter:#give-line-results@r1) and
+[continuation-line](sinter:#continuation-line@r1) with an
+[example tag](sinter:#example-tag@r1):
 
 ```json
-{"form":"#continuation-line-vector@v1","group":"continuation-lines","input":{"binding":["gh","rfc"],"text":"@cites {docs@v1,\n@example text"},"note":"the target list is not closed, and the next line is an `@example` tag line; the line `@example text` is an input of its own","values":{"inputs":[{"result":"invalid","values":{"tag-word":"@cites"}},{"result":"valid","values":{"inline-description":"text","tag-line-kind":"example tag","tag-word":"@example"}}]}}
-{"form":"#continuation-line-vector@v1","group":"continuation-lines","input":{"binding":["gh","rfc"],"text":"@example {\nx"},"note":"only a citation has continuation lines","values":{"inputs":[{"result":"valid","values":{"inline-description":"{","tag-line-kind":"example tag","tag-word":"@example"}},{"result":"not a tag line","values":{}}]}}
+{"form":"#continuation-line-vector@r1","group":"continuation-lines","input":{"binding":["gh","rfc"],"text":"@cites {docs@v1,\n@example text"},"note":"the target list is not closed, and the next line is an `@example` tag line; the line `@example text` is an input of its own","values":{"inputs":[{"result":"invalid","values":{"tag-word":"@cites"}},{"result":"valid","values":{"inline-description":"text","tag-line-kind":"example tag","tag-word":"@example"}}]}}
+{"form":"#continuation-line-vector@r1","group":"continuation-lines","input":{"binding":["gh","rfc"],"text":"@example {\nx"},"note":"only a citation has continuation lines","values":{"inputs":[{"result":"valid","values":{"inline-description":"{","tag-line-kind":"example tag","tag-word":"@example"}},{"result":"not a tag line","values":{}}]}}
 ```
 
 ## Inline citations
 
-@spec inline-citations@v1
+@spec inline-citations@r1
 
 Markdown documents embed references to Sinter items and external IDs
 inside prose as links. CommonMark 0.31.2 determines which links and
@@ -941,8 +946,8 @@ images a document holds.
 
 #### Links
 
-@term link@v1
-@cites {commonmark/0.31.2, text#{text@v1, slice@v1, body@v1}}
+@term link@r1
+@cites {commonmark/0.31.2, text#{text@r1, slice@r1, body@r1}}
 
 The Markdown document of a text is the text of its `body`.
 
@@ -961,11 +966,11 @@ index of its opening `!` in the Markdown document.
 
 #### Destinations
 
-@term destination@v1
+@term destination@r1
 @cites {
     commonmark/0.31.2,
-    #{link@v1},
-    text#{character@v1, text@v1},
+    #{link@r1},
+    text#{character@r1, text@r1},
 }
 
 The destination of an inline link or a reference link is its link
@@ -974,20 +979,20 @@ autolink is its URI as CommonMark 0.31.2 defines it.
 
 Neither percent-encoding nor percent-decoding applies to a destination.
 
-@example For the [link](sinter:#link@v1)
-`[x](sinter:catalog%23size-limit@v2)`, the destination is
-`sinter:catalog%23size-limit@v2` rather than
-`sinter:catalog#size-limit@v2`. For `[x](<sinter:docs@v1 x>)`, the
-destination is `sinter:docs@v1 x` and keeps its space unencoded. For
-`[x](sinter:docs\@v1)` and `[x](sinter:docs&#64;v1)`,
+@example For the [link](sinter:#link@r1)
+`[x](sinter:catalog%23size-limit@r2)`, the destination is
+`sinter:catalog%23size-limit@r2` rather than
+`sinter:catalog#size-limit@r2`. For `[x](<sinter:docs@r1 x>)`, the
+destination is `sinter:docs@r1 x` and keeps its space unencoded. For
+`[x](sinter:docs\@r1)` and `[x](sinter:docs&#64;r1)`,
 [CommonMark 0.31.2](sinter:commonmark/0.31.2) resolves the backslash
 escape and character reference, so both destinations are
-`sinter:docs@v1`.
+`sinter:docs@r1`.
 
 #### Inline citations
 
-@term inline-citation@v1
-@cites {#{link@v1, destination@v1}, text#{character@v1, text@v1}}
+@term inline-citation@r1
+@cites {#{link@r1, destination@r1}, text#{character@r1, text@r1}}
 
 An inline citation is a link whose destination starts with the exact
 seven characters `sinter:`.
@@ -997,11 +1002,11 @@ after the leading `sinter:`.
 
 #### Link text
 
-@term link-text@v1
+@term link-text@r1
 @cites {
     commonmark/0.31.2,
-    #{link@v1},
-    text#{character@v1, text@v1, algorithm@v1},
+    #{link@r1},
+    text#{character@r1, text@r1, algorithm@r1},
 }
 
 A CommonMark line is a line as CommonMark 0.31.2 defines it, after
@@ -1039,23 +1044,23 @@ or heading that holds the link. The link text of an autolink is the text
 of that autolink between `<` and `>`. Link text keeps every backslash
 escape, entity reference, and numeric character reference unchanged.
 
-@example For the [link](sinter:#link@v1)
-`[*the* limit](sinter:catalog#size-limit@v2)`, the link text keeps its
+@example For the [link](sinter:#link@r1)
+`[*the* limit](sinter:catalog#size-limit@r2)`, the link text keeps its
 markup and is `*the* limit`. Inside a block quote,
-`> [the` followed by `> limit](sinter:catalog#size-limit@v2)` has the
+`> [the` followed by `> limit](sinter:catalog#size-limit@r2)` has the
 link text `the`, U+000A, `limit`. For `[a  ` followed by
-`b](sinter:catalog#size-limit@v2)`, step 6 strips trailing spaces only at
+`b](sinter:catalog#size-limit@r2)`, step 6 strips trailing spaces only at
 the end of the raw content, so the link text keeps the two spaces before
 U+000A, although [CommonMark 0.31.2](sinter:commonmark/0.31.2) reads
 those spaces as a hard line break.
 
 #### Plain string content
 
-@term plain-string-content@v1
+@term plain-string-content@r1
 @cites {
     commonmark/0.31.2,
-    #{link@v1, link-text@v1},
-    text#{character@v1, text@v1},
+    #{link@r1, link-text@r1},
+    text#{character@r1, text@r1},
 }
 
 The plain string content of a sequence of inline elements inside the
@@ -1083,24 +1088,24 @@ CommonMark 0.31.2 parses between the `[` that starts the link and the
 `]` that closes that `[`. The plain string content of the link text of
 an autolink is that link text.
 
-@example For `[*the* limit](sinter:catalog#size-limit@v2)`, the
-[link text](sinter:#link-text@v1) is `*the* limit`, while its plain
+@example For `[*the* limit](sinter:catalog#size-limit@r2)`, the
+[link text](sinter:#link-text@r1) is `*the* limit`, while its plain
 string content is `the limit`. For
-`[<!-- -->&nbsp;](sinter:catalog#size-limit@v2)`, raw HTML produces the
+`[<!-- -->&nbsp;](sinter:catalog#size-limit@r2)`, raw HTML produces the
 empty text and `&nbsp;` resolves under
 [CommonMark 0.31.2](sinter:commonmark/0.31.2) to U+00A0, so the plain
 string content is U+00A0 alone.
 
 #### Inline destinations
 
-@schema inline-destination@v1
+@schema inline-destination@r1
 @cites {
     rfc/5234, rfc/7405,
     #{
-        inline-citation@v1, destination@v1, kind-word@v1, name@v1,
-        revision@v1, external-id@v1,
+        inline-citation@r1, destination@r1, kind-word@r1, name@r1,
+        revision@r1, external-id@r1,
     },
-    text#{text@v1, production@v1},
+    text#{text@r1, production@r1},
 }
 
 An inline destination is a destination of an inline citation that
@@ -1113,16 +1118,16 @@ inline-destination  = %s"sinter:" [ kind-word ":" ]
 
 #### Link results
 
-@atom link-result@v1
+@atom link-result@r1
 @cites {
     commonmark/0.31.2,
     #{
-        link@v1, inline-citation@v1, destination@v1,
-        inline-destination@v1, link-text@v1, plain-string-content@v1,
-        external-namespaces@v1, external-target@v1, external-id@v1,
-        namespace-name@v1, match@v1,
+        link@r1, inline-citation@r1, destination@r1,
+        inline-destination@r1, link-text@r1, plain-string-content@r1,
+        external-namespaces@r1, external-target@r1, external-id@r1,
+        namespace-name@r1, match@r1,
     },
-    text#{character@v1, text@v1, slice@v1, production@v1},
+    text#{character@r1, text@r1, slice@r1, production@r1},
 }
 
 A blank character is one of these characters:
@@ -1147,35 +1152,35 @@ link or an image of a Markdown document is one of three outcomes:
 - `"invalid"`: for an inline citation when one or more of those four
   conditions do not hold.
 
-@example Under an [external-namespaces](sinter:#external-namespaces@v1)
+@example Under an [external-namespaces](sinter:#external-namespaces@r1)
 binding that holds `gh`:
 
-- `[auth](sinter:billing/auth@v3)` has outcome `"valid"`:
-  `billing/auth@v3` matches `name "@" revision` in
-  [inline-destination](sinter:#inline-destination@v1), and because
+- `[auth](sinter:billing/auth@r3)` has outcome `"valid"`:
+  `billing/auth@r3` matches `name "@" revision` in
+  [inline-destination](sinter:#inline-destination@r1), and because
   `billing` is not in the binding, its
-  [target](sinter:#inline-citation@v1) is not an
-  [external target](sinter:#external-target@v1).
+  [target](sinter:#inline-citation@r1) is not an
+  [external target](sinter:#external-target@r1).
 - `[issue](sinter:gh/42)` has outcome `"valid"` because `gh` belongs to
   the binding and `gh/42` matches `external-ref`
-  ([external-id](sinter:#external-id@v1)).
-- `[x](sinter:gh/42@v2)` has outcome `"invalid"` because its
-  [target](sinter:#inline-citation@v1) `gh/42@v2` is an
-  [external target](sinter:#external-target@v1) under `gh` and does not
-  match `external-ref` ([external-id](sinter:#external-id@v1)).
+  ([external-id](sinter:#external-id@r1)).
+- `[x](sinter:gh/42@r2)` has outcome `"invalid"` because its
+  [target](sinter:#inline-citation@r1) `gh/42@r2` is an
+  [external target](sinter:#external-target@r1) under `gh` and does not
+  match `external-ref` ([external-id](sinter:#external-id@r1)).
 
 ### Returning link results
 
-@req give-link-results@v1
+@req give-link-results@r1
 @cites {
-    conformance#conforming-program@v1,
+    conformance#conforming-program@r1,
     #{
-        external-namespaces@v1, link@v1, destination@v1,
-        inline-citation@v1, link-text@v1, inline-destination@v1,
-        link-result@v1, kind-word@v1, slug@v1, part-name@v1,
-        external-id@v1, namespace-name@v1, revision@v1, match@v1,
+        external-namespaces@r1, link@r1, destination@r1,
+        inline-citation@r1, link-text@r1, inline-destination@r1,
+        link-result@r1, kind-word@r1, slug@r1, part-name@r1,
+        external-id@r1, namespace-name@r1, revision@r1, match@r1,
     },
-    text#{text@v1, production@v1},
+    text#{text@r1, production@r1},
 }
 
 Given a text and a valid binding of `external-namespaces`, a conforming
@@ -1204,14 +1209,14 @@ image and each link whose `link-result` is `"not an inline citation"` or
 
 ### Test vectors
 
-@schema inline-citation-vector@v1
+@schema inline-citation-vector@r1
 @cites {
     #{
-        vector-line@v1, give-link-results@v1, external-namespaces@v1,
-        namespace-name@v1, link@v1, link-result@v1, link-text@v1,
-        kind-word@v1, slug@v1, part-name@v1, revision@v1,
+        vector-line@r1, give-link-results@r1, external-namespaces@r1,
+        namespace-name@r1, link@r1, link-result@r1, link-text@r1,
+        kind-word@r1, slug@r1, part-name@r1, revision@r1,
     },
-    text#{text@v1},
+    text#{text@r1},
 }
 
 Group `inline-citations` tests `give-link-results`. Each line meets the
@@ -1234,18 +1239,18 @@ schema `vector-line` and omits `result`.
 | `values.links[].values.revision` | string (optional) | `revision` field of `give-link-results` |
 
 @example Sample lines that test
-[give-link-results](sinter:#give-link-results@v1) with
-[link-result](sinter:#link-result@v1), [link-text](sinter:#link-text@v1),
-and [plain-string-content](sinter:#plain-string-content@v1):
+[give-link-results](sinter:#give-link-results@r1) with
+[link-result](sinter:#link-result@r1), [link-text](sinter:#link-text@r1),
+and [plain-string-content](sinter:#plain-string-content@r1):
 
 ```json
-{"form":"#inline-citation-vector@v1","group":"inline-citations","input":{"binding":["gh","rfc"],"text":"[the size limit](sinter:req:catalog#size-limit@v2)"},"values":{"links":[{"result":"valid","values":{"kind-word":"req","link-text":"the size limit","part-name":"size-limit","revision":"v2","slug":"catalog"}}]}}
-{"form":"#inline-citation-vector@v1","group":"inline-citations","input":{"binding":["gh","rfc"],"text":"[&nbsp;](sinter:catalog#size-limit@v2)"},"note":"the plain string content of the link text is U+00A0, a blank character","values":{"links":[{"result":"invalid","values":{}}]}}
+{"form":"#inline-citation-vector@r1","group":"inline-citations","input":{"binding":["gh","rfc"],"text":"[the size limit](sinter:req:catalog#size-limit@v2)"},"values":{"links":[{"result":"valid","values":{"kind-word":"req","link-text":"the size limit","part-name":"size-limit","revision":"v2","slug":"catalog"}}]}}
+{"form":"#inline-citation-vector@r1","group":"inline-citations","input":{"binding":["gh","rfc"],"text":"[&nbsp;](sinter:catalog#size-limit@v2)"},"note":"the plain string content of the link text is U+00A0, a blank character","values":{"links":[{"result":"invalid","values":{}}]}}
 ```
 
 ## Canonical forms
 
-@spec canonical-forms@v1
+@spec canonical-forms@r1
 
 Different citation entries and different inline citations can name the
 same thing. A canonical form writes each of them as one text.
@@ -1254,15 +1259,15 @@ same thing. A canonical form writes each of them as one text.
 
 #### Canonical forms of entries and targets
 
-@term canonical-entry@v1
+@term canonical-entry@r1
 @cites {
     #{
-        slug@v1, name@v1, kind-word@v1, match@v1, external-id@v1,
-        citation@v1, tag-line-text@v1, citation-line@v1,
-        citation-entry@v1, destination@v1, inline-citation@v1,
-        inline-destination@v1,
+        slug@r1, name@r1, kind-word@r1, match@r1, external-id@r1,
+        citation@r1, tag-line-text@r1, citation-line@r1,
+        citation-entry@r1, destination@r1, inline-citation@r1,
+        inline-destination@r1,
     },
-    text#{character@v1, text@v1, production@v1, algorithm@v1},
+    text#{character@r1, text@r1, production@r1, algorithm@r1},
 }
 
 In this term, *c* is either a citation entry from a match of the text of
@@ -1289,35 +1294,35 @@ text that these steps return.
 5. Append *n* to *form*.
 6. Return *form*.
 
-@example Canonical forms of [citation entries](sinter:#citation-entry@v1)
-and [inline-citation](sinter:#inline-citation@v1) targets across
-[slugs](sinter:#slug@v1), [kind words](sinter:#kind-word@v1), and
-[external IDs](sinter:#external-id@v1) (under an
-[external-namespaces](sinter:#external-namespaces@v1) binding that holds
+@example Canonical forms of [citation entries](sinter:#citation-entry@r1)
+and [inline-citation](sinter:#inline-citation@r1) targets across
+[slugs](sinter:#slug@r1), [kind words](sinter:#kind-word@r1), and
+[external IDs](sinter:#external-id@r1) (under an
+[external-namespaces](sinter:#external-namespaces@r1) binding that holds
 `gh`):
 
 | entry or target | enclosing slug | kind word | canonical form |
 |---|---|---|---|
-| `#notation@v1` | `docs` | `term` | `term:docs#notation` |
-| `#notation@v1` | none | `req` | `req:#notation` |
+| `#notation@r1` | `docs` | `term` | `term:docs#notation` |
+| `#notation@r1` | none | `req` | `req:#notation` |
 | `spec:catalog#size@*` | `docs` | `req` | `req:catalog#size` |
 | `gh/42` | `docs` | none | `gh/42` |
 
-For the inline citation `[the notation](sinter:#notation@v1)`, the
-target is `#notation@v1`, so with the enclosing slug `docs` and the kind
+For the inline citation `[the notation](sinter:#notation@r1)`, the
+target is `#notation@r1`, so with the enclosing slug `docs` and the kind
 word `term`, its canonical form is `term:docs#notation`.
 
 ### Returning canonical forms
 
-@req give-canonical-entries@v1
+@req give-canonical-entries@r1
 @cites {
-    conformance#conforming-program@v1,
+    conformance#conforming-program@r1,
     #{
-        external-namespaces@v1, slug@v1, kind-word@v1, citation@v1,
-        citation-entry@v1, line-result@v1, inline-citation@v1,
-        link-result@v1, canonical-entry@v1,
+        external-namespaces@r1, slug@r1, kind-word@r1, citation@r1,
+        citation-entry@r1, line-result@r1, inline-citation@r1,
+        link-result@r1, canonical-entry@r1,
     },
-    text#text@v1,
+    text#text@r1,
 }
 
 Given a text and a valid binding of `external-namespaces`, a conforming
@@ -1332,16 +1337,16 @@ empty text when the program takes no `kind-word`).
 
 ### Test vectors
 
-@schema canonical-entry-vector@v1
+@schema canonical-entry-vector@r1
 @cites {
     #{
-        vector-line@v1, give-canonical-entries@v1,
-        external-namespaces@v1, slug@v1, kind-word@v1, tag-line@v1,
-        citation@v1, continuation-line@v1, citation-entry@v1,
-        line-result@v1, link@v1, inline-citation@v1, link-result@v1,
-        canonical-entry@v1,
+        vector-line@r1, give-canonical-entries@r1,
+        external-namespaces@r1, slug@r1, kind-word@r1, tag-line@r1,
+        citation@r1, continuation-line@r1, citation-entry@r1,
+        line-result@r1, link@r1, inline-citation@r1, link-result@r1,
+        canonical-entry@r1,
     },
-    text#{text@v1, line@v1},
+    text#{text@r1, line@r1},
 }
 
 Group `canonical-entries` tests `give-canonical-entries`. Each line
@@ -1357,27 +1362,27 @@ meets the schema `vector-line` and omits `result`.
 | `values.forms` | array of strings | canonical form (`canonical-entry`) for each corresponding element of `input.entries`, in order |
 
 @example Sample lines testing
-[give-canonical-entries](sinter:#give-canonical-entries@v1) with
-[canonical-entry](sinter:#canonical-entry@v1) on a
-[citation](sinter:#citation@v1) and an
-[inline-citation](sinter:#inline-citation@v1):
+[give-canonical-entries](sinter:#give-canonical-entries@r1) with
+[canonical-entry](sinter:#canonical-entry@r1) on a
+[citation](sinter:#citation@r1) and an
+[inline-citation](sinter:#inline-citation@r1):
 
 ```json
-{"form":"#canonical-entry-vector@v1","group":"canonical-entries","input":{"binding":["gh","rfc"],"entries":[{"kind-word":"req"},{"kind-word":"spec"}],"text":"@cites catalog#{size@v1, descriptor@v2}"},"note":"each part of a scoped list gives the canonical form of the single target for which it stands","values":{"forms":["req:catalog#size","spec:catalog#descriptor"]}}
-{"form":"#canonical-entry-vector@v1","group":"canonical-entries","input":{"binding":["gh","rfc"],"entries":[{"kind-word":"term"}],"slug":"docs","text":"[the notation](sinter:#notation@v1)"},"note":"the target of an inline citation: the slug goes before a name that starts with `#`, and the revision is dropped","values":{"forms":["term:docs#notation"]}}
+{"form":"#canonical-entry-vector@r1","group":"canonical-entries","input":{"binding":["gh","rfc"],"entries":[{"kind-word":"req"},{"kind-word":"spec"}],"text":"@cites catalog#{size@v1, descriptor@v2}"},"note":"each part of a scoped list gives the canonical form of the single target for which it stands","values":{"forms":["req:catalog#size","spec:catalog#descriptor"]}}
+{"form":"#canonical-entry-vector@r1","group":"canonical-entries","input":{"binding":["gh","rfc"],"entries":[{"kind-word":"term"}],"slug":"docs","text":"[the notation](sinter:#notation@v1)"},"note":"the target of an inline citation: the slug goes before a name that starts with `#`, and the revision is dropped","values":{"forms":["term:docs#notation"]}}
 ```
 
 ## Test vectors
 
-@schema vector-line@v1
+@schema vector-line@r1
 @cites {
     rfc/8259,
-    conformance#{design@v1, conforming-program@v1, input@v1},
+    conformance#{design@r1, conforming-program@r1, input@r1},
     text#{
-        canonical-vector-line@v1, byte-sequence@v1, valid-utf-8@v1,
-        utf-8-text@v1, character@v1, text@v1, line@v1, production@v1,
+        canonical-vector-line@r1, byte-sequence@r1, valid-utf-8@r1,
+        utf-8-text@r1, character@r1, text@r1, line@r1, production@r1,
     },
-    #{part-name@v1, label@v1},
+    #{part-name@r1, label@r1},
 }
 
 The test-vector file
