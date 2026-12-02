@@ -2,9 +2,9 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Data forms
-@design data-forms@v1
+@design data-forms@r1
 @cites {
-    conformance@v1, text@v1, rfc/3339, rfc/5234, rfc/7405, rfc/8259,
+    conformance@r1, text@r1, rfc/3339, rfc/5234, rfc/7405, rfc/8259,
     rfc/2781, toml-lang/1.1.0, ieee/754-2019, fips/180-4,
 }
 Canonical JSON values, canonical lines, TOML documents with key and value spans, SHA-256 hashes, hash IDs, and test-vector sets represent structured records, configuration files, cryptographic digests, and conformance vectors with exact byte layouts and decoded values.
@@ -20,7 +20,7 @@ vectors as vector lines.
 
 ### Index
 
-@term index@v1
+@term index@r1
 
 The **index** of an element of a finite sequence is its 1-based number in
 the order of the sequence. The first element has index 1, and each
@@ -28,8 +28,8 @@ following element has an index 1 greater than the preceding element.
 
 ### Hex text
 
-@term hex-text@v1
-@cites text#{hex-digit@v1, byte-sequence@v1, text@v1}
+@term hex-text@r1
+@cites text#{hex-digit@r1, byte-sequence@r1, text@r1}
 
 The **hex text** of a byte is a text of two hex digits: the hex digit of
 the integer quotient of the byte divided by 16, then the hex digit of the
@@ -39,8 +39,8 @@ the empty text.
 
 ### JSON value
 
-@term json-value@v1
-@cites text#text@v1
+@term json-value@r1
+@cites text#text@r1
 
 A **JSON value** is a string, an integer, a boolean, an array, or an
 object. Neither `null` nor any non-integer number is a JSON value.
@@ -56,8 +56,8 @@ object. Neither `null` nor any non-integer number is a JSON value.
 
 ### Key order
 
-@term key-order@v1
-@cites {rfc/2781, text#{character@v1, text@v1}, #index@v1}
+@term key-order@r1
+@cites {rfc/2781, text#{character@r1, text@r1}, #index@r1}
 
 The **UTF-16 code-unit sequence** of a text is the sequence of 16-bit
 unsigned integers that UTF-16 (RFC 2781) assigns to each character of the
@@ -73,18 +73,18 @@ condition holds:
   unit of `u` at the same index.
 
 @example In key order, the supplementary
-[character](sinter:text#character@v1) U+10000 (UTF-16 code units `0xD800`,
+[character](sinter:text#character@r1) U+10000 (UTF-16 code units `0xD800`,
 `0xDC00` per [RFC 2781](sinter:rfc/2781)) comes before the BMP character
 U+E000 (UTF-16 code unit `0xE000`), because `0xD800 < 0xE000`. In
-[code point order](sinter:text#code-point-order@v1), U+E000 comes before
+[code point order](sinter:text#code-point-order@r1), U+E000 comes before
 U+10000.
 
 ### Canonical form
 
-@term canonical-form@v1
+@term canonical-form@r1
 @cites {
-    text#{character@v1, text@v1, byte-sequence@v1, decimal-numeral@v1},
-    #{json-value@v1, hex-text@v1, key-order@v1},
+    text#{character@r1, text@r1, byte-sequence@r1, decimal-numeral@r1},
+    #{json-value@r1, hex-text@r1, key-order@r1},
 }
 
 The **canonical form** of a JSON value is the text that these rules
@@ -107,10 +107,10 @@ produce:
   is the canonical form of its key as a string, then `:`, then the
   canonical form of its value.
 
-@example Canonical forms of [JSON values](sinter:#json-value@v1) (each
+@example Canonical forms of [JSON values](sinter:#json-value@r1) (each
 written as a JSON text), with keys sorted in
-[key order](sinter:#key-order@v1) and lowercase
-[hex-text](sinter:#hex-text@v1) escapes for control characters:
+[key order](sinter:#key-order@r1) and lowercase
+[hex-text](sinter:#hex-text@r1) escapes for control characters:
 
 | JSON value | canonical form |
 |---|---|
@@ -122,14 +122,14 @@ written as a JSON text), with keys sorted in
 
 ### Canonical byte sequence
 
-@term canonical-byte-sequence@v1
-@cites {text#utf-8-encoding@v1, #{json-value@v1, canonical-form@v1}}
+@term canonical-byte-sequence@r1
+@cites {text#utf-8-encoding@r1, #{json-value@r1, canonical-form@r1}}
 
 The **canonical byte sequence** of a JSON value is the UTF-8 encoding of
 its canonical form.
 
 ## Test vectors
-@spec test-vectors@v1
+@spec test-vectors@r1
 
 Conformance test vectors pair concrete inputs with the results and values
 that a conforming program returns. A test-vector set holds vector lines in
@@ -141,8 +141,8 @@ lines. A vector line can also name needs.
 
 #### Form pin
 
-@term form-pin@v1
-@cites text#{production@v1, text@v1}
+@term form-pin@r1
+@cites text#{production@r1, text@r1}
 
 A **form pin** is a text that matches the production `form-pin`:
 
@@ -158,10 +158,14 @@ The **schema part name** of a form pin is the text that `segment` matches
 between `#` and `@`. The **schema label** of a form pin is the text that
 `label` matches after `@`.
 
+@example Both `#read-json-vector@r1` and `#item-vector@2026-01` are
+valid form pins; any `label` is accepted, while `r1`, `r2`, and so on
+are a common convention.
+
 #### Group name
 
-@term group-name@v1
-@cites text#{production@v1, text@v1}
+@term group-name@r1
+@cites text#{production@r1, text@r1}
 
 A **group name** is a text that matches the production `group-name`:
 
@@ -171,8 +175,8 @@ group-name  = %x61-7A *( %x61-7A / DIGIT ) *( "-" 1*( %x61-7A / DIGIT ) )
 
 #### Vector object
 
-@term vector-object@v1
-@cites #{json-value@v1, form-pin@v1, group-name@v1, key-order@v1}
+@term vector-object@r1
+@cites #{json-value@r1, form-pin@r1, group-name@r1, key-order@r1}
 
 A **vector object** is a JSON object with no members other than those in
 this table. Every vector object has `form`, `group`, `input`, and at least
@@ -190,10 +194,10 @@ one of `result` or `values`.
 
 #### Vector line
 
-@term vector-line@v1
+@term vector-line@r1
 @cites {
-    text#byte-sequence@v1,
-    #{canonical-byte-sequence@v1, vector-object@v1},
+    text#byte-sequence@r1,
+    #{canonical-byte-sequence@r1, vector-object@r1},
 }
 
 A **vector line** is the canonical byte sequence of a vector object
@@ -204,8 +208,8 @@ member of its object. The **group** of a vector line is the value of the
 
 #### Test-vector set
 
-@schema test-vector-set@v1
-@cites {text#{byte-sequence@v1, text@v1}, #{form-pin@v1, vector-line@v1}}
+@schema test-vector-set@r1
+@cites {text#{byte-sequence@r1, text@r1}, #{form-pin@r1, vector-line@r1}}
 
 A **test-vector set** is a byte sequence that holds zero or more vector
 lines in sequence, with no other bytes, where all vector lines with the
@@ -220,10 +224,10 @@ whose group is that group, in order.
 
 #### Group schema
 
-@term group-schema@v1
+@term group-schema@r1
 @cites {
-    conformance#{design@v1, conforming-program@v1, input@v1},
-    #{json-value@v1, group-name@v1, vector-object@v1},
+    conformance#{design@r1, conforming-program@r1, input@r1},
+    #{json-value@r1, group-name@r1, vector-object@r1},
 }
 
 A **test-vector scope** is either a design `D` or a specification `S`
@@ -276,12 +280,12 @@ those members.
 
 #### Vector meaning
 
-@term vector-meaning@v1
+@term vector-meaning@r1
 @cites {
-    conformance#{design@v1, conforming-program@v1, input@v1},
+    conformance#{design@r1, conforming-program@r1, input@r1},
     #{
-        form-pin@v1, vector-object@v1, vector-line@v1,
-        test-vector-set@v1, group-schema@v1,
+        form-pin@r1, vector-object@r1, vector-line@r1,
+        test-vector-set@r1, group-schema@r1,
     },
 }
 
@@ -340,11 +344,11 @@ vector check itself rather than to a reader of its report.
 
 ### Reading test-vector sets
 
-@req read-test-vector-set@v1
+@req read-test-vector-set@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#byte-sequence@v1,
-    #{vector-object@v1, vector-line@v1, test-vector-set@v1},
+    conformance#conforming-program@r1,
+    text#byte-sequence@r1,
+    #{vector-object@r1, vector-line@r1, test-vector-set@r1},
 }
 
 When a conforming program reads a byte sequence as a test-vector set:
@@ -357,13 +361,13 @@ When a conforming program reads a byte sequence as a test-vector set:
 
 ### Conformance
 
-@schema read-set-vector@v1
+@schema read-set-vector@r1
 @cites {
-    text#byte-sequence@v1,
+    text#byte-sequence@r1,
     #{
-        json-value@v1, hex-text@v1, vector-object@v1, vector-line@v1,
-        test-vector-set@v1, group-schema@v1, vector-meaning@v1,
-        read-test-vector-set@v1,
+        json-value@r1, hex-text@r1, vector-object@r1, vector-line@r1,
+        test-vector-set@r1, group-schema@r1, vector-meaning@r1,
+        read-test-vector-set@r1,
     },
 }
 
@@ -380,17 +384,17 @@ meaning follows `vector-meaning`. No vector uses `needs`.
 | `values.objects` | array of `vector-object` (optional) | ordered objects of the `vector-line`s when `result` is `"valid"`; absent (`values` is `{}`) when `result` is `"invalid"` (no sequence returned) |
 
 @example Sample lines testing
-[read-test-vector-set](sinter:#read-test-vector-set@v1) on valid and
-invalid [test-vector-set](sinter:#test-vector-set@v1) inputs encoded as
-[hex-text](sinter:#hex-text@v1):
+[read-test-vector-set](sinter:#read-test-vector-set@r1) on valid and
+invalid [test-vector-set](sinter:#test-vector-set@r1) inputs encoded as
+[hex-text](sinter:#hex-text@r1):
 
 ```json
-{"form":"#read-set-vector@v1","group":"read-set","input":"7b22666f726d223a222361407631222c2267726f7570223a2261222c22696e707574223a2278222c22726573756c74223a2276616c6964227d0a","result":"valid","values":{"objects":[{"form":"#a@v1","group":"a","input":"x","result":"valid"}]}}
-{"form":"#read-set-vector@v1","group":"read-set","input":"7b22726576223a227631227d0a","note":"a vector object has no member `rev` and requires `form`, `group`, and `input`","result":"invalid","values":{}}
+{"form":"#read-set-vector@r1","group":"read-set","input":"7b22666f726d223a222361407631222c2267726f7570223a2261222c22696e707574223a2278222c22726573756c74223a2276616c6964227d0a","result":"valid","values":{"objects":[{"form":"#a@v1","group":"a","input":"x","result":"valid"}]}}
+{"form":"#read-set-vector@r1","group":"read-set","input":"7b22726576223a227631227d0a","note":"a vector object has no member `rev` and requires `form`, `group`, and `input`","result":"invalid","values":{}}
 ```
 
 ## JSON lines
-@spec json-lines@v1
+@spec json-lines@r1
 
 Canonical lines store structured JSON records as single-line UTF-8 objects
 with one fixed byte layout. Two programs that encode the same line objects
@@ -400,8 +404,8 @@ in the same order produce the same bytes.
 
 #### Line object
 
-@term line-object@v1
-@cites #json-value@v1
+@term line-object@r1
+@cites #json-value@r1
 
 A **scalar** is a `json-value` string, integer, or boolean. A **flat
 object** is a `json-value` object in which every member value is a scalar.
@@ -413,7 +417,7 @@ one of these three forms:
 - a `json-value` array whose elements are all flat objects.
 
 @example `{}`, `{"a":[]}`, and `{"a":[{}]}` are line objects
-([json-value](sinter:#json-value@v1)). These JSON objects are not line
+([json-value](sinter:#json-value@r1)). These JSON objects are not line
 objects:
 
 | object | reason |
@@ -425,10 +429,10 @@ objects:
 
 #### Canonical line
 
-@schema canonical-line@v1
+@schema canonical-line@r1
 @cites {
-    text#byte-sequence@v1,
-    #{line-object@v1, canonical-byte-sequence@v1},
+    text#byte-sequence@r1,
+    #{line-object@r1, canonical-byte-sequence@r1},
 }
 
 The **canonical line** of a `line-object` is the `byte-sequence` that
@@ -436,12 +440,12 @@ holds the `canonical-byte-sequence` of that `line-object` followed by the
 single byte `0x0A`. A `byte-sequence` is a **canonical line** when that
 `byte-sequence` is the canonical line of a `line-object`.
 
-@example None of these [byte sequences](sinter:text#byte-sequence@v1) is a
+@example None of these [byte sequences](sinter:text#byte-sequence@r1) is a
 canonical line under
-[canonical-byte-sequence](sinter:#canonical-byte-sequence@v1),
-[canonical-form](sinter:#canonical-form@v1),
-[key-order](sinter:#key-order@v1), [json-value](sinter:#json-value@v1),
-and [line-object](sinter:#line-object@v1) (each row shows the ASCII bytes
+[canonical-byte-sequence](sinter:#canonical-byte-sequence@r1),
+[canonical-form](sinter:#canonical-form@r1),
+[key-order](sinter:#key-order@r1), [json-value](sinter:#json-value@r1),
+and [line-object](sinter:#line-object@r1) (each row shows the ASCII bytes
 in code spans followed by any trailing bytes):
 
 | byte sequence | reason |
@@ -457,15 +461,15 @@ in code spans followed by any trailing bytes):
 
 #### Decoded JSON
 
-@term decoded-json@v1
+@term decoded-json@r1
 @cites {
     rfc/8259,
     rfc/2781,
     text#{
-        byte-sequence@v1, valid-utf-8@v1, utf-8-text@v1, character@v1,
-        text@v1,
+        byte-sequence@r1, valid-utf-8@r1, utf-8-text@r1, character@r1,
+        text@r1,
     },
-    #json-value@v1,
+    #json-value@r1,
 }
 
 A `byte-sequence` `b` has a **decoded JSON** value when `b` satisfies all
@@ -489,10 +493,10 @@ and each object decodes to the `json-value` object holding one member per
 JSON member with its decoded name and decoded value. Otherwise, `b` has no
 decoded JSON value.
 
-@example Under [utf-8-encoding](sinter:text#utf-8-encoding@v1), the UTF-8
+@example Under [utf-8-encoding](sinter:text#utf-8-encoding@r1), the UTF-8
 bytes of `{ "b": 1, "a": "\u00e9" }` followed by `0x0A` decode to the
-[json-value](sinter:#json-value@v1) whose
-[canonical-form](sinter:#canonical-form@v1) is `{"a":"é","b":1}`. The
+[json-value](sinter:#json-value@r1) whose
+[canonical-form](sinter:#canonical-form@r1) is `{"a":"é","b":1}`. The
 UTF-8 bytes of `-0` decode to `0`, the UTF-8 bytes of `"\uD83D\uDE00"`
 decode to `"😀"`, and the UTF-8 bytes of `{"é":1,"e\u0301":2}` decode to
 an object with two distinct keys (`U+00E9` and `e` followed by `U+0301`).
@@ -501,10 +505,10 @@ no decoded JSON value.
 
 ### Encoding canonical JSON
 
-@req write-canonical-json@v1
+@req write-canonical-json@r1
 @cites {
-    conformance#conforming-program@v1,
-    #{json-value@v1, canonical-byte-sequence@v1},
+    conformance#conforming-program@r1,
+    #{json-value@r1, canonical-byte-sequence@r1},
 }
 
 When a conforming program encodes a `json-value` as canonical JSON, the
@@ -512,10 +516,10 @@ program must return the `canonical-byte-sequence` of that `json-value`.
 
 ### Encoding canonical lines
 
-@req write-canonical-line@v1
+@req write-canonical-line@r1
 @cites {
-    conformance#conforming-program@v1,
-    #{json-value@v1, line-object@v1, canonical-line@v1},
+    conformance#conforming-program@r1,
+    #{json-value@r1, line-object@r1, canonical-line@r1},
 }
 
 When a conforming program encodes a `json-value` as a `canonical-line`
@@ -525,11 +529,11 @@ and that `json-value` is a `line-object`, the program must return the
 
 ### Decoding canonical lines
 
-@req read-canonical-line@v1
+@req read-canonical-line@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#byte-sequence@v1,
-    #{line-object@v1, canonical-line@v1},
+    conformance#conforming-program@r1,
+    text#byte-sequence@r1,
+    #{line-object@r1, canonical-line@r1},
 }
 
 When a conforming program decodes a `byte-sequence` as a `canonical-line`
@@ -540,11 +544,11 @@ the program must return `"invalid"` and no `line-object`.
 
 ### Decoding JSON text
 
-@req read-json-text@v1
+@req read-json-text@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#byte-sequence@v1,
-    #{json-value@v1, decoded-json@v1},
+    conformance#conforming-program@r1,
+    text#byte-sequence@r1,
+    #{json-value@r1, decoded-json@r1},
 }
 
 When a conforming program decodes a `byte-sequence` as JSON text and that
@@ -563,13 +567,13 @@ vector field that holds a byte sequence encodes that byte sequence as a
 
 #### Canonical JSON encoding vectors
 
-@schema write-json-vector@v1
+@schema write-json-vector@r1
 @cites {
-    text#utf-8-encoding@v1,
+    text#utf-8-encoding@r1,
     #{
-        write-canonical-json@v1, json-value@v1, decoded-json@v1,
-        canonical-byte-sequence@v1, hex-text@v1, vector-line@v1,
-        group-schema@v1, vector-meaning@v1,
+        write-canonical-json@r1, json-value@r1, decoded-json@r1,
+        canonical-byte-sequence@r1, hex-text@r1, vector-line@r1,
+        group-schema@r1, vector-meaning@r1,
     },
 }
 
@@ -583,24 +587,24 @@ a `vector-line` whose meaning follows `vector-meaning`.
 | `values.canonical-byte-sequence` | string | expected `canonical-byte-sequence` of the input, encoded as `hex-text` |
 
 @example Sample lines testing
-[write-canonical-json](sinter:#write-canonical-json@v1) with
-[canonical-byte-sequence](sinter:#canonical-byte-sequence@v1) and
-[hex-text](sinter:#hex-text@v1):
+[write-canonical-json](sinter:#write-canonical-json@r1) with
+[canonical-byte-sequence](sinter:#canonical-byte-sequence@r1) and
+[hex-text](sinter:#hex-text@r1):
 
 ```json
-{"form":"#write-json-vector@v1","group":"write-json","input":"{ \"ab\": 1, \"a\": 2 }","values":{"canonical-byte-sequence":"7b2261223a322c226162223a317d"}}
-{"form":"#write-json-vector@v1","group":"write-json","input":"{ \"\\ue000\": 1, \"\\ud83d\\ude00\": 2 }","values":{"canonical-byte-sequence":"7b22f09f9880223a322c22ee8080223a317d"}}
+{"form":"#write-json-vector@r1","group":"write-json","input":"{ \"ab\": 1, \"a\": 2 }","values":{"canonical-byte-sequence":"7b2261223a322c226162223a317d"}}
+{"form":"#write-json-vector@r1","group":"write-json","input":"{ \"\\ue000\": 1, \"\\ud83d\\ude00\": 2 }","values":{"canonical-byte-sequence":"7b22f09f9880223a322c22ee8080223a317d"}}
 ```
 
 #### Canonical line encoding vectors
 
-@schema write-line-vector@v1
+@schema write-line-vector@r1
 @cites {
-    text#utf-8-encoding@v1,
+    text#utf-8-encoding@r1,
     #{
-        write-canonical-line@v1, json-value@v1, decoded-json@v1,
-        line-object@v1, canonical-line@v1, hex-text@v1, vector-line@v1,
-        group-schema@v1, vector-meaning@v1,
+        write-canonical-line@r1, json-value@r1, decoded-json@r1,
+        line-object@r1, canonical-line@r1, hex-text@r1, vector-line@r1,
+        group-schema@r1, vector-meaning@r1,
     },
 }
 
@@ -614,25 +618,25 @@ a `vector-line` whose meaning follows `vector-meaning`.
 | `values.canonical-line` | string (optional) | expected `canonical-line` of the input, encoded as `hex-text`, when the input is a `line-object`; absent (`values` is `{}` for no `canonical-line`) otherwise |
 
 @example Sample lines testing
-[write-canonical-line](sinter:#write-canonical-line@v1) with
-[line-object](sinter:#line-object@v1),
-[canonical-line](sinter:#canonical-line@v1), and
-[hex-text](sinter:#hex-text@v1):
+[write-canonical-line](sinter:#write-canonical-line@r1) with
+[line-object](sinter:#line-object@r1),
+[canonical-line](sinter:#canonical-line@r1), and
+[hex-text](sinter:#hex-text@r1):
 
 ```json
-{"form":"#write-line-vector@v1","group":"write-line","input":"{}","values":{"canonical-line":"7b7d0a"}}
-{"form":"#write-line-vector@v1","group":"write-line","input":"{ \"a\": { \"b\": 1 } }","note":"the value of `a` is an object","values":{}}
+{"form":"#write-line-vector@r1","group":"write-line","input":"{}","values":{"canonical-line":"7b7d0a"}}
+{"form":"#write-line-vector@r1","group":"write-line","input":"{ \"a\": { \"b\": 1 } }","note":"the value of `a` is an object","values":{}}
 ```
 
 #### Canonical line decoding vectors
 
-@schema read-line-vector@v1
+@schema read-line-vector@r1
 @cites {
-    text#byte-sequence@v1,
+    text#byte-sequence@r1,
     #{
-        read-canonical-line@v1, json-value@v1, line-object@v1,
-        canonical-line@v1, hex-text@v1, vector-line@v1, group-schema@v1,
-        vector-meaning@v1,
+        read-canonical-line@r1, json-value@r1, line-object@r1,
+        canonical-line@r1, hex-text@r1, vector-line@r1, group-schema@r1,
+        vector-meaning@r1,
     },
 }
 
@@ -647,24 +651,24 @@ whose meaning follows `vector-meaning`.
 | `values.line-object` | object (optional) | decoded `line-object` when `result` is `"valid"`; absent (`values` is `{}` for no `line-object`) when `result` is `"invalid"` |
 
 @example Sample lines testing
-[read-canonical-line](sinter:#read-canonical-line@v1) with
-[canonical-line](sinter:#canonical-line@v1),
-[line-object](sinter:#line-object@v1), and
-[hex-text](sinter:#hex-text@v1):
+[read-canonical-line](sinter:#read-canonical-line@r1) with
+[canonical-line](sinter:#canonical-line@r1),
+[line-object](sinter:#line-object@r1), and
+[hex-text](sinter:#hex-text@r1):
 
 ```json
-{"form":"#read-line-vector@v1","group":"read-line","input":"7b2261223a322c2262223a317d0a","result":"valid","values":{"line-object":{"a":2,"b":1}}}
-{"form":"#read-line-vector@v1","group":"read-line","input":"7b2261223a20327d0a","note":"a space stands outside a string","result":"invalid","values":{}}
+{"form":"#read-line-vector@r1","group":"read-line","input":"7b2261223a322c2262223a317d0a","result":"valid","values":{"line-object":{"a":2,"b":1}}}
+{"form":"#read-line-vector@r1","group":"read-line","input":"7b2261223a20327d0a","note":"a space stands outside a string","result":"invalid","values":{}}
 ```
 
 #### JSON text decoding vectors
 
-@schema read-json-vector@v1
+@schema read-json-vector@r1
 @cites {
-    text#byte-sequence@v1,
+    text#byte-sequence@r1,
     #{
-        read-json-text@v1, json-value@v1, decoded-json@v1, hex-text@v1,
-        vector-line@v1, group-schema@v1, vector-meaning@v1,
+        read-json-text@r1, json-value@r1, decoded-json@r1, hex-text@r1,
+        vector-line@r1, group-schema@r1, vector-meaning@r1,
     },
 }
 
@@ -679,17 +683,17 @@ meaning follows `vector-meaning`.
 | `values.json-value` | JSON value (optional) | `decoded-json` value (a `json-value`) when `result` is `"valid"`; absent (`values` is `{}` for no `json-value`) when `result` is `"invalid"` |
 
 @example Sample lines testing
-[read-json-text](sinter:#read-json-text@v1) with
-[decoded-json](sinter:#decoded-json@v1),
-[json-value](sinter:#json-value@v1), and [hex-text](sinter:#hex-text@v1):
+[read-json-text](sinter:#read-json-text@r1) with
+[decoded-json](sinter:#decoded-json@r1),
+[json-value](sinter:#json-value@r1), and [hex-text](sinter:#hex-text@r1):
 
 ```json
-{"form":"#read-json-vector@v1","group":"read-json","input":"7b20226222203a205b312c20325d202c092261223a74727565207d0d0a","note":"spaces, a tab, a carriage return, and a line feed stand around values and around `:` and `,`, and the members do not stand in key order","result":"valid","values":{"json-value":{"a":true,"b":[1,2]}}}
-{"form":"#read-json-vector@v1","group":"read-json","input":"312e30","note":"the number has a fraction","result":"invalid","values":{}}
+{"form":"#read-json-vector@r1","group":"read-json","input":"7b20226222203a205b312c20325d202c092261223a74727565207d0d0a","note":"spaces, a tab, a carriage return, and a line feed stand around values and around `:` and `,`, and the members do not stand in key order","result":"valid","values":{"json-value":{"a":true,"b":[1,2]}}}
+{"form":"#read-json-vector@r1","group":"read-json","input":"312e30","note":"the number has a fraction","result":"invalid","values":{}}
 ```
 
 ## TOML
-@spec toml@v1
+@spec toml@r1
 
 TOML files store structured configuration data as UTF-8 text made of
 tables, arrays, and typed scalar values. A parser decodes a valid TOML
@@ -700,8 +704,8 @@ also record the line and column span of each key and value in the document.
 
 #### TOML key
 
-@term toml-key@v1
-@cites {toml-lang/1.1.0, text#text@v1}
+@term toml-key@r1
+@cites {toml-lang/1.1.0, text#text@r1}
 
 In TOML 1.1.0, a key is either a simple key (a bare key or a quoted key)
 or a dotted key that joins two or more simple keys with `.`.
@@ -718,11 +722,11 @@ or a dotted key that joins two or more simple keys with `.`.
 
 #### TOML value
 
-@term toml-value@v1
+@term toml-value@r1
 @cites {
     toml-lang/1.1.0, ieee/754-2019, rfc/3339,
-    text#text@v1,
-    #toml-key@v1,
+    text#text@r1,
+    #toml-key@r1,
 }
 
 A **TOML value** is a value in the data model that TOML 1.1.0 reads from
@@ -751,14 +755,14 @@ to its paired TOML value.
 
 #### TOML reading rule
 
-@term toml-reading-rule@v1
+@term toml-reading-rule@r1
 @cites {
     toml-lang/1.1.0, ieee/754-2019, rfc/3339,
     text#{
-        byte-sequence@v1, valid-utf-8@v1, utf-8-text@v1, slice@v1,
-        body@v1, character@v1,
+        byte-sequence@r1, valid-utf-8@r1, utf-8-text@r1, slice@r1,
+        body@r1, character@r1,
     },
-    #toml-value@v1,
+    #toml-value@r1,
 }
 
 The **TOML reading rules** settle the encoding, range, and
@@ -775,7 +779,7 @@ implementation-defined choices of TOML 1.1.0:
 | multi-line string newline | Every newline in a multi-line basic string or multi-line literal string that TOML 1.1.0 does not trim stays in the TOML string as its exact `character` sequence: `U+000A`, or `U+000D` followed by `U+000A`. |
 
 @example Under these reading rules, `1979-05-27T07:32:00Z` and
-`1979-05-27T07:32:00+00:00` both decode to a [TOML value](sinter:#toml-value@v1)
+`1979-05-27T07:32:00+00:00` both decode to a [TOML value](sinter:#toml-value@r1)
 with offset `0` minutes, `1979-05-27T07:32:00-00:00` decodes to the
 unknown local offset, and `1979-05-27T00:32:00-07:00` keeps local time
 `00:32:00` with offset `-420` minutes. The local time
@@ -784,11 +788,11 @@ unknown local offset, and `1979-05-27T00:32:00-07:00` keeps local time
 
 #### TOML value equality
 
-@term toml-value-equality@v1
+@term toml-value-equality@r1
 @cites {
     ieee/754-2019,
-    text#text@v1,
-    #{index@v1, toml-value@v1},
+    text#text@r1,
+    #{index@r1, toml-value@r1},
 }
 
 Two TOML values are **equal** when they have the same kind and satisfy
@@ -807,8 +811,8 @@ the rule for that kind:
 - **tables**: they hold the same set of key texts, and for each held key
   text their paired TOML values are equal.
 
-@example Under the [TOML reading rules](sinter:#toml-reading-rule@v1),
-the [TOML values](sinter:#toml-value@v1) for `-0.0` and `0.0` are not
+@example Under the [TOML reading rules](sinter:#toml-reading-rule@r1),
+the [TOML values](sinter:#toml-value@r1) for `-0.0` and `0.0` are not
 equal, `+nan` and `-nan` are equal, `1.0` and `1` have different kinds
 and are not equal, `1979-05-27T07:32:00Z` and
 `1979-05-27T07:32:00+00:00` are equal, and neither equals
@@ -816,14 +820,14 @@ and are not equal, `1979-05-27T07:32:00Z` and
 
 #### TOML document
 
-@schema toml-document@v1
+@schema toml-document@r1
 @cites {
     toml-lang/1.1.0, rfc/3339,
     text#{
-        byte-sequence@v1, valid-utf-8@v1, utf-8-text@v1, slice@v1,
-        body@v1,
+        byte-sequence@r1, valid-utf-8@r1, utf-8-text@r1, slice@r1,
+        body@r1,
     },
-    #{toml-value@v1, toml-reading-rule@v1},
+    #{toml-value@r1, toml-reading-rule@r1},
 }
 
 A **TOML document** is a `byte-sequence` that meets all of these
@@ -845,10 +849,10 @@ conditions:
 
 #### Root table
 
-@term root-table@v1
+@term root-table@r1
 @cites {
     toml-lang/1.1.0,
-    #{toml-value@v1, toml-reading-rule@v1, toml-document@v1},
+    #{toml-value@r1, toml-reading-rule@r1, toml-document@r1},
 }
 
 The **root table** of a `toml-document` is the top-level `table` that
@@ -860,10 +864,10 @@ of kind `TOML array`.
 
 #### TOML location
 
-@term toml-location@v1
+@term toml-location@r1
 @cites #{
-    index@v1, toml-key@v1, toml-value@v1, toml-document@v1,
-    root-table@v1,
+    index@r1, toml-key@r1, toml-value@r1, toml-document@r1,
+    root-table@r1,
 }
 
 The **location** of a TOML value in a `toml-document` is the finite
@@ -882,13 +886,13 @@ table entry) or a 1-based `index` (entering an element of a TOML array).
 
 #### TOML span
 
-@term toml-span@v1
+@term toml-span@r1
 @cites {
     toml-lang/1.1.0,
-    text#{utf-8-text@v1, slice@v1, body@v1, position@v1, span@v1},
+    text#{utf-8-text@r1, slice@r1, body@r1, position@r1, span@r1},
     #{
-        index@v1, toml-key@v1, toml-value@v1, toml-document@v1,
-        root-table@v1, toml-location@v1,
+        index@r1, toml-key@r1, toml-value@r1, toml-document@r1,
+        root-table@r1, toml-location@r1,
     },
 }
 
@@ -932,26 +936,26 @@ a table header creates (including super-tables and tables from `[[...]]`
 headers), every table that a dotted key creates, and every TOML array
 that array-of-tables headers create.
 
-@example In the [TOML document](sinter:#toml-document@v1)
-`a . b = { c = 1 }` on line 1 of its [body](sinter:text#body@v1), the
-dotted key's `key` [span](sinter:text#span@v1) covers `a . b`
-([positions](sinter:text#position@v1) line 1, columns 1 to 6) for
-[location](sinter:#toml-location@v1) `["a", "b"]`. Its two `simple-key`
-spans cover the [TOML keys](sinter:#toml-key@v1) `a` (columns 1 to 2,
-[index](sinter:#index@v1) 1) and `b` (columns 5 to 6, index 2). The
+@example In the [TOML document](sinter:#toml-document@r1)
+`a . b = { c = 1 }` on line 1 of its [body](sinter:text#body@r1), the
+dotted key's `key` [span](sinter:text#span@r1) covers `a . b`
+([positions](sinter:text#position@r1) line 1, columns 1 to 6) for
+[location](sinter:#toml-location@r1) `["a", "b"]`. Its two `simple-key`
+spans cover the [TOML keys](sinter:#toml-key@r1) `a` (columns 1 to 2,
+[index](sinter:#index@r1) 1) and `b` (columns 5 to 6, index 2). The
 inline table's `val` span covers `{ c = 1 }` (columns 9 to 18) for
 location `["a", "b"]`, while the intermediate table at location `["a"]`
 that the dotted key creates has no value span.
 
 ### Reading TOML documents
 
-@req read-toml@v1
+@req read-toml@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#byte-sequence@v1,
+    conformance#conforming-program@r1,
+    text#byte-sequence@r1,
     #{
-        toml-value@v1, toml-value-equality@v1, toml-document@v1,
-        root-table@v1,
+        toml-value@r1, toml-value-equality@r1, toml-document@r1,
+        root-table@r1,
     },
 }
 
@@ -964,11 +968,11 @@ and no root table.
 
 ### Returning TOML spans
 
-@req give-toml-spans@v1
+@req give-toml-spans@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#{byte-sequence@v1, line@v1, position@v1, span@v1},
-    #{toml-document@v1, toml-location@v1, toml-span@v1},
+    conformance#conforming-program@r1,
+    text#{byte-sequence@r1, line@r1, position@r1, span@r1},
+    #{toml-document@r1, toml-location@r1, toml-span@r1},
 }
 
 A conforming program may return TOML spans for a `byte-sequence` that
@@ -989,15 +993,15 @@ sequence appears as its `hex-text` string.
 
 #### TOML document vectors
 
-@schema toml-document-vector@v1
+@schema toml-document-vector@r1
 @cites {
     ieee/754-2019,
-    text#{byte-sequence@v1, text@v1, decimal-numeral@v1},
+    text#{byte-sequence@r1, text@r1, decimal-numeral@r1},
     #{
-        index@v1, hex-text@v1, json-value@v1, vector-line@v1,
-        group-schema@v1, vector-meaning@v1, toml-key@v1, toml-value@v1,
-        toml-reading-rule@v1, toml-value-equality@v1, toml-document@v1,
-        root-table@v1, read-toml@v1,
+        index@r1, hex-text@r1, json-value@r1, vector-line@r1,
+        group-schema@r1, vector-meaning@r1, toml-key@r1, toml-value@r1,
+        toml-reading-rule@r1, toml-value-equality@r1, toml-document@r1,
+        root-table@r1, read-toml@r1,
     },
 }
 
@@ -1061,28 +1065,28 @@ are the same `json-value`.
 Lines of group `give-root-table` hold matching inputs, and lines of
 group `reject-byte-sequence` hold other inputs.
 
-@example Sample lines testing [read-toml](sinter:#read-toml@v1) on valid
+@example Sample lines testing [read-toml](sinter:#read-toml@r1) on valid
 and invalid signed 64-bit integer boundaries under
-[toml-reading-rule](sinter:#toml-reading-rule@v1),
-[toml-document](sinter:#toml-document@v1), and
-[root-table](sinter:#root-table@v1):
+[toml-reading-rule](sinter:#toml-reading-rule@r1),
+[toml-document](sinter:#toml-document@r1), and
+[root-table](sinter:#root-table@r1):
 
 ```json
-{"form":"#toml-document-vector@v1","group":"give-root-table","input":"61203d202d393232333337323033363835343737353830380a","note":"minimum signed 64-bit integer (-2^63)","result":"valid","values":{"root-table":{"a":{"integer":"-9223372036854775808"}}}}
-{"form":"#toml-document-vector@v1","group":"reject-byte-sequence","input":"61203d20393232333337323033363835343737353830380a","note":"integer above the signed 64-bit maximum (2^63)","result":"invalid","values":{}}
+{"form":"#toml-document-vector@r1","group":"give-root-table","input":"61203d202d393232333337323033363835343737353830380a","note":"minimum signed 64-bit integer (-2^63)","result":"valid","values":{"root-table":{"a":{"integer":"-9223372036854775808"}}}}
+{"form":"#toml-document-vector@r1","group":"reject-byte-sequence","input":"61203d20393232333337323033363835343737353830380a","note":"integer above the signed 64-bit maximum (2^63)","result":"invalid","values":{}}
 ```
 
 #### TOML span vectors
 
-@schema toml-span-vector@v1
+@schema toml-span-vector@r1
 @cites {
     toml-lang/1.1.0,
-    text#{byte-sequence@v1, line@v1, position@v1, span@v1},
+    text#{byte-sequence@r1, line@r1, position@r1, span@r1},
     #{
-        index@v1, hex-text@v1, json-value@v1, vector-line@v1,
-        group-schema@v1, vector-meaning@v1, toml-key@v1, toml-value@v1,
-        toml-document@v1, root-table@v1, toml-location@v1, toml-span@v1,
-        read-toml@v1, give-toml-spans@v1,
+        index@r1, hex-text@r1, json-value@r1, vector-line@r1,
+        group-schema@r1, vector-meaning@r1, toml-key@r1, toml-value@r1,
+        toml-document@r1, root-table@r1, toml-location@r1, toml-span@r1,
+        read-toml@r1, give-toml-spans@r1,
     },
 }
 
@@ -1113,18 +1117,18 @@ when the document has no spans or does not match `toml-document`). In
 group `omit-span`, `values` is `{}`, and the vector states that the
 document has no value span at `input.location`.
 
-@example Sample lines testing [read-toml](sinter:#read-toml@v1) and
-[give-toml-spans](sinter:#give-toml-spans@v1) with
-[toml-span](sinter:#toml-span@v1) and
-[toml-location](sinter:#toml-location@v1):
+@example Sample lines testing [read-toml](sinter:#read-toml@r1) and
+[give-toml-spans](sinter:#give-toml-spans@r1) with
+[toml-span](sinter:#toml-span@r1) and
+[toml-location](sinter:#toml-location@r1):
 
 ```json
-{"form":"#toml-span-vector@v1","group":"give-span","input":{"document":"5b2061202e202262206322205d0a","index":2,"location":["a","b c"],"of":"toml-key"},"note":"the text of the span is `\"b c\"`","result":"valid","values":{"end":{"column":12,"line":1},"start":{"column":7,"line":1}}}
-{"form":"#toml-span-vector@v1","group":"omit-span","input":{"document":"5b615d0a62203d20310a","location":["a"]},"note":"a table header makes the table `a`","result":"valid","values":{}}
+{"form":"#toml-span-vector@r1","group":"give-span","input":{"document":"5b2061202e202262206322205d0a","index":2,"location":["a","b c"],"of":"toml-key"},"note":"the text of the span is `\"b c\"`","result":"valid","values":{"end":{"column":12,"line":1},"start":{"column":7,"line":1}}}
+{"form":"#toml-span-vector@r1","group":"omit-span","input":{"document":"5b615d0a62203d20310a","location":["a"]},"note":"a table header makes the table `a`","result":"valid","values":{}}
 ```
 
 ## Hashes
-@spec hashes@v1
+@spec hashes@r1
 
 SHA-256 maps any byte sequence to a fixed-length cryptographic digest. A
 hash writes that 32-byte digest as hex text.
@@ -1133,16 +1137,16 @@ hash writes that 32-byte digest as hex text.
 
 #### Hash
 
-@term hash@v1
-@cites {fips/180-4, text#byte-sequence@v1, #hex-text@v1}
+@term hash@r1
+@cites {fips/180-4, text#byte-sequence@r1, #hex-text@r1}
 
 The **hash** of a byte sequence is the hex text of the 32-byte message
 digest that SHA-256 (FIPS 180-4) produces for that byte sequence.
 
 #### Hash form
 
-@term hash-form@v1
-@cites text#{text@v1, production@v1, hex-digit@v1}
+@term hash-form@r1
+@cites text#{text@r1, production@r1, hex-digit@r1}
 
 A text **matches the hash form** when the text matches the production
 `hash-form`:
@@ -1151,20 +1155,20 @@ A text **matches the hash form** when the text matches the production
 hash-form  = 64hex-digit
 ```
 
-@example The [text](sinter:text#text@v1)
+@example The [text](sinter:text#text@r1)
 `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad` matches
 the hash form.
 `BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD` does not
 match the hash form because uppercase letters are not
-[hex digits](sinter:text#hex-digit@v1).
+[hex digits](sinter:text#hex-digit@r1).
 
 ### Computing a hash
 
-@req compute-hash@v1
+@req compute-hash@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#byte-sequence@v1,
-    #hash@v1,
+    conformance#conforming-program@r1,
+    text#byte-sequence@r1,
+    #hash@r1,
 }
 
 When a conforming program computes the hash of a byte sequence, the
@@ -1172,11 +1176,11 @@ program must return the hash of that byte sequence.
 
 ### Validating a hash
 
-@req validate-hash@v1
+@req validate-hash@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#text@v1,
-    #hash-form@v1,
+    conformance#conforming-program@r1,
+    text#text@r1,
+    #hash-form@r1,
 }
 
 When a conforming program validates whether a text matches the hash form,
@@ -1191,12 +1195,12 @@ holds the test vectors of `hashes`. Neither group uses `needs`.
 
 #### Hash computation vectors
 
-@schema compute-hash-vector@v1
+@schema compute-hash-vector@r1
 @cites {
-    text#byte-sequence@v1,
+    text#byte-sequence@r1,
     #{
-        compute-hash@v1, hash@v1, hex-text@v1, json-value@v1,
-        vector-line@v1, group-schema@v1, vector-meaning@v1,
+        compute-hash@r1, hash@r1, hex-text@r1, json-value@r1,
+        vector-line@r1, group-schema@r1, vector-meaning@r1,
     },
 }
 
@@ -1209,24 +1213,24 @@ specification `hashes` and tests `compute-hash`. Each line is a
 | `input` | string | input `byte-sequence` encoded as its `hex-text` (`""` for empty) |
 | `values.hash` | string | expected `hash` of the input byte sequence |
 
-@example Sample lines testing [compute-hash](sinter:#compute-hash@v1) on
-[byte-sequence](sinter:text#byte-sequence@v1) inputs encoded as
-[hex-text](sinter:#hex-text@v1), producing each expected
-[hash](sinter:#hash@v1):
+@example Sample lines testing [compute-hash](sinter:#compute-hash@r1) on
+[byte-sequence](sinter:text#byte-sequence@r1) inputs encoded as
+[hex-text](sinter:#hex-text@r1), producing each expected
+[hash](sinter:#hash@r1):
 
 ```json
-{"form":"#compute-hash-vector@v1","group":"compute","input":"","values":{"hash":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}}
-{"form":"#compute-hash-vector@v1","group":"compute","input":"616263","values":{"hash":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}}
+{"form":"#compute-hash-vector@r1","group":"compute","input":"","values":{"hash":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}}
+{"form":"#compute-hash-vector@r1","group":"compute","input":"616263","values":{"hash":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}}
 ```
 
 #### Hash validation vectors
 
-@schema validate-hash-vector@v1
+@schema validate-hash-vector@r1
 @cites {
-    text#text@v1,
+    text#text@r1,
     #{
-        validate-hash@v1, hash-form@v1, json-value@v1, vector-line@v1,
-        group-schema@v1, vector-meaning@v1,
+        validate-hash@r1, hash-form@r1, json-value@r1, vector-line@r1,
+        group-schema@r1, vector-meaning@r1,
     },
 }
 
@@ -1239,17 +1243,17 @@ specification `hashes` and tests `validate-hash`. Each line is a
 | `input` | string | `text` to validate |
 | `result` | string | `"valid"` when `input` matches the hash form, `"invalid"` otherwise |
 
-@example Sample lines testing [validate-hash](sinter:#validate-hash@v1)
-against [hash-form](sinter:#hash-form@v1) on valid and invalid
-[text](sinter:text#text@v1) inputs:
+@example Sample lines testing [validate-hash](sinter:#validate-hash@r1)
+against [hash-form](sinter:#hash-form@r1) on valid and invalid
+[text](sinter:text#text@r1) inputs:
 
 ```json
-{"form":"#validate-hash-vector@v1","group":"validate","input":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","result":"valid"}
-{"form":"#validate-hash-vector@v1","group":"validate","input":"BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD","note":"uppercase letters are not hex digits","result":"invalid"}
+{"form":"#validate-hash-vector@r1","group":"validate","input":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","result":"valid"}
+{"form":"#validate-hash-vector@r1","group":"validate","input":"BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD","note":"uppercase letters are not hex digits","result":"invalid"}
 ```
 
 ## Hash IDs
-@spec hash-ids@v1
+@spec hash-ids@r1
 
 A hash ID combines an ID prefix ending in a colon with leading hex digits
 from the SHA-256 hash of a byte sequence. Prefixes such as `req:` and
@@ -1259,8 +1263,8 @@ from the SHA-256 hash of a byte sequence. Prefixes such as `req:` and
 
 #### ID prefix
 
-@term id-prefix@v1
-@cites text#{text@v1, production@v1}
+@term id-prefix@r1
+@cites text#{text@r1, production@r1}
 
 An **ID prefix** is a text that matches the production `id-prefix`:
 
@@ -1270,10 +1274,10 @@ id-prefix  = 1*%x61-7A *( "-" 1*%x61-7A ) ":"
 
 #### Hash ID
 
-@term hash-id@v1
+@term hash-id@r1
 @cites {
-    text#{byte-sequence@v1, character@v1, text@v1, slice@v1},
-    #{id-prefix@v1, hash@v1},
+    text#{byte-sequence@r1, character@r1, text@r1, slice@r1},
+    #{id-prefix@r1, hash@r1},
 }
 
 For an ID prefix `p`, an integer `k` from 1 to 64, and a byte sequence
@@ -1281,19 +1285,19 @@ For an ID prefix `p`, an integer `k` from 1 to 64, and a byte sequence
 and the text of the slice `(0, k)` of the hash of `b` (the first `k`
 characters of that hash).
 
-@example For the [byte sequence](sinter:text#byte-sequence@v1)
-`0x61, 0x62, 0x63` (`abc`), the [hash](sinter:#hash@v1) is
+@example For the [byte sequence](sinter:text#byte-sequence@r1)
+`0x61, 0x62, 0x63` (`abc`), the [hash](sinter:#hash@r1) is
 `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`. With
-the [ID prefix](sinter:#id-prefix@v1) `req:` and `k = 32`, the hash ID
+the [ID prefix](sinter:#id-prefix@r1) `req:` and `k = 32`, the hash ID
 is `req:ba7816bf8f01cfea414140de5dae2223`
-([slice](sinter:text#slice@v1) `(0, 32)`). With the ID prefix
+([slice](sinter:text#slice@r1) `(0, 32)`). With the ID prefix
 `task-def:` and `k = 12`, the same byte sequence produces
 `task-def:ba7816bf8f01` from the same hash.
 
 #### Hash-id form
 
-@term hash-id-form@v1
-@cites {text#{text@v1, hex-digit@v1}, #id-prefix@v1}
+@term hash-id-form@r1
+@cites {text#{text@r1, hex-digit@r1}, #id-prefix@r1}
 
 For an ID prefix `p` and an integer `k` from 1 to 64, a text `t`
 **matches the hash-id form** with `p` and `k` when `t` consists of `p`
@@ -1301,11 +1305,11 @@ followed by exactly `k` hex digits.
 
 ### Computing a hash ID
 
-@req compute-hash-id@v1
+@req compute-hash-id@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#byte-sequence@v1,
-    #{id-prefix@v1, hash-id@v1},
+    conformance#conforming-program@r1,
+    text#byte-sequence@r1,
+    #{id-prefix@r1, hash-id@r1},
 }
 
 When a conforming program computes the hash ID of a byte sequence `b`
@@ -1314,11 +1318,11 @@ return the hash ID of `b` with `p` and `k`.
 
 ### Validating a hash ID
 
-@req validate-hash-id@v1
+@req validate-hash-id@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#text@v1,
-    #{id-prefix@v1, hash-id-form@v1},
+    conformance#conforming-program@r1,
+    text#text@r1,
+    #{id-prefix@r1, hash-id-form@r1},
 }
 
 When a conforming program validates whether a text `t` matches the
@@ -1334,12 +1338,12 @@ holds the test vectors of `hash-ids`. Neither group uses `needs`.
 
 #### Hash ID computation vectors
 
-@schema compute-hash-id-vector@v1
+@schema compute-hash-id-vector@r1
 @cites {
-    text#{byte-sequence@v1, hex-digit@v1},
+    text#{byte-sequence@r1, hex-digit@r1},
     #{
-        vector-line@v1, group-schema@v1, vector-meaning@v1, json-value@v1,
-        hex-text@v1, compute-hash-id@v1, id-prefix@v1, hash-id@v1,
+        vector-line@r1, group-schema@r1, vector-meaning@r1, json-value@r1,
+        hex-text@r1, compute-hash-id@r1, id-prefix@r1, hash-id@r1,
     },
 }
 
@@ -1355,23 +1359,23 @@ specification `hash-ids` and tests `compute-hash-id`. Each line is a
 | `values.hash-id` | string | expected `hash-id` of `input.byte-sequence` with `input.id-prefix` and `input.number-of-hex-digits` |
 
 @example Sample line testing
-[compute-hash-id](sinter:#compute-hash-id@v1) with
-[byte-sequence](sinter:text#byte-sequence@v1),
-[hex-text](sinter:#hex-text@v1), [id-prefix](sinter:#id-prefix@v1), and
-[hash-id](sinter:#hash-id@v1):
+[compute-hash-id](sinter:#compute-hash-id@r1) with
+[byte-sequence](sinter:text#byte-sequence@r1),
+[hex-text](sinter:#hex-text@r1), [id-prefix](sinter:#id-prefix@r1), and
+[hash-id](sinter:#hash-id@r1):
 
 ```json
-{"form":"#compute-hash-id-vector@v1","group":"compute","input":{"byte-sequence":"616263","id-prefix":"req:","number-of-hex-digits":32},"values":{"hash-id":"req:ba7816bf8f01cfea414140de5dae2223"}}
+{"form":"#compute-hash-id-vector@r1","group":"compute","input":{"byte-sequence":"616263","id-prefix":"req:","number-of-hex-digits":32},"values":{"hash-id":"req:ba7816bf8f01cfea414140de5dae2223"}}
 ```
 
 #### Hash ID validation vectors
 
-@schema validate-hash-id-vector@v1
+@schema validate-hash-id-vector@r1
 @cites {
-    text#{text@v1, hex-digit@v1},
+    text#{text@r1, hex-digit@r1},
     #{
-        vector-line@v1, group-schema@v1, vector-meaning@v1, json-value@v1,
-        validate-hash-id@v1, id-prefix@v1, hash-id-form@v1,
+        vector-line@r1, group-schema@r1, vector-meaning@r1, json-value@r1,
+        validate-hash-id@r1, id-prefix@r1, hash-id-form@r1,
     },
 }
 
@@ -1387,11 +1391,11 @@ specification `hash-ids` and tests `validate-hash-id`. Each line is a
 | `result` | string | `"valid"` when `input.text` matches the hash-id form with `input.id-prefix` and `input.number-of-hex-digits`; `"invalid"` otherwise |
 
 @example Sample lines testing
-[validate-hash-id](sinter:#validate-hash-id@v1) with
-[id-prefix](sinter:#id-prefix@v1) and
-[hash-id-form](sinter:#hash-id-form@v1):
+[validate-hash-id](sinter:#validate-hash-id@r1) with
+[id-prefix](sinter:#id-prefix@r1) and
+[hash-id-form](sinter:#hash-id-form@r1):
 
 ```json
-{"form":"#validate-hash-id-vector@v1","group":"validate","input":{"id-prefix":"req:","number-of-hex-digits":12,"text":"req:5b1c0a9d2e11"},"result":"valid"}
-{"form":"#validate-hash-id-vector@v1","group":"validate","input":{"id-prefix":"req:","number-of-hex-digits":12,"text":"req:5b1c0a9d2e1"},"note":"11 hex digits","result":"invalid"}
+{"form":"#validate-hash-id-vector@r1","group":"validate","input":{"id-prefix":"req:","number-of-hex-digits":12,"text":"req:5b1c0a9d2e11"},"result":"valid"}
+{"form":"#validate-hash-id-vector@r1","group":"validate","input":{"id-prefix":"req:","number-of-hex-digits":12,"text":"req:5b1c0a9d2e1"},"note":"11 hex digits","result":"invalid"}
 ```
