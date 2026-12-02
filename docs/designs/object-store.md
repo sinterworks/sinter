@@ -2,10 +2,10 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Object store
-@design object-store@v1
+@design object-store@r1
 @cites {
-    conformance@v1, text@v1, identifiers@v1, files@v1, data-forms@v1,
-    ontology@v1, findings@v1, changes@v1, rfc/3339, rfc/5234, rfc/7405,
+    conformance@r1, text@r1, identifiers@r1, files@r1, data-forms@r1,
+    ontology@r1, findings@r1, changes@r1, rfc/3339, rfc/5234, rfc/7405,
 }
 The `.sinter/` object store holds durable core statements and extension records as content-addressed canonical JSON files in a tree.
 
@@ -21,7 +21,7 @@ implementation; safety obligations still hold.
 
 ## Store layout and reading
 
-@spec store@v1
+@spec store@r1
 
 The `.sinter/` directory holds durable core statements and extension
 records at hash-derived paths inside a tree, while `.sinter/local/`
@@ -31,13 +31,13 @@ stays outside the object store.
 
 #### Object path
 
-@term object-path@v1
+@term object-path@r1
 @cites {
     rfc/5234, rfc/7405,
-    text#{text@v1, production@v1, hex-digit@v1},
-    files#path@v1,
-    data-forms#hash@v1,
-    ontology#{object@v1, content-hash@v1},
+    text#{text@r1, production@r1, hex-digit@r1},
+    files#path@r1,
+    data-forms#hash@r1,
+    ontology#{object@r1, content-hash@r1},
 }
 
 An **object path** is a `text` that matches the `production`
@@ -55,9 +55,9 @@ two characters of `h`, then `/`, then the first 32 characters of `h`,
 then `.json`. The **object path** of an `object` is the object path of
 its `content-hash`.
 
-@example The `"approval"` [record](sinter:ontology#record@v1) object
+@example The `"approval"` [record](sinter:ontology#record@r1) object
 `{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"req:f6259f147d032738f64394a0796087a3"}],"kind":"approval","subject":"billing#cap","ts":"2026-10-31T14:10:00Z","v":1}`
-has [content ID](sinter:ontology#content-id@v1)
+has [content ID](sinter:ontology#content-id@r1)
 `approval:a0d922e6a5b4a9bbe4095e4f38888ca1` and object path
 `.sinter/a0/a0d922e6a5b4a9bbe4095e4f38888ca1.json`. By contrast,
 `.sinter/a0/approval:a0d922e6a5b4a9bbe4095e4f38888ca1.json` is not an
@@ -65,12 +65,12 @@ object path because an object path carries no kind prefix.
 
 #### Store file
 
-@term store-file@v1
+@term store-file@r1
 @cites {
     files#{
-        path@v1, directory-tree@v1, file-kind@v1, path-resolution@v1,
+        path@r1, directory-tree@r1, file-kind@r1, path-resolution@r1,
     },
-    ontology#tree@v1,
+    ontology#tree@r1,
 }
 
 A valid `path` is a **local path** (a path inside `.sinter/local/`)
@@ -88,7 +88,7 @@ In a `directory-tree`, an **existing store file** is a regular file
 (`file-kind`) that the last path segment of a store path names in that
 directory tree (`path-resolution`).
 
-@example The three-segment [valid path](sinter:files#path@v1)
+@example The three-segment [valid path](sinter:files#path@r1)
 `.sinter/local/ev.json` is a local path, so a file there is a local
 file outside the object store. By contrast, the two-segment valid path
 `.sinter/local` is not a local path and is a store path, and the
@@ -98,17 +98,17 @@ also store paths because path comparison is exact.
 
 #### Store object file
 
-@schema store-object-file@v1
+@schema store-object-file@r1
 @cites {
-    files#path@v1,
-    text#byte-sequence@v1,
-    identifiers#content-id@v1,
+    files#path@r1,
+    text#byte-sequence@r1,
+    identifiers#content-id@r1,
     data-forms#{
-        canonical-byte-sequence@v1, line-object@v1, json-value@v1,
-        hash@v1,
+        canonical-byte-sequence@r1, line-object@r1, json-value@r1,
+        hash@r1,
     },
-    ontology#object-kind@v1,
-    #{object-path@v1, store-file@v1},
+    ontology#object-kind@r1,
+    #{object-path@r1, store-file@r1},
 }
 
 A `store-file` (a valid `path` that is a store path, together with a
@@ -133,16 +133,16 @@ file.
 
 #### Valid object file
 
-@term valid-object-file@v1
+@term valid-object-file@r1
 @cites {
     ontology#{
-        encoding@v1, object-kind@v1, object@v1, content-hash@v1,
-        content-id@v1,
+        encoding@r1, object-kind@r1, object@r1, content-hash@r1,
+        content-id@r1,
     },
     data-forms#{
-        line-object@v1, json-value@v1, decoded-json@v1, hash@v1,
+        line-object@r1, json-value@r1, decoded-json@r1, hash@r1,
     },
-    #{object-path@v1, store-file@v1, store-object-file@v1},
+    #{object-path@r1, store-file@r1, store-object-file@r1},
 }
 
 Every `store-file` belongs to one of three disjoint classes:
@@ -169,33 +169,33 @@ Every `store-file` belongs to one of three disjoint classes:
 - **Broken store file:** A `store-file` is a **broken store file** when
   it is neither a valid object file nor a newer object file.
 
-@example A [store file](sinter:#store-file@v1) holding
+@example A [store file](sinter:#store-file@r1) holding
 `{ "kind": "approval", "v": 2, "x": { "y": 1 } }` followed by a line
 feed at `.sinter/b6/b663d1683af4c9455df2932217a5b383.json` is a newer
 object file because it is not a valid object file, its hash matches its
-[object path](sinter:#object-path@v1), and its
-[decoded JSON](sinter:data-forms#decoded-json@v1) value is an object
+[object path](sinter:#object-path@r1), and its
+[decoded JSON](sinter:data-forms#decoded-json@r1) value is an object
 with integer `v` greater than `1`. By contrast, a canonical
-[line object](sinter:data-forms#line-object@v1) extension record such
+[line object](sinter:data-forms#line-object@r1) extension record such
 as `{"edges":[],"kind":"acme/review","summary":"v2 extension record","v":2}`
 at its matching object path meets
-[store-object-file](sinter:#store-object-file@v1) and the
-extension-record rule of [object-kind](sinter:ontology#object-kind@v1),
+[store-object-file](sinter:#store-object-file@r1) and the
+extension-record rule of [object-kind](sinter:ontology#object-kind@r1),
 so it is a valid object file. A file at its matching object path holding
 `{"v":2,"x":null}` or `{"v":2.0}` has no
-[decoded JSON](sinter:data-forms#decoded-json@v1) value and is a broken
+[decoded JSON](sinter:data-forms#decoded-json@r1) value and is a broken
 store file, and `{"kind":"approval","v":1}` at its matching object path
-meets [store-object-file](sinter:#store-object-file@v1) but fails its
-row of [object-kind](sinter:ontology#object-kind@v1) and is a broken
+meets [store-object-file](sinter:#store-object-file@r1) but fails its
+row of [object-kind](sinter:ontology#object-kind@r1) and is a broken
 store file.
 
 #### Tree object store
 
-@term tree-object-store@v1
+@term tree-object-store@r1
 @cites {
-    conformance#encoding@v1,
-    ontology#{tree@v1, encoding@v1, object@v1, object-kind@v1},
-    #{store-file@v1, valid-object-file@v1},
+    conformance#encoding@r1,
+    ontology#{tree@r1, encoding@r1, object@r1, object-kind@r1},
+    #{store-file@r1, valid-object-file@r1},
 }
 
 The **object store** of a `tree` is the set of all store files
@@ -215,22 +215,22 @@ object.
 
 #### Invalid-store-file finding
 
-@atom invalid-store-file-finding@v1
+@atom invalid-store-file-finding@r1
 @cites {
     findings#{
-        finding-part@v1, finding-subject@v1, location@v1, message@v1,
-        mark@v1, related-message@v1, ackable-finding@v1,
-        path-finding-subject@v1,
+        finding-part@r1, finding-subject@r1, location@r1, message@r1,
+        mark@r1, related-message@r1, ackable-finding@r1,
+        path-finding-subject@r1,
     },
-    files#path@v1,
-    changes#{commit@v1, commit-file@v1},
-    data-forms#hex-text@v1,
-    ontology#{finding-class@v1, tree@v1},
+    files#path@r1,
+    changes#{commit@r1, commit-file@r1},
+    data-forms#hex-text@r1,
+    ontology#{finding-class@r1, tree@r1},
     text#{
-        byte-sequence@v1, valid-utf-8@v1, utf-8-encoding@v1,
-        utf-8-text@v1,
+        byte-sequence@r1, valid-utf-8@r1, utf-8-encoding@r1,
+        utf-8-text@r1,
     },
-    #{store-file@v1, valid-object-file@v1},
+    #{store-file@r1, valid-object-file@r1},
 }
 
 Two disjoint conditions produce findings (`finding-part`) of the
@@ -283,11 +283,11 @@ Two disjoint conditions produce findings (`finding-part`) of the
 
 ### Validating object paths
 
-@req validate-object-paths@v1
+@req validate-object-paths@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#text@v1,
-    #object-path@v1,
+    conformance#conforming-program@r1,
+    text#text@r1,
+    #object-path@r1,
 }
 
 When a conforming program validates a `text` as an `object-path`, the
@@ -296,12 +296,12 @@ return `"invalid"` otherwise.
 
 ### Validating store object files
 
-@req validate-store-object-files@v1
+@req validate-store-object-files@r1
 @cites {
-    conformance#conforming-program@v1,
-    files#path@v1,
-    text#byte-sequence@v1,
-    #{store-file@v1, store-object-file@v1},
+    conformance#conforming-program@r1,
+    files#path@r1,
+    text#byte-sequence@r1,
+    #{store-file@r1, store-object-file@r1},
 }
 
 When a conforming program validates a `store-file` (a store `path` and
@@ -311,11 +311,11 @@ and must return `"invalid"` otherwise.
 
 ### Returning store objects
 
-@req give-store-objects@v1
+@req give-store-objects@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    ontology#{tree@v1, object@v1, content-id@v1},
-    #{store-file@v1, valid-object-file@v1, tree-object-store@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    ontology#{tree@r1, object@r1, content-id@r1},
+    #{store-file@r1, valid-object-file@r1, tree-object-store@r1},
 }
 
 When the `tree-object-store` of a `tree` is valid and a conforming
@@ -333,17 +333,17 @@ program must return no canonical object of that object store
 
 ### Returning store findings
 
-@req give-store-findings@v1
+@req give-store-findings@r1
 @cites {
     conformance#{
-        conforming-program@v1, report@v1, reject-invalid-inputs@v1,
+        conforming-program@r1, report@r1, reject-invalid-inputs@r1,
     },
-    changes#{commit@v1, commit-file@v1},
-    ontology#tree@v1,
-    findings#finding-part@v1,
+    changes#{commit@r1, commit-file@r1},
+    ontology#tree@r1,
+    findings#finding-part@r1,
     #{
-        tree-object-store@v1, store-file@v1,
-        invalid-store-file-finding@v1,
+        tree-object-store@r1, store-file@r1,
+        invalid-store-file-finding@r1,
     },
 }
 
@@ -365,18 +365,18 @@ of that class.
 
 Test vectors for this design live in
 [`object-store.test-vectors.jsonl`](object-store.test-vectors.jsonl)
-as a [test-vector set](sinter:data-forms#test-vector-set@v1). No group
+as a [test-vector set](sinter:data-forms#test-vector-set@r1). No group
 uses `needs`. Groups `object-paths` and `store-object-files` omit
 `values`; groups `tree-stores`, `store-entries`, and `store-checks`
 omit `result`.
 
 #### Object path vectors
 
-@schema object-path-vector@v1
+@schema object-path-vector@r1
 @cites {
-    text#text@v1,
-    data-forms#{vector-line@v1, group-schema@v1, vector-meaning@v1},
-    #{object-path@v1, validate-object-paths@v1},
+    text#text@r1,
+    data-forms#{vector-line@r1, group-schema@r1, vector-meaning@r1},
+    #{object-path@r1, validate-object-paths@r1},
 }
 
 `object-path-vector` is a `group-schema` for group `object-paths` and
@@ -391,27 +391,27 @@ meaning follows `vector-meaning`.
 The `input` object holds only the member listed in this table.
 
 @example Sample lines testing
-[validate-object-paths](sinter:#validate-object-paths@v1) on valid and
-invalid [object-path](sinter:#object-path@v1) inputs
-([vector-line](sinter:data-forms#vector-line@v1)):
+[validate-object-paths](sinter:#validate-object-paths@r1) on valid and
+invalid [object-path](sinter:#object-path@r1) inputs
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#object-path-vector@v1","group":"object-paths","input":{"path":".sinter/0d/0d000000000000000000000000000000.json"},"note":"valid object path with matching two-digit directory prefix","result":"valid"}
-{"form":"#object-path-vector@v1","group":"object-paths","input":{"path":".sinter/ab/0d000000000000000000000000000000.json"},"note":"directory prefix does not match first two hex digits of file name","result":"invalid"}
+{"form":"#object-path-vector@r1","group":"object-paths","input":{"path":".sinter/0d/0d000000000000000000000000000000.json"},"note":"valid object path with matching two-digit directory prefix","result":"valid"}
+{"form":"#object-path-vector@r1","group":"object-paths","input":{"path":".sinter/ab/0d000000000000000000000000000000.json"},"note":"directory prefix does not match first two hex digits of file name","result":"invalid"}
 ```
 
 #### Store object file vectors
 
-@schema store-object-file-vector@v1
+@schema store-object-file-vector@r1
 @cites {
-    files#path@v1,
-    text#{byte-sequence@v1, valid-utf-8@v1, utf-8-text@v1},
+    files#path@r1,
+    text#{byte-sequence@r1, valid-utf-8@r1, utf-8-text@r1},
     data-forms#{
-        hex-text@v1, vector-line@v1, group-schema@v1, vector-meaning@v1,
+        hex-text@r1, vector-line@r1, group-schema@r1, vector-meaning@r1,
     },
     #{
-        store-file@v1, store-object-file@v1,
-        validate-store-object-files@v1,
+        store-file@r1, store-object-file@r1,
+        validate-store-object-files@r1,
     },
 }
 
@@ -430,38 +430,38 @@ The `input` object holds only the members listed in this table. Each
 that object only for a byte sequence that is not `valid-utf-8`.
 
 @example Sample lines testing
-[validate-store-object-files](sinter:#validate-store-object-files@v1)
-against [store-object-file](sinter:#store-object-file@v1) for a core
+[validate-store-object-files](sinter:#validate-store-object-files@r1)
+against [store-object-file](sinter:#store-object-file@r1) for a core
 record, an extension record, a reserved `sinter/` namespace, and
 disallowed kind `example`
-([vector-line](sinter:data-forms#vector-line@v1)):
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#store-object-file-vector@v1","group":"store-object-files","input":{"content":"{\"kind\":\"approval\",\"v\":1}","path":".sinter/c3/c328ccadb62e6d4bd4c4eb567485ed95.json"},"note":"minimal approval store object file passes store-object-file even without by and edges","result":"valid"}
-{"form":"#store-object-file-vector@v1","group":"store-object-files","input":{"content":"{\"kind\":\"acme/review\",\"v\":1}","path":".sinter/3e/3e9148682406277b1d7229591ff29be5.json"},"note":"minimal extension record file passes store-object-file","result":"valid"}
-{"form":"#store-object-file-vector@v1","group":"store-object-files","input":{"content":"{\"kind\":\"sinter/review\",\"v\":1}","path":".sinter/7f/7f854be9902058e0cf02ed947e2538b9.json"},"note":"reserved namespace sinter is not allowed in .sinter/","result":"invalid"}
-{"form":"#store-object-file-vector@v1","group":"store-object-files","input":{"content":"{\"edges\":[{\"kind\":\"about\",\"to\":\"name:0f17c8dd86ac60f052972d0be8ace0c2\"}],\"index\":1,\"kind\":\"example\",\"text\":\"Sample example.\",\"v\":1}","path":".sinter/ed/edd51b4cb31d14f5ac4e7b8f651311e6.json"},"note":"kind example is not allowed in .sinter/","result":"invalid"}
+{"form":"#store-object-file-vector@r1","group":"store-object-files","input":{"content":"{\"kind\":\"approval\",\"v\":1}","path":".sinter/c3/c328ccadb62e6d4bd4c4eb567485ed95.json"},"note":"minimal approval store object file passes store-object-file even without by and edges","result":"valid"}
+{"form":"#store-object-file-vector@r1","group":"store-object-files","input":{"content":"{\"kind\":\"acme/review\",\"v\":1}","path":".sinter/3e/3e9148682406277b1d7229591ff29be5.json"},"note":"minimal extension record file passes store-object-file","result":"valid"}
+{"form":"#store-object-file-vector@r1","group":"store-object-files","input":{"content":"{\"kind\":\"sinter/review\",\"v\":1}","path":".sinter/7f/7f854be9902058e0cf02ed947e2538b9.json"},"note":"reserved namespace sinter is not allowed in .sinter/","result":"invalid"}
+{"form":"#store-object-file-vector@r1","group":"store-object-files","input":{"content":"{\"edges\":[{\"kind\":\"about\",\"to\":\"name:0f17c8dd86ac60f052972d0be8ace0c2\"}],\"index\":1,\"kind\":\"example\",\"text\":\"Sample example.\",\"v\":1}","path":".sinter/ed/edd51b4cb31d14f5ac4e7b8f651311e6.json"},"note":"kind example is not allowed in .sinter/","result":"invalid"}
 ```
 
 #### Tree store vectors
 
-@schema tree-store-vector@v1
+@schema tree-store-vector@r1
 @cites {
-    files#path@v1,
+    files#path@r1,
     text#{
-        byte-sequence@v1, valid-utf-8@v1, utf-8-text@v1,
-        code-point-order@v1,
+        byte-sequence@r1, valid-utf-8@r1, utf-8-text@r1,
+        code-point-order@r1,
     },
     data-forms#{
-        hex-text@v1, line-object@v1, vector-line@v1, group-schema@v1,
-        vector-meaning@v1,
+        hex-text@r1, line-object@r1, vector-line@r1, group-schema@r1,
+        vector-meaning@r1,
     },
-    ontology#{tree@v1, object@v1, content-id@v1, finding-class@v1},
-    findings#{finding-part@v1, finding-subject@v1, location@v1},
+    ontology#{tree@r1, object@r1, content-id@r1, finding-class@r1},
+    findings#{finding-part@r1, finding-subject@r1, location@r1},
     #{
-        tree-object-store@v1, valid-object-file@v1,
-        invalid-store-file-finding@v1, give-store-objects@v1,
-        give-store-findings@v1,
+        tree-object-store@r1, valid-object-file@r1,
+        invalid-store-file-finding@r1, give-store-objects@r1,
+        give-store-findings@r1,
     },
 }
 
@@ -488,33 +488,33 @@ values defined by `invalid-store-file-finding` for its store-file class
 (`newer-form` matches whether that store file is a newer object file).
 
 @example Sample lines testing
-[give-store-objects](sinter:#give-store-objects@v1) and
-[give-store-findings](sinter:#give-store-findings@v1) on an `"approval"`
+[give-store-objects](sinter:#give-store-objects@r1) and
+[give-store-findings](sinter:#give-store-findings@r1) on an `"approval"`
 carrying `agent` and on a newer-form store file
-([invalid-store-file-finding](sinter:#invalid-store-file-finding@v1),
-[vector-line](sinter:data-forms#vector-line@v1)):
+([invalid-store-file-finding](sinter:#invalid-store-file-finding@r1),
+[vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#tree-store-vector@v1","group":"tree-stores","input":{"files":{".sinter/3f/3f9539594dd0b898eb4d2456d260781c.json":"{\"agent\":\"helper-bot\",\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"judges\",\"to\":\"req:f6259f147d032738f64394a0796087a3\"}],\"kind\":\"approval\",\"v\":1}"}},"note":"approval carrying agent fails valid-object-file and triggers invalid-store-file","values":{"findings":[{"class":"invalid-store-file","location":{"path":".sinter/3f/3f9539594dd0b898eb4d2456d260781c.json"},"newer-form":false,"subject":".sinter/3f/3f9539594dd0b898eb4d2456d260781c.json"}]}}
-{"form":"#tree-store-vector@v1","group":"tree-stores","input":{"files":{".sinter/b6/b663d1683af4c9455df2932217a5b383.json":"{ \"kind\": \"approval\", \"v\": 2, \"x\": { \"y\": 1 } }\n"}},"note":"widened non-canonical v:2 JSON object at matching object path counts as newer form","values":{"findings":[{"class":"invalid-store-file","location":{"path":".sinter/b6/b663d1683af4c9455df2932217a5b383.json"},"newer-form":true,"subject":".sinter/b6/b663d1683af4c9455df2932217a5b383.json"}]}}
+{"form":"#tree-store-vector@r1","group":"tree-stores","input":{"files":{".sinter/3f/3f9539594dd0b898eb4d2456d260781c.json":"{\"agent\":\"helper-bot\",\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"judges\",\"to\":\"req:f6259f147d032738f64394a0796087a3\"}],\"kind\":\"approval\",\"v\":1}"}},"note":"approval carrying agent fails valid-object-file and triggers invalid-store-file","values":{"findings":[{"class":"invalid-store-file","location":{"path":".sinter/3f/3f9539594dd0b898eb4d2456d260781c.json"},"newer-form":false,"subject":".sinter/3f/3f9539594dd0b898eb4d2456d260781c.json"}]}}
+{"form":"#tree-store-vector@r1","group":"tree-stores","input":{"files":{".sinter/b6/b663d1683af4c9455df2932217a5b383.json":"{ \"kind\": \"approval\", \"v\": 2, \"x\": { \"y\": 1 } }\n"}},"note":"widened non-canonical v:2 JSON object at matching object path counts as newer form","values":{"findings":[{"class":"invalid-store-file","location":{"path":".sinter/b6/b663d1683af4c9455df2932217a5b383.json"},"newer-form":true,"subject":".sinter/b6/b663d1683af4c9455df2932217a5b383.json"}]}}
 ```
 
 #### Store-entry vectors
 
-@schema store-entry-vector@v1
+@schema store-entry-vector@r1
 @cites {
-    conformance#conforming-program@v1,
-    changes#{commit@v1, commit-file@v1},
+    conformance#conforming-program@r1,
+    changes#{commit@r1, commit-file@r1},
     data-forms#{
-        json-value@v1, hex-text@v1, vector-line@v1, group-schema@v1,
-        vector-meaning@v1,
+        json-value@r1, hex-text@r1, vector-line@r1, group-schema@r1,
+        vector-meaning@r1,
     },
-    findings#{finding-part@v1, finding-subject@v1},
+    findings#{finding-part@r1, finding-subject@r1},
     text#{
-        byte-sequence@v1, valid-utf-8@v1, utf-8-encoding@v1,
-        code-point-order@v1,
+        byte-sequence@r1, valid-utf-8@r1, utf-8-encoding@r1,
+        code-point-order@r1,
     },
-    #{invalid-store-file-finding@v1, give-store-findings@v1},
+    #{invalid-store-file-finding@r1, give-store-findings@r1},
 }
 
 `store-entry-vector` is a `group-schema` for group `store-entries` and
@@ -540,20 +540,20 @@ no mark, and not ackable under `finding-part`), and no other
 git-tree-entry finding of that class.
 
 @example Sample lines testing
-[give-store-findings](sinter:#give-store-findings@v1) and
-[invalid-store-file-finding](sinter:#invalid-store-file-finding@v1)
+[give-store-findings](sinter:#give-store-findings@r1) and
+[invalid-store-file-finding](sinter:#invalid-store-file-finding@r1)
 for a symbolic link and a non-UTF-8 entry name encoded as
-[hex-text](sinter:data-forms#hex-text@v1)
-([vector-line](sinter:data-forms#vector-line@v1)):
+[hex-text](sinter:data-forms#hex-text@r1)
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#store-entry-vector@v1","group":"store-entries","input":{"entries":[{"entries":[{"mode":"120000","name":"bad-link"}],"mode":"40000","name":".sinter"}]},"note":"symbolic link inside .sinter/ is reported as invalid-store-file","values":{"findings":[{"class":"invalid-store-file","subject":".sinter/bad-link"}]}}
-{"form":"#store-entry-vector@v1","group":"store-entries","input":{"entries":[{"entries":[{"mode":"100644","name":{"bytes":"ff"}}],"mode":"40000","name":".sinter"}]},"note":"non-UTF-8 entry name inside .sinter/ uses bytes:<hex> subject","values":{"findings":[{"class":"invalid-store-file","subject":"bytes:2e73696e7465722fff"}]}}
+{"form":"#store-entry-vector@r1","group":"store-entries","input":{"entries":[{"entries":[{"mode":"120000","name":"bad-link"}],"mode":"40000","name":".sinter"}]},"note":"symbolic link inside .sinter/ is reported as invalid-store-file","values":{"findings":[{"class":"invalid-store-file","subject":".sinter/bad-link"}]}}
+{"form":"#store-entry-vector@r1","group":"store-entries","input":{"entries":[{"entries":[{"mode":"100644","name":{"bytes":"ff"}}],"mode":"40000","name":".sinter"}]},"note":"non-UTF-8 entry name inside .sinter/ uses bytes:<hex> subject","values":{"findings":[{"class":"invalid-store-file","subject":"bytes:2e73696e7465722fff"}]}}
 ```
 
 ## Store checks
 
-@spec store-checks@v1
+@spec store-checks@r1
 
 Store checks evaluate the integrity of `.sinter/` across commits and
 working trees and define the findings for store alterations, withdrawn
@@ -563,15 +563,15 @@ files, unaccepted statements, and statement conflicts.
 
 #### Accepted record
 
-@term accepted-record@v1
+@term accepted-record@r1
 @cites {
-    conformance#{design@v1, input@v1},
-    identifiers#content-id@v1,
+    conformance#{design@r1, input@r1},
+    identifiers#content-id@r1,
     ontology#{
-        statement@v1, void-statement@v1, object-withdrawal@v1,
-        object-kind@v1, content-id@v1, edge@v1, topic@v1, tree@v1,
+        statement@r1, void-statement@r1, object-withdrawal@r1,
+        object-kind@r1, content-id@r1, edge@r1, topic@r1, tree@r1,
     },
-    #{tree-object-store@v1, base-comparison@v1},
+    #{tree-object-store@r1, base-comparison@r1},
 }
 
 The **acceptance rule** of a kind of `statement` is the condition,
@@ -609,12 +609,12 @@ statements, follow `ontology#object-withdrawal`,
 `ontology#void-statement`, and `ontology#topic`.
 
 @example Suppose a valid
-[object store](sinter:#tree-object-store@v1) of base tree `B` holds the
+[object store](sinter:#tree-object-store@r1) of base tree `B` holds the
 `"decline"` object `decline:35c32fbebc90a4befce808bf093d3826`, whose
-[edges](sinter:ontology#edge@v1) are `judges` targeting
+[edges](sinter:ontology#edge@r1) are `judges` targeting
 `req:f6259f147d032738f64394a0796087a3` and `revises` targeting
 `approval:a0d922e6a5b4a9bbe4095e4f38888ca1`. In a valid head tree `T`,
-a `"void"` ([void-statement](sinter:ontology#void-statement@v1))
+a `"void"` ([void-statement](sinter:ontology#void-statement@r1))
 holding `withdraws` targeting `decline:35c32fbebc90a4befce808bf093d3826`
 and the copied `revises` edge targeting
 `approval:a0d922e6a5b4a9bbe4095e4f38888ca1` satisfies both conditions
@@ -623,17 +623,17 @@ with only the `withdraws` edge omits the copied `revises` edge while
 `U` holds the `"decline"`, so condition 2 fails and that `"void"` is
 not accepted in `T`. When `U` does not hold the withdrawn `"decline"`,
 both `"void"` objects satisfy condition 1 under
-[object-kind](sinter:ontology#object-kind@v1) and are accepted in `T`.
+[object-kind](sinter:ontology#object-kind@r1) and are accepted in `T`.
 
 #### Base comparison
 
-@term base-comparison@v1
+@term base-comparison@r1
 @cites {
-    conformance#{input@v1, dependence@v1},
-    ontology#{tree@v1, default-branch@v1},
+    conformance#{input@r1, dependence@r1},
+    ontology#{tree@r1, default-branch@r1},
     changes#{
-        commit@v1, commit-change@v1, change-base@v1, shallow-commit@v1,
-        working-tree@v1, head-commit@v1,
+        commit@r1, commit-change@r1, change-base@r1, shallow-commit@r1,
+        working-tree@r1, head-commit@r1,
     },
 }
 
@@ -663,17 +663,17 @@ that depends on `B` (`dependence`) needs that part.
 
 #### Altered-store-file finding
 
-@atom altered-store-file-finding@v1
+@atom altered-store-file-finding@r1
 @cites {
     findings#{
-        finding-part@v1, finding-subject@v1, path-finding-subject@v1,
-        message@v1, location@v1, mark@v1, related-message@v1,
-        ackable-finding@v1,
+        finding-part@r1, finding-subject@r1, path-finding-subject@r1,
+        message@r1, location@r1, mark@r1, related-message@r1,
+        ackable-finding@r1,
     },
-    files#path@v1,
-    ontology#{finding-class@v1, tree@v1, content-id@v1, object-withdrawal@v1},
+    files#path@r1,
+    ontology#{finding-class@r1, tree@r1, content-id@r1, object-withdrawal@r1},
     #{
-        store-file@v1, valid-object-file@v1, base-comparison@v1,
+        store-file@r1, valid-object-file@r1, base-comparison@r1,
     },
 }
 
@@ -695,18 +695,18 @@ ackable (`ackable-finding`), a `message` stating what is wrong, and any
 
 #### Withdrawn-store-file finding
 
-@atom withdrawn-store-file-finding@v1
+@atom withdrawn-store-file-finding@r1
 @cites {
     findings#{
-        finding-part@v1, finding-subject@v1, path-finding-subject@v1,
-        message@v1, location@v1, mark@v1, related-message@v1,
-        ackable-finding@v1,
+        finding-part@r1, finding-subject@r1, path-finding-subject@r1,
+        message@r1, location@r1, mark@r1, related-message@r1,
+        ackable-finding@r1,
     },
-    files#path@v1,
-    ontology#{finding-class@v1, tree@v1, object-withdrawal@v1},
+    files#path@r1,
+    ontology#{finding-class@r1, tree@r1, object-withdrawal@r1},
     #{
-        store-file@v1, valid-object-file@v1, tree-object-store@v1,
-        base-comparison@v1,
+        store-file@r1, valid-object-file@r1, tree-object-store@r1,
+        base-comparison@r1,
     },
 }
 
@@ -725,16 +725,16 @@ ackable (`ackable-finding`), a `message` stating what is wrong, and any
 
 #### Unaccepted-statement finding
 
-@atom unaccepted-statement-finding@v1
+@atom unaccepted-statement-finding@r1
 @cites {
     findings#{
-        finding-part@v1, finding-subject@v1, message@v1, location@v1,
-        mark@v1, related-message@v1, ackable-finding@v1,
+        finding-part@r1, finding-subject@r1, message@r1, location@r1,
+        mark@r1, related-message@r1, ackable-finding@r1,
     },
     ontology#{
-        finding-class@v1, tree@v1, statement@v1, topic@v1, content-id@v1,
+        finding-class@r1, tree@r1, statement@r1, topic@r1, content-id@r1,
     },
-    #{object-path@v1, tree-object-store@v1, accepted-record@v1},
+    #{object-path@r1, tree-object-store@r1, accepted-record@r1},
 }
 
 A `tree` `T` whose `tree-object-store` is valid has one finding
@@ -751,17 +751,17 @@ any `related-message` values that the program returns (`finding-part`).
 
 #### Statement-conflict finding
 
-@atom statement-conflict-finding@v1
+@atom statement-conflict-finding@r1
 @cites {
     findings#{
-        finding-part@v1, finding-subject@v1, message@v1, location@v1,
-        mark@v1, related-message@v1, ackable-finding@v1,
+        finding-part@r1, finding-subject@r1, message@r1, location@r1,
+        mark@r1, related-message@r1, ackable-finding@r1,
     },
     ontology#{
-        finding-class@v1, tree@v1, conflict@v1, content-id@v1,
-        declared-item@v1, statement@v1,
+        finding-class@r1, tree@r1, conflict@r1, content-id@r1,
+        declared-item@r1, statement@r1,
     },
-    #tree-object-store@v1,
+    #tree-object-store@r1,
 }
 
 A `tree` `T` whose `tree-object-store` is valid has one finding
@@ -777,18 +777,18 @@ Each finding has tree `T`, finding class `statement-conflict`, subject
 
 ### Returning store-check findings
 
-@req give-store-check-findings@v1
+@req give-store-check-findings@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        report-missing-parts@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        report-missing-parts@r1,
     },
-    ontology#{tree@v1, void-statement@v1, content-id@v1},
-    findings#finding-part@v1,
+    ontology#{tree@r1, void-statement@r1, content-id@r1},
+    findings#finding-part@r1,
     #{
-        tree-object-store@v1, accepted-record@v1, base-comparison@v1,
-        altered-store-file-finding@v1, withdrawn-store-file-finding@v1,
-        unaccepted-statement-finding@v1,
+        tree-object-store@r1, accepted-record@r1, base-comparison@r1,
+        altered-store-file-finding@r1, withdrawn-store-file-finding@r1,
+        unaccepted-statement-finding@r1,
     },
 }
 
@@ -822,14 +822,14 @@ invalid, the program must return no finding of that check
 
 ### Reporting uncommitted store files
 
-@req report-uncommitted-statements@v1
+@req report-uncommitted-statements@r1
 @cites {
-    conformance#conforming-program@v1,
+    conformance#conforming-program@r1,
     changes#{
-        working-tree@v1, head-commit@v1, commit-file@v1,
-        working-tree-file@v1, repository-read@v1, undisturbed-read@v1,
+        working-tree@r1, head-commit@r1, commit-file@r1,
+        working-tree-file@r1, repository-read@r1, undisturbed-read@r1,
     },
-    #store-file@v1,
+    #store-file@r1,
 }
 
 When a conforming program checks a `working-tree` of a git repository in
@@ -845,24 +845,24 @@ return no such notice.
 
 ### Test vectors
 
-@schema store-check-vector@v1
+@schema store-check-vector@r1
 @cites {
-    conformance#conforming-program@v1,
-    files#path@v1,
+    conformance#conforming-program@r1,
+    files#path@r1,
     data-forms#{
-        hex-text@v1, test-vector-set@v1, vector-line@v1,
-        group-schema@v1, vector-meaning@v1,
+        hex-text@r1, test-vector-set@r1, vector-line@r1,
+        group-schema@r1, vector-meaning@r1,
     },
-    ontology#{tree@v1, finding-class@v1},
-    findings#{finding-part@v1, finding-subject@v1, location@v1},
+    ontology#{tree@r1, finding-class@r1},
+    findings#{finding-part@r1, finding-subject@r1, location@r1},
     text#{
-        byte-sequence@v1, valid-utf-8@v1, utf-8-encoding@v1,
-        code-point-order@v1,
+        byte-sequence@r1, valid-utf-8@r1, utf-8-encoding@r1,
+        code-point-order@r1,
     },
     #{
-        base-comparison@v1, altered-store-file-finding@v1,
-        withdrawn-store-file-finding@v1,
-        unaccepted-statement-finding@v1, give-store-check-findings@v1,
+        base-comparison@r1, altered-store-file-finding@r1,
+        withdrawn-store-file-finding@r1,
+        unaccepted-statement-finding@r1, give-store-check-findings@r1,
     },
 }
 
@@ -893,22 +893,22 @@ when `input.base` is absent), it returns each finding of that check in
 `finding-part`), and no other finding of that check.
 
 @example Sample lines testing
-[give-store-check-findings](sinter:#give-store-check-findings@v1) for
-[altered-store-file-finding](sinter:#altered-store-file-finding@v1),
-[withdrawn-store-file-finding](sinter:#withdrawn-store-file-finding@v1),
+[give-store-check-findings](sinter:#give-store-check-findings@r1) for
+[altered-store-file-finding](sinter:#altered-store-file-finding@r1),
+[withdrawn-store-file-finding](sinter:#withdrawn-store-file-finding@r1),
 and
-[unaccepted-statement-finding](sinter:#unaccepted-statement-finding@v1)
-([vector-line](sinter:data-forms#vector-line@v1)):
+[unaccepted-statement-finding](sinter:#unaccepted-statement-finding@r1)
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#store-check-vector@v1","group":"store-checks","input":{"base":{".sinter/a0/a0d922e6a5b4a9bbe4095e4f38888ca1.json":"{\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"judges\",\"to\":\"req:f6259f147d032738f64394a0796087a3\"}],\"kind\":\"approval\",\"subject\":\"billing#cap\",\"ts\":\"2026-10-31T14:10:00Z\",\"v\":1}"},"head":{".sinter/31/31c0e468b85c1721a3cbe632fff535b2.json":"{\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"withdraws\",\"to\":\"approval:a0d922e6a5b4a9bbe4095e4f38888ca1\"}],\"kind\":\"void\",\"reason\":\"mistake\",\"v\":1}"}},"note":"deleting a base store file withdrawn by a counting void added in the change is allowed","values":{"findings":[]}}
-{"form":"#store-check-vector@v1","group":"store-checks","input":{"base":{".sinter/31/31c0e468b85c1721a3cbe632fff535b2.json":"{\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"withdraws\",\"to\":\"approval:a0d922e6a5b4a9bbe4095e4f38888ca1\"}],\"kind\":\"void\",\"reason\":\"mistake\",\"v\":1}"},"head":{".sinter/31/31c0e468b85c1721a3cbe632fff535b2.json":"{\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"withdraws\",\"to\":\"approval:a0d922e6a5b4a9bbe4095e4f38888ca1\"}],\"kind\":\"void\",\"reason\":\"mistake\",\"v\":1}",".sinter/a0/a0d922e6a5b4a9bbe4095e4f38888ca1.json":"{\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"judges\",\"to\":\"req:f6259f147d032738f64394a0796087a3\"}],\"kind\":\"approval\",\"subject\":\"billing#cap\",\"ts\":\"2026-10-31T14:10:00Z\",\"v\":1}"}},"note":"re-adding a withdrawn file is reported by Withdrawn store files","values":{"findings":[{"class":"withdrawn-store-file","location":{"path":".sinter/a0/a0d922e6a5b4a9bbe4095e4f38888ca1.json"},"subject":".sinter/a0/a0d922e6a5b4a9bbe4095e4f38888ca1.json"}]}}
-{"form":"#store-check-vector@v1","group":"store-checks","input":{"base":{".sinter/35/35c32fbebc90a4befce808bf093d3826.json":"{\"by\":\"Bo Chen <bo@example.com>\",\"edges\":[{\"kind\":\"judges\",\"to\":\"req:f6259f147d032738f64394a0796087a3\"},{\"kind\":\"revises\",\"to\":\"approval:a0d922e6a5b4a9bbe4095e4f38888ca1\"}],\"kind\":\"decline\",\"reason\":\"needs cap\",\"v\":1}"},"head":{".sinter/c3/c39f412768cfd19cf77d300fc185ad56.json":"{\"by\":\"Bo Chen <bo@example.com>\",\"edges\":[{\"kind\":\"withdraws\",\"to\":\"decline:35c32fbebc90a4befce808bf093d3826\"}],\"kind\":\"void\",\"reason\":\"missing copied revises\",\"v\":1}"}},"note":"deleting a base decline named only by an unaccepted void missing copied revises edge reports both findings","values":{"findings":[{"class":"altered-store-file","subject":".sinter/35/35c32fbebc90a4befce808bf093d3826.json"},{"class":"unaccepted-statement","location":{"path":".sinter/c3/c39f412768cfd19cf77d300fc185ad56.json"},"subject":"void:c39f412768cfd19cf77d300fc185ad56"}]}}
+{"form":"#store-check-vector@r1","group":"store-checks","input":{"base":{".sinter/a0/a0d922e6a5b4a9bbe4095e4f38888ca1.json":"{\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"judges\",\"to\":\"req:f6259f147d032738f64394a0796087a3\"}],\"kind\":\"approval\",\"subject\":\"billing#cap\",\"ts\":\"2026-10-31T14:10:00Z\",\"v\":1}"},"head":{".sinter/31/31c0e468b85c1721a3cbe632fff535b2.json":"{\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"withdraws\",\"to\":\"approval:a0d922e6a5b4a9bbe4095e4f38888ca1\"}],\"kind\":\"void\",\"reason\":\"mistake\",\"v\":1}"}},"note":"deleting a base store file withdrawn by a counting void added in the change is allowed","values":{"findings":[]}}
+{"form":"#store-check-vector@r1","group":"store-checks","input":{"base":{".sinter/31/31c0e468b85c1721a3cbe632fff535b2.json":"{\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"withdraws\",\"to\":\"approval:a0d922e6a5b4a9bbe4095e4f38888ca1\"}],\"kind\":\"void\",\"reason\":\"mistake\",\"v\":1}"},"head":{".sinter/31/31c0e468b85c1721a3cbe632fff535b2.json":"{\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"withdraws\",\"to\":\"approval:a0d922e6a5b4a9bbe4095e4f38888ca1\"}],\"kind\":\"void\",\"reason\":\"mistake\",\"v\":1}",".sinter/a0/a0d922e6a5b4a9bbe4095e4f38888ca1.json":"{\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"judges\",\"to\":\"req:f6259f147d032738f64394a0796087a3\"}],\"kind\":\"approval\",\"subject\":\"billing#cap\",\"ts\":\"2026-10-31T14:10:00Z\",\"v\":1}"}},"note":"re-adding a withdrawn file is reported by Withdrawn store files","values":{"findings":[{"class":"withdrawn-store-file","location":{"path":".sinter/a0/a0d922e6a5b4a9bbe4095e4f38888ca1.json"},"subject":".sinter/a0/a0d922e6a5b4a9bbe4095e4f38888ca1.json"}]}}
+{"form":"#store-check-vector@r1","group":"store-checks","input":{"base":{".sinter/35/35c32fbebc90a4befce808bf093d3826.json":"{\"by\":\"Bo Chen <bo@example.com>\",\"edges\":[{\"kind\":\"judges\",\"to\":\"req:f6259f147d032738f64394a0796087a3\"},{\"kind\":\"revises\",\"to\":\"approval:a0d922e6a5b4a9bbe4095e4f38888ca1\"}],\"kind\":\"decline\",\"reason\":\"needs cap\",\"v\":1}"},"head":{".sinter/c3/c39f412768cfd19cf77d300fc185ad56.json":"{\"by\":\"Bo Chen <bo@example.com>\",\"edges\":[{\"kind\":\"withdraws\",\"to\":\"decline:35c32fbebc90a4befce808bf093d3826\"}],\"kind\":\"void\",\"reason\":\"missing copied revises\",\"v\":1}"}},"note":"deleting a base decline named only by an unaccepted void missing copied revises edge reports both findings","values":{"findings":[{"class":"altered-store-file","subject":".sinter/35/35c32fbebc90a4befce808bf093d3826.json"},{"class":"unaccepted-statement","location":{"path":".sinter/c3/c39f412768cfd19cf77d300fc185ad56.json"},"subject":"void:c39f412768cfd19cf77d300fc185ad56"}]}}
 ```
 
 ## Writing and safety
 
-@spec writing@v1
+@spec writing@r1
 
 Writes and deletions in `.sinter/` create new content-addressed record
 files in a working tree while preserving repository integrity and
@@ -918,8 +918,8 @@ separating human decisions from automated agent runs.
 
 #### Agent markers
 
-@schema agent-markers@v1
-@cites {ontology#parameter@v1, text#text@v1}
+@schema agent-markers@r1
+@cites {ontology#parameter@r1, text#text@r1}
 
 A binding of the `parameter` `agent-markers` is a finite set of `text`s.
 
@@ -927,12 +927,12 @@ A binding of the `parameter` `agent-markers` is a finite set of `text`s.
 
 #### Agent marker
 
-@term agent-marker@v1
+@term agent-marker@r1
 @cites {
-    conformance#input@v1,
-    ontology#{parameter@v1, agent@v1},
-    text#text@v1,
-    #agent-markers@v1,
+    conformance#input@r1,
+    ontology#{parameter@r1, agent@r1},
+    text#text@r1,
+    #agent-markers@r1,
 }
 
 Under a binding of the `parameter` `agent-markers`, an **agent marker**
@@ -945,17 +945,17 @@ environment of a process of that execution holds an agent marker.
 
 ### Writing object files
 
-@req write-object-files@v1
+@req write-object-files@r1
 @cites {
-    conformance#{design@v1, conforming-program@v1, input@v1},
+    conformance#{design@r1, conforming-program@r1, input@r1},
     files#{
-        directory@v1, directory-tree@v1, file-kind@v1, path@v1,
-        path-resolution@v1,
+        directory@r1, directory-tree@r1, file-kind@r1, path@r1,
+        path-resolution@r1,
     },
-    data-forms#canonical-byte-sequence@v1,
-    ontology#{tree@v1, object@v1, object-kind@v1},
-    text#byte-sequence@v1,
-    #{object-path@v1, tree-object-store@v1},
+    data-forms#canonical-byte-sequence@r1,
+    ontology#{tree@r1, object@r1, object-kind@r1},
+    text#byte-sequence@r1,
+    #{object-path@r1, tree-object-store@r1},
 }
 
 In this requirement, for a canonical `object` `O` of an object kind
@@ -1003,16 +1003,16 @@ tree:
 
 ### Writing only accepted records
 
-@req write-only-accepted-records@v1
+@req write-only-accepted-records@r1
 @cites {
     rfc/3339,
-    conformance#conforming-program@v1,
-    text#text@v1,
+    conformance#conforming-program@r1,
+    text#text@r1,
     ontology#{
-        tree@v1, object-kind@v1, record@v1, statement@v1,
-        void-statement@v1,
+        tree@r1, object-kind@r1, record@r1, statement@r1,
+        void-statement@r1,
     },
-    #{tree-object-store@v1, accepted-record@v1, base-comparison@v1},
+    #{tree-object-store@r1, accepted-record@r1, base-comparison@r1},
 }
 
 A conforming program must write a `record` in `.sinter/` only when its
@@ -1035,11 +1035,11 @@ of these conditions hold:
 
 ### Writing no core statements in agent executions
 
-@req write-no-agent-statements@v1
+@req write-no-agent-statements@r1
 @cites {
-    conformance#{conforming-program@v1, safety-obligation@v1},
-    ontology#statement@v1,
-    #agent-marker@v1,
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    ontology#statement@r1,
+    #agent-marker@r1,
 }
 
 In an agent execution (`agent-marker`), a conforming program must never
@@ -1048,12 +1048,12 @@ write a `statement` (`"approval"`, `"decline"`, or `"void"`) file in
 
 ### Keeping tracker data out of the store
 
-@req keep-tracker-data-out@v1
+@req keep-tracker-data-out@r1
 @cites {
-    conformance#{conforming-program@v1, safety-obligation@v1},
-    identifiers#external-id@v1,
-    changes#commit@v1,
-    ontology#{external-item@v1, record@v1},
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    identifiers#external-id@r1,
+    changes#commit@r1,
+    ontology#{external-item@r1, record@r1},
 }
 
 A conforming program must never write a `record` in `.sinter/` that
@@ -1063,13 +1063,13 @@ content of a git object (`commit`).
 
 ### Limiting store writes
 
-@req limit-store-writes@v1
+@req limit-store-writes@r1
 @cites {
-    conformance#{conforming-program@v1, safety-obligation@v1},
-    files#{directory@v1, directory-tree@v1, file-kind@v1},
-    ontology#tree@v1,
-    text#utf-8-encoding@v1,
-    #store-file@v1,
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#{directory@r1, directory-tree@r1, file-kind@r1},
+    ontology#tree@r1,
+    text#utf-8-encoding@r1,
+    #store-file@r1,
 }
 
 When a conforming program writes a file in the `directory` `.sinter/`
@@ -1083,12 +1083,12 @@ and must follow no symbolic link (`file-kind`) in that write.
 
 ### Keeping store files unchanged
 
-@req keep-store-files-unchanged@v1
+@req keep-store-files-unchanged@r1
 @cites {
-    conformance#{conforming-program@v1, safety-obligation@v1},
-    files#directory-tree@v1,
-    ontology#tree@v1,
-    #{store-file@v1, valid-object-file@v1},
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#directory-tree@r1,
+    ontology#tree@r1,
+    #{store-file@r1, valid-object-file@r1},
 }
 
 A conforming program must never change the content of an existing store
@@ -1099,16 +1099,16 @@ not the store file formed by its store path and its content is a
 
 ### Limiting store deletions
 
-@req limit-store-deletions@v1
+@req limit-store-deletions@r1
 @cites {
     conformance#{
-        conforming-program@v1, safety-obligation@v1, input@v1,
-        resource-limit@v1,
+        conforming-program@r1, safety-obligation@r1, input@r1,
+        resource-limit@r1,
     },
-    files#{directory@v1, directory-tree@v1, file-kind@v1},
-    changes#commit@v1,
-    ontology#{tree@v1, object-withdrawal@v1},
-    #{store-file@v1, valid-object-file@v1},
+    files#{directory@r1, directory-tree@r1, file-kind@r1},
+    changes#commit@r1,
+    ontology#{tree@r1, object-withdrawal@r1},
+    #{store-file@r1, valid-object-file@r1},
 }
 
 When a conforming program deletes a file in the `directory` `.sinter/`
@@ -1132,13 +1132,13 @@ in `.sinter/` before the operation began in that run.
 
 ### Writing no file after a resource-limit stop
 
-@req write-no-file-after-stop@v1
+@req write-no-file-after-stop@r1
 @cites {
     conformance#{
-        conforming-program@v1, safety-obligation@v1, resource-limit@v1,
+        conforming-program@r1, safety-obligation@r1, resource-limit@r1,
     },
-    files#{directory@v1, directory-tree@v1},
-    ontology#tree@v1,
+    files#{directory@r1, directory-tree@r1},
+    ontology#tree@r1,
 }
 
 When a conforming program reaches a `resource-limit` in a run, the
@@ -1148,14 +1148,14 @@ program must write no further file in the `directory` `.sinter/` of the
 
 ### Writing no file in a run with a read error
 
-@req write-no-file-after-read-error@v1
+@req write-no-file-after-read-error@r1
 @cites {
     conformance#{
-        conforming-program@v1, safety-obligation@v1, input@v1,
+        conforming-program@r1, safety-obligation@r1, input@r1,
     },
-    files#{directory@v1, directory-tree@v1},
-    changes#commit@v1,
-    ontology#tree@v1,
+    files#{directory@r1, directory-tree@r1},
+    changes#commit@r1,
+    ontology#tree@r1,
 }
 
 In a run in which content of a file, a `directory`, or a git object
