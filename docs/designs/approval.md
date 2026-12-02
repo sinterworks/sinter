@@ -8,7 +8,7 @@
     ontology@r1, object-store@r1, findings@r1, documents@r1, rfc/5234,
     rfc/7405,
 }
-Conforming programs validate and write person judgments in `.sinter/`, determine approval states for declared items from judgments and container conjunction, and return findings for declined or unapproved items.
+Conforming programs validate and write person judgments in `.sinter/objects/`, determine approval states for declared items from judgments and container conjunction, and return findings for declined or unapproved items.
 
 A project chooses which kinds of declared item need approval by a
 person. Declared items of every other kind are approved directly in a
@@ -16,11 +16,11 @@ tree without person judgments. An optional parameter names the persons
 whose judgments and voids count in the repository.
 
 A person records an approval or decline as a canonical statement in
-`.sinter/` tied to one declared-item object and to any earlier judgments
-that the statement replaces. Those judgments, together with container
-conjunction on designs and specifications, determine whether a declared
-item is approved or declined, which declared items stay in force, and
-which approval findings a program returns.
+`.sinter/objects/` tied to one declared-item object and to any earlier
+judgments that the statement replaces. Those judgments, together with
+container conjunction on designs and specifications, determine whether a
+declared item is approved or declined, which declared items stay in
+force, and which approval findings a program returns.
 
 ## Parameters
 
@@ -87,7 +87,7 @@ The optional `parameter` `persons` names the `person`s whose `judgment`s
 
 @spec judgments@r1
 
-An `"approval"` or `"decline"` statement in `.sinter/` records a
+An `"approval"` or `"decline"` statement in `.sinter/objects/` records a
 person's decision on one canonical declared-item object and names any
 earlier judgments that the statement replaces with `revises` edges.
 
@@ -278,9 +278,9 @@ For a working `tree` `T` whose `tree-object-store` is valid, the
 `parameter` `persons` unbound or bound to a valid binding `L`, and a
 `subject-of-approval` `S` of `T` whose `declared-item` has canonical
 `object` `content-id` `t`, when a conforming program writes in
-`.sinter/` of `T` a `statement` `E` of kind `"approval"` or `"decline"`
-to record a decision of a `person` on the `revised-content` of `S` in
-`T`, all of these rules apply:
+`.sinter/objects/` of `T` a `statement` `E` of kind `"approval"` or
+`"decline"` to record a decision of a `person` on the `revised-content`
+of `S` in `T`, all of these rules apply:
 
 - The program must write `E` only to record a decision that the `person`
   confirmed under `write-judgments-only-for-persons`.
@@ -299,8 +299,8 @@ to record a decision of a `person` on the `revised-content` of `S` in
 - Before the `person` whose decision `E` records confirms that decision,
   the program must show that person each exact `"approval"` or
   `"decline"` judgment that a `revises` edge of `E` names.
-- The program must write `E` as a store object file in `.sinter/` of `T`
-  under `write-object-files`.
+- The program must write `E` as a store object file in
+  `.sinter/objects/` of `T` under `write-object-files`.
 
 When the `tree-object-store` of `T` or the binding of `persons` is
 invalid, a conforming program must write no `"approval"` or `"decline"`
@@ -381,7 +381,7 @@ uses `needs`, and neither group uses `result`.
 `acceptance-vector` is a `group-schema` for group `acceptance` and tests
 `give-judgment-acceptance`. Each line is a `vector-line` whose meaning
 follows `vector-meaning`. Each vector represents a `tree` checked with
-no base comparison whose `tree-object-store` is valid and holds the
+no base tree whose `tree-object-store` is valid and holds the
 listed statements (with no duplicate canonical `object` across
 `input.judgments` and `input.voids`), together with the optional
 `parameter` `persons`.
@@ -440,7 +440,7 @@ accepted `"approval"` and on an unaccepted `"approval"` whose `revises`
 `checks-vector` is a `group-schema` for group `checks` and tests
 `give-judgment-check-findings`. Each line is a `vector-line` whose
 meaning follows `vector-meaning`. Each vector represents a `tree`
-checked with no base comparison whose `tree-object-store` is valid and
+checked with no base tree whose `tree-object-store` is valid and
 holds the listed statements (with no duplicate canonical `object` across
 `input.judgments` and `input.voids`), together with the optional
 `parameter` `persons`.
@@ -713,7 +713,7 @@ entries whose meaning follows `vector-meaning`. Group `states` uses no
 The object `input` and each object of `input.held[]` hold only the
 members listed in this table, and no canonical object appears twice
 across `input.judgments` and `input.voids`. Each vector stands for a
-tree `T` checked with no base comparison whose object store is valid
+tree `T` checked with no base tree whose object store is valid
 (`tree-object-store`), valid bindings of the `parameter`s `file-readers`
 and `external-namespaces`, `approval-kinds` bound to `input.binding`,
 and `persons` bound to `input.persons` (or unbound when absent), with no
