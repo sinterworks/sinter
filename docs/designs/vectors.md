@@ -156,7 +156,6 @@ location.
     documents#tree-finding@r1,
     files#path@r1,
     findings#{location@r1, path-finding-subject@r1},
-    object-store#store-file@r1,
     ontology#tree@r1,
     text#text@r1,
     #vector-files@r1,
@@ -169,8 +168,8 @@ Under those inputs, `T` has one `tree-finding` of the class
 `orphan-vector-file` for each file of `T` whose valid `path` `p` meets
 all three of these conditions:
 
-1. That file is neither a store file nor a local file of `T`
-   (`store-file`).
+1. Its valid `path` `p` does not start with `.sinter/` (it does not have
+   two or more path segments with path segment 1 equal to `.sinter`).
 2. The `text` of `p` ends with `.test-vectors.jsonl`.
 3. `V` holds no pair `(k, p)` whose file path equals `p`.
 
