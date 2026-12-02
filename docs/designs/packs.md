@@ -2,10 +2,10 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Language packs
-@design packs@v1
+@design packs@r1
 @cites {
-    conformance@v1, text@v1, identifiers@v1, files@v1, data-forms@v1,
-    ontology@v1, rfc/5234, rfc/7405, posix/2024,
+    conformance@r1, text@r1, identifiers@r1, files@r1, data-forms@r1,
+    ontology@r1, rfc/5234, rfc/7405, posix/2024,
     tree-sitter/language-format, tree-sitter/abi-versions,
     tree-sitter/query-language, wasm-core/2.0, ecma/262-2025,
 }
@@ -23,8 +23,8 @@ extract comments, definitions, decorations, and tests.
 
 ### WebAssembly module
 
-@term webassembly-module@v1
-@cites {wasm-core/2.0, text#byte-sequence@v1}
+@term webassembly-module@r1
+@cites {wasm-core/2.0, text#byte-sequence@r1}
 
 A **WebAssembly module** is a `byte-sequence` that is a module in the
 binary format of the WebAssembly Core Specification 2.0 and is valid
@@ -32,7 +32,7 @@ under that specification.
 
 ## Descriptor
 
-@spec descriptor@v1
+@spec descriptor@r1
 
 A pack descriptor is a UTF-8 TOML document that identifies a pack and
 declares its comment sigils, foreign tag words, and grammars with
@@ -44,8 +44,8 @@ valid path.
 
 #### Grammar name
 
-@term grammar-name@v1
-@cites text#{text@v1, production@v1}
+@term grammar-name@r1
+@cites text#{text@r1, production@r1}
 
 A **grammar name** is a `text` that matches the `production`
 `grammar-name`:
@@ -56,16 +56,16 @@ grammar-name  = %x61-7A *( %x61-7A / DIGIT / "_" )
 
 #### Valid descriptor
 
-@schema valid-descriptor@v1
+@schema valid-descriptor@r1
 @cites {
     data-forms#{
-        toml-document@v1, root-table@v1, toml-value@v1, hash-form@v1,
+        toml-document@r1, root-table@r1, toml-value@r1, hash-form@r1,
     },
-    files#glob@v1,
+    files#glob@r1,
     text#{
-        byte-sequence@v1, text@v1, production@v1, decimal-numeral@v1,
+        byte-sequence@r1, text@r1, production@r1, decimal-numeral@r1,
     },
-    #grammar-name@v1,
+    #grammar-name@r1,
 }
 
 These `production` rules define the text forms used inside a descriptor:
@@ -113,10 +113,10 @@ that the pack needs. The license names the license of the descriptor and
 the query files. The name separator joins names into one text.
 
 @example A valid descriptor
-([toml-document](sinter:data-forms#toml-document@v1)) with two
-grammars—each with a [grammar name](sinter:#grammar-name@v1), a hash
-matching the [hash form](sinter:data-forms#hash-form@v1), and
-[globs](sinter:files#glob@v1):
+([toml-document](sinter:data-forms#toml-document@r1)) with two
+grammars—each with a [grammar name](sinter:#grammar-name@r1), a hash
+matching the [hash form](sinter:data-forms#hash-form@r1), and
+[globs](sinter:files#glob@r1):
 
 ```toml
 sinter-spec = "1.0"
@@ -146,11 +146,11 @@ names = ["*.tsx"]
 
 #### Comment sigil
 
-@term comment-sigil@v1
+@term comment-sigil@r1
 @cites {
-    data-forms#{root-table@v1, toml-value@v1},
-    text#{text@v1, line@v1},
-    #valid-descriptor@v1,
+    data-forms#{root-table@r1, toml-value@r1},
+    text#{text@r1, line@r1},
+    #valid-descriptor@r1,
 }
 
 A **comment sigil** of a `valid-descriptor` is a `text` (which can be
@@ -172,12 +172,12 @@ sequence is empty when its key is absent from `comments`):
 
 #### Foreign tag word
 
-@term foreign-tag-word@v1
+@term foreign-tag-word@r1
 @cites {
-    identifiers#tag-word@v1,
-    data-forms#{root-table@v1, toml-value@v1},
-    text#{text@v1, production@v1},
-    #valid-descriptor@v1,
+    identifiers#tag-word@r1,
+    data-forms#{root-table@r1, toml-value@r1},
+    text#{text@r1, production@r1},
+    #valid-descriptor@r1,
 }
 
 When the `root-table` of a `valid-descriptor` holds `foreign-tags`, the
@@ -191,11 +191,11 @@ foreign tag words.
 
 #### Descriptor grammar
 
-@term descriptor-grammar@v1
+@term descriptor-grammar@r1
 @cites {
-    data-forms#{root-table@v1, toml-value@v1},
-    text#text@v1,
-    #valid-descriptor@v1,
+    data-forms#{root-table@r1, toml-value@r1},
+    text#text@r1,
+    #valid-descriptor@r1,
 }
 
 The **grammars** of a `valid-descriptor` are one **descriptor grammar**
@@ -210,10 +210,10 @@ array order. Each descriptor grammar has four values from its table:
 
 #### File grammar
 
-@term file-grammar@v1
+@term file-grammar@r1
 @cites {
-    files#{path@v1, glob-match@v1},
-    #{valid-descriptor@v1, descriptor-grammar@v1},
+    files#{path@r1, glob-match@r1},
+    #{valid-descriptor@r1, descriptor-grammar@r1},
 }
 
 For a `valid-descriptor` and a valid `path`, the **file grammar** of
@@ -223,27 +223,27 @@ segment of the valid path, as a one-segment valid `path`, matches under
 `glob-match`. When no grammar of the descriptor has such a file-name
 glob, that valid path has no file grammar.
 
-@example Under [glob-match](sinter:files#glob-match@v1), file-grammar
+@example Under [glob-match](sinter:files#glob-match@r1), file-grammar
 lookup matches each file-name glob against only the last path segment of
-a valid [path](sinter:files#path@v1) as a one-segment valid path:
+a valid [path](sinter:files#path@r1) as a one-segment valid path:
 
 - For `src/a.x`, the file-name glob `src/*.x` does not match the
   one-segment valid path `a.x`, whereas `**/a.x` matches `a.x` (a
   non-final `**` matches zero path segments).
 - When two grammars
-  ([descriptor-grammar](sinter:#descriptor-grammar@v1)) list `["*"]`
+  ([descriptor-grammar](sinter:#descriptor-grammar@r1)) list `["*"]`
   first and `["*.x"]` second, the file grammar of `a.x` is the first
   grammar.
 
 ### Reading descriptors
 
-@req read-descriptor@v1
+@req read-descriptor@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#byte-sequence@v1,
+    conformance#conforming-program@r1,
+    text#byte-sequence@r1,
     #{
-        valid-descriptor@v1, comment-sigil@v1, foreign-tag-word@v1,
-        descriptor-grammar@v1,
+        valid-descriptor@r1, comment-sigil@r1, foreign-tag-word@r1,
+        descriptor-grammar@r1,
     },
 }
 
@@ -262,11 +262,11 @@ When a conforming program reads a `byte-sequence` as a descriptor:
 
 ### Returning file grammars
 
-@req give-file-grammars@v1
+@req give-file-grammars@r1
 @cites {
-    conformance#conforming-program@v1,
-    files#path@v1,
-    #{valid-descriptor@v1, descriptor-grammar@v1, file-grammar@v1},
+    conformance#conforming-program@r1,
+    files#path@r1,
+    #{valid-descriptor@r1, descriptor-grammar@r1, file-grammar@r1},
 }
 
 When a conforming program looks up the `file-grammar` of a valid `path`
@@ -282,15 +282,15 @@ holds the test vectors of `descriptor`. Neither group uses `needs`.
 
 #### Descriptor vectors
 
-@schema descriptor-vector@v1
+@schema descriptor-vector@r1
 @cites {
     data-forms#{
-        hex-text@v1, vector-line@v1, group-schema@v1, vector-meaning@v1,
+        hex-text@r1, vector-line@r1, group-schema@r1, vector-meaning@r1,
     },
-    text#byte-sequence@v1,
+    text#byte-sequence@r1,
     #{
-        valid-descriptor@v1, comment-sigil@v1, foreign-tag-word@v1,
-        descriptor-grammar@v1, read-descriptor@v1,
+        valid-descriptor@r1, comment-sigil@r1, foreign-tag-word@r1,
+        descriptor-grammar@r1, read-descriptor@r1,
     },
 }
 
@@ -323,29 +323,29 @@ When `result` is `"valid"`, `values` holds all ten top-level fields
 descriptor or grammar value is returned).
 
 @example Sample lines testing
-[read-descriptor](sinter:#read-descriptor@v1) on a
-[valid-descriptor](sinter:#valid-descriptor@v1) with two
-[grammars](sinter:#descriptor-grammar@v1) and on an invalid descriptor
-encoded as [hex-text](sinter:data-forms#hex-text@v1):
+[read-descriptor](sinter:#read-descriptor@r1) on a
+[valid-descriptor](sinter:#valid-descriptor@r1) with two
+[grammars](sinter:#descriptor-grammar@r1) and on an invalid descriptor
+encoded as [hex-text](sinter:data-forms#hex-text@r1):
 
 ```json
-{"form":"#descriptor-vector@v1","group":"descriptors","input":"73696e7465722d73706563203d2022312e30220a6e616d65203d202274797065736372697074220a76657273696f6e203d2022312e302e30220a6c6963656e7365203d20224170616368652d322e30220a6e616d652d736570617261746f72203d20222e220a666f726569676e2d74616773203d205b22706172616d222c202272657475726e73222c20227468726f7773222c20226578616d706c65222c2022736565222c202274797065225d0a0a5b636f6d6d656e74735d0a6c696e65203d205b222f2f225d0a626c6f636b203d205b5b222f2a222c20222a2f225d2c205b222f2a2a222c20222a2f225d5d0a696e6e6572203d205b222a225d0a0a5b5b6772616d6d61725d5d0a6e616d65203d202274797065736372697074220a736861323536203d202237373830323564623561386265306537306638636363333637316534383664666564646430343863323564396538613730633236646532653162663666393764220a6c6963656e7365203d20224d4954220a6e616d6573203d205b222a2e7473222c20222a2e6d7473222c20222a2e637473225d0a0a5b5b6772616d6d61725d5d0a6e616d65203d2022747378220a736861323536203d202237396535646137356561363238353561306364363731373736383566303136346561633837643566363330623363626531653061303939373531616433306638220a6c6963656e7365203d20224d4954220a6e616d6573203d205b222a2e747378225d0a","note":"the descriptor of a TypeScript pack with two grammars","result":"valid","values":{"block-pairs":[["/*","*/"],["/**","*/"]],"foreign-tag-words":["@param","@returns","@throws","@example","@see","@type"],"grammars":[{"globs":["*.ts","*.mts","*.cts"],"hash":"778025db5a8be0e70f8ccc3671e486dfeddd048c25d9e8a70c26de2e1bf6f97d","license":"MIT","name":"typescript"},{"globs":["*.tsx"],"hash":"79e5da75ea62855a0cd67177685f0164eac87d5f630b3cbe1e0a099751ad30f8","license":"MIT","name":"tsx"}],"inner-sigils":["*"],"license":"Apache-2.0","line-sigils":["//"],"name":"typescript","name-separator":".","release":"1.0.0","spec-version":"1.0"}}
-{"form":"#descriptor-vector@v1","group":"descriptors","input":"73696e7465722d73706563203d2022312e30220a6e616d65203d202278220a76657273696f6e203d2022302e312e30220a6c6963656e7365203d20224d4954220a6e616d652d736570617261746f72203d20223a3a220a0a6772616d6d6172203d205b5d0a0a5b636f6d6d656e74735d0a0a","note":"the array grammar of the root table holds one or more tables","result":"invalid","values":{}}
+{"form":"#descriptor-vector@r1","group":"descriptors","input":"73696e7465722d73706563203d2022312e30220a6e616d65203d202274797065736372697074220a76657273696f6e203d2022312e302e30220a6c6963656e7365203d20224170616368652d322e30220a6e616d652d736570617261746f72203d20222e220a666f726569676e2d74616773203d205b22706172616d222c202272657475726e73222c20227468726f7773222c20226578616d706c65222c2022736565222c202274797065225d0a0a5b636f6d6d656e74735d0a6c696e65203d205b222f2f225d0a626c6f636b203d205b5b222f2a222c20222a2f225d2c205b222f2a2a222c20222a2f225d5d0a696e6e6572203d205b222a225d0a0a5b5b6772616d6d61725d5d0a6e616d65203d202274797065736372697074220a736861323536203d202237373830323564623561386265306537306638636363333637316534383664666564646430343863323564396538613730633236646532653162663666393764220a6c6963656e7365203d20224d4954220a6e616d6573203d205b222a2e7473222c20222a2e6d7473222c20222a2e637473225d0a0a5b5b6772616d6d61725d5d0a6e616d65203d2022747378220a736861323536203d202237396535646137356561363238353561306364363731373736383566303136346561633837643566363330623363626531653061303939373531616433306638220a6c6963656e7365203d20224d4954220a6e616d6573203d205b222a2e747378225d0a","note":"the descriptor of a TypeScript pack with two grammars","result":"valid","values":{"block-pairs":[["/*","*/"],["/**","*/"]],"foreign-tag-words":["@param","@returns","@throws","@example","@see","@type"],"grammars":[{"globs":["*.ts","*.mts","*.cts"],"hash":"778025db5a8be0e70f8ccc3671e486dfeddd048c25d9e8a70c26de2e1bf6f97d","license":"MIT","name":"typescript"},{"globs":["*.tsx"],"hash":"79e5da75ea62855a0cd67177685f0164eac87d5f630b3cbe1e0a099751ad30f8","license":"MIT","name":"tsx"}],"inner-sigils":["*"],"license":"Apache-2.0","line-sigils":["//"],"name":"typescript","name-separator":".","release":"1.0.0","spec-version":"1.0"}}
+{"form":"#descriptor-vector@r1","group":"descriptors","input":"73696e7465722d73706563203d2022312e30220a6e616d65203d202278220a76657273696f6e203d2022302e312e30220a6c6963656e7365203d20224d4954220a6e616d652d736570617261746f72203d20223a3a220a0a6772616d6d6172203d205b5d0a0a5b636f6d6d656e74735d0a0a","note":"the array grammar of the root table holds one or more tables","result":"invalid","values":{}}
 ```
 
 #### File-grammar vectors
 
-@schema file-grammar-vector@v1
+@schema file-grammar-vector@r1
 @cites {
     data-forms#{
-        hex-text@v1, json-value@v1, vector-line@v1, group-schema@v1,
-        vector-meaning@v1,
+        hex-text@r1, json-value@r1, vector-line@r1, group-schema@r1,
+        vector-meaning@r1,
     },
-    files#path@v1,
-    text#{byte-sequence@v1, text@v1},
+    files#path@r1,
+    text#{byte-sequence@r1, text@r1},
     #{
-        valid-descriptor@v1, descriptor-grammar@v1, file-grammar@v1,
-        give-file-grammars@v1,
+        valid-descriptor@r1, descriptor-grammar@r1, file-grammar@r1,
+        give-file-grammars@r1,
     },
 }
 
@@ -363,20 +363,20 @@ Each `input` and `values` object holds only the members listed for it in
 this table.
 
 @example Sample lines testing
-[give-file-grammars](sinter:#give-file-grammars@v1) for a matched
-[file-grammar](sinter:#file-grammar@v1) and an unmatched valid
-[path](sinter:files#path@v1) against a
-[valid-descriptor](sinter:#valid-descriptor@v1) encoded as
-[hex-text](sinter:data-forms#hex-text@v1):
+[give-file-grammars](sinter:#give-file-grammars@r1) for a matched
+[file-grammar](sinter:#file-grammar@r1) and an unmatched valid
+[path](sinter:files#path@r1) against a
+[valid-descriptor](sinter:#valid-descriptor@r1) encoded as
+[hex-text](sinter:data-forms#hex-text@r1):
 
 ```json
-{"form":"#file-grammar-vector@v1","group":"file-grammars","input":{"descriptor":"73696e7465722d73706563203d2022312e30220a6e616d65203d202278220a76657273696f6e203d2022302e312e30220a6c6963656e7365203d20224d4954220a6e616d652d736570617261746f72203d20223a3a220a0a5b636f6d6d656e74735d0a0a5b5b6772616d6d61725d5d0a6e616d65203d202278220a736861323536203d202230303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030220a6c6963656e7365203d20224d4954220a6e616d6573203d205b224d616b6566696c65225d0a","path":"sub/Makefile"},"values":{"grammar":"x"}}
-{"form":"#file-grammar-vector@v1","group":"file-grammars","input":{"descriptor":"73696e7465722d73706563203d2022312e30220a6e616d65203d202278220a76657273696f6e203d2022302e312e30220a6c6963656e7365203d20224d4954220a6e616d652d736570617261746f72203d20222e220a5b636f6d6d656e74735d0a5b5b6772616d6d61725d5d0a6e616d65203d202278220a736861323536203d202230303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030220a6c6963656e7365203d20224d4954220a6e616d6573203d205b22612a61225d0a","path":"a"},"note":"the characters before and after * do not overlap","values":{}}
+{"form":"#file-grammar-vector@r1","group":"file-grammars","input":{"descriptor":"73696e7465722d73706563203d2022312e30220a6e616d65203d202278220a76657273696f6e203d2022302e312e30220a6c6963656e7365203d20224d4954220a6e616d652d736570617261746f72203d20223a3a220a0a5b636f6d6d656e74735d0a0a5b5b6772616d6d61725d5d0a6e616d65203d202278220a736861323536203d202230303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030220a6c6963656e7365203d20224d4954220a6e616d6573203d205b224d616b6566696c65225d0a","path":"sub/Makefile"},"values":{"grammar":"x"}}
+{"form":"#file-grammar-vector@r1","group":"file-grammars","input":{"descriptor":"73696e7465722d73706563203d2022312e30220a6e616d65203d202278220a76657273696f6e203d2022302e312e30220a6c6963656e7365203d20224d4954220a6e616d652d736570617261746f72203d20222e220a5b636f6d6d656e74735d0a5b5b6772616d6d61725d5d0a6e616d65203d202278220a736861323536203d202230303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030220a6c6963656e7365203d20224d4954220a6e616d6573203d205b22612a61225d0a","path":"a"},"note":"the characters before and after * do not overlap","values":{}}
 ```
 
 ## Pack files
 
-@spec pack-files@v1
+@spec pack-files@r1
 
 A pack is a directory tree that holds the files that support one
 programming language, such as a descriptor, grammars, queries, and
@@ -388,12 +388,12 @@ the safety obligations still hold.
 
 #### Pack
 
-@term pack@v1
+@term pack@r1
 @cites {
     files#{
-        directory-tree@v1, file-kind@v1, path@v1, path-resolution@v1,
+        directory-tree@r1, file-kind@r1, path@r1, path-resolution@r1,
     },
-    text#text@v1,
+    text#text@r1,
 }
 
 A **pack** is a `directory-tree`. A **file of a pack** consists of a
@@ -406,14 +406,14 @@ file whose valid path is `p`.
 
 #### Well-named pack
 
-@term well-named-pack@v1
+@term well-named-pack@r1
 @cites {
-    files#{directory@v1, directory-tree@v1, file-kind@v1, path@v1},
+    files#{directory@r1, directory-tree@r1, file-kind@r1, path@r1},
     text#{
-        character@v1, text@v1, slice@v1, utf-8-encoding@v1,
-        production@v1,
+        character@r1, text@r1, slice@r1, utf-8-encoding@r1,
+        production@r1,
     },
-    #pack@v1,
+    #pack@r1,
 }
 
 A **pack path** is a `text` that matches the `production` `pack-path`:
@@ -445,26 +445,26 @@ A `pack` is **well named** when all three of these conditions hold:
 
 Otherwise, the pack is **not well named**.
 
-@example A [pack](sinter:#pack@v1) holding `queries/rust/tags.scm` and
+@example A [pack](sinter:#pack@r1) holding `queries/rust/tags.scm` and
 `queries/Rust/tests.scm` is not well named: its paths include the
 directory prefixes `queries/rust` and `queries/Rust`, which fold to the
-same [text](sinter:text#text@v1) under ASCII case folding. Likewise, a
-pack holding a [regular file](sinter:files#file-kind@v1) `A` and a
-[directory](sinter:files#directory@v1) `a` containing `b` is not well
+same [text](sinter:text#text@r1) under ASCII case folding. Likewise, a
+pack holding a [regular file](sinter:files#file-kind@r1) `A` and a
+[directory](sinter:files#directory@r1) `a` containing `b` is not well
 named: `A` and `a` fold to the same text. By contrast, an empty
 directory or a symbolic link named `é` leads to no regular file and does
 not prevent a pack from being well named.
 
 #### Pack hash
 
-@term pack-hash@v1
+@term pack-hash@r1
 @cites {
-    data-forms#hash@v1,
-    files#path@v1,
+    data-forms#hash@r1,
+    files#path@r1,
     text#{
-        character@v1, text@v1, code-point-order@v1, utf-8-encoding@v1,
+        character@r1, text@r1, code-point-order@r1, utf-8-encoding@r1,
     },
-    #{pack@v1, well-named-pack@v1},
+    #{pack@r1, well-named-pack@r1},
 }
 
 The **pack listing** of a well-named `pack` is the `text` formed by
@@ -478,10 +478,10 @@ no pack listing and no pack hash.
 
 ### Deciding whether packs are well named
 
-@req decide-well-named-packs@v1
+@req decide-well-named-packs@r1
 @cites {
-    conformance#conforming-program@v1,
-    #{pack@v1, well-named-pack@v1},
+    conformance#conforming-program@r1,
+    #{pack@r1, well-named-pack@r1},
 }
 
 When a conforming program decides whether a `pack` is well named, the
@@ -490,12 +490,12 @@ return `"not well named"` otherwise.
 
 ### Returning pack files and contents
 
-@req give-pack-files@v1
+@req give-pack-files@r1
 @cites {
-    conformance#conforming-program@v1,
-    files#path@v1,
-    text#byte-sequence@v1,
-    #{pack@v1, well-named-pack@v1},
+    conformance#conforming-program@r1,
+    files#path@r1,
+    text#byte-sequence@r1,
+    #{pack@r1, well-named-pack@r1},
 }
 
 When a conforming program returns the valid paths of the files of a
@@ -506,10 +506,10 @@ return the content `byte-sequence` of that file.
 
 ### Computing pack hashes
 
-@req compute-pack-hashes@v1
+@req compute-pack-hashes@r1
 @cites {
-    conformance#conforming-program@v1,
-    #{pack@v1, well-named-pack@v1, pack-hash@v1},
+    conformance#conforming-program@r1,
+    #{pack@r1, well-named-pack@r1, pack-hash@r1},
 }
 
 When a conforming program computes the pack listing of a `pack`, the
@@ -521,11 +521,11 @@ pack hash otherwise.
 
 ### Following no pack symbolic links
 
-@req follow-no-pack-links@v1
+@req follow-no-pack-links@r1
 @cites {
-    conformance#{conforming-program@v1, safety-obligation@v1},
-    files#{directory-tree@v1, file-kind@v1},
-    #pack@v1,
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#{directory-tree@r1, file-kind@r1},
+    #pack@r1,
 }
 
 In any operation that reads a directory tree as a `pack`, a conforming
@@ -535,11 +535,11 @@ reference.
 
 ### Reading only pack directories and regular files
 
-@req read-only-pack-files@v1
+@req read-only-pack-files@r1
 @cites {
-    conformance#{conforming-program@v1, safety-obligation@v1},
-    files#{directory@v1, directory-tree@v1, file-kind@v1, read-byte@v1},
-    #pack@v1,
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#{directory@r1, directory-tree@r1, file-kind@r1, read-byte@r1},
+    #pack@r1,
 }
 
 In any operation that reads a directory tree as a `pack`, a conforming
@@ -551,11 +551,11 @@ kind in that directory tree to wait for another process or a device
 
 ### Keeping packs unchanged
 
-@req keep-packs-unchanged@v1
+@req keep-packs-unchanged@r1
 @cites {
-    conformance#{conforming-program@v1, safety-obligation@v1},
-    files#directory-tree@v1,
-    #pack@v1,
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#directory-tree@r1,
+    #pack@r1,
 }
 
 In any operation that reads a directory tree as a `pack`, a conforming
@@ -566,12 +566,12 @@ access.
 
 ### Gaining no pack privileges
 
-@req gain-no-pack-privileges@v1
+@req gain-no-pack-privileges@r1
 @cites {
     posix/2024,
-    conformance#{conforming-program@v1, safety-obligation@v1},
-    files#directory-tree@v1,
-    #pack@v1,
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#directory-tree@r1,
+    #pack@r1,
 }
 
 In any operation that reads a directory tree as a `pack`, a conforming
@@ -586,13 +586,13 @@ holds the test vectors of `pack-files`.
 
 #### Well-named pack vectors
 
-@schema well-named-pack-vector@v1
+@schema well-named-pack-vector@r1
 @cites {
     posix/2024,
-    data-forms#{group-schema@v1, vector-line@v1, vector-meaning@v1},
-    files#{directory@v1, directory-tree@v1, directory-tree-object@v1},
-    text#valid-utf-8@v1,
-    #{pack@v1, well-named-pack@v1, decide-well-named-packs@v1},
+    data-forms#{group-schema@r1, vector-line@r1, vector-meaning@r1},
+    files#{directory@r1, directory-tree@r1, directory-tree-object@r1},
+    text#valid-utf-8@r1,
+    #{pack@r1, well-named-pack@r1, decide-well-named-packs@r1},
 }
 
 `well-named-pack-vector` is a group schema (`group-schema`) for group
@@ -619,32 +619,32 @@ Group `well-named-packs` uses these four need names:
 | `non-utf-8-names` | The file system keeps every non-UTF-8 entry name of `input` byte for byte. | An entry name in `input` is not `valid-utf-8`. |
 
 @example Sample lines testing
-[decide-well-named-packs](sinter:#decide-well-named-packs@v1) and
-[well-named-pack](sinter:#well-named-pack@v1) on
-[directory-tree-object](sinter:files#directory-tree-object@v1) inputs:
+[decide-well-named-packs](sinter:#decide-well-named-packs@r1) and
+[well-named-pack](sinter:#well-named-pack@r1) on
+[directory-tree-object](sinter:files#directory-tree-object@r1) inputs:
 
 ```json
-{"form":"#well-named-pack-vector@v1","group":"well-named-packs","input":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"7061636b2e746f6d6c"}],"type":"directory"},"result":"well named"}
-{"form":"#well-named-pack-vector@v1","group":"well-named-packs","input":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"524541444d452e6d64"},{"file":{"content":[],"type":"regular file"},"name":"726561646d652e6d64"}],"type":"directory"},"needs":["case-distinct-names"],"note":"two files whose paths are the same text after ASCII case folding","result":"not well named"}
+{"form":"#well-named-pack-vector@r1","group":"well-named-packs","input":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"7061636b2e746f6d6c"}],"type":"directory"},"result":"well named"}
+{"form":"#well-named-pack-vector@r1","group":"well-named-packs","input":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"524541444d452e6d64"},{"file":{"content":[],"type":"regular file"},"name":"726561646d652e6d64"}],"type":"directory"},"needs":["case-distinct-names"],"note":"two files whose paths are the same text after ASCII case folding","result":"not well named"}
 ```
 
 #### Pack hash vectors
 
-@schema pack-hash-vector@v1
+@schema pack-hash-vector@r1
 @cites {
     posix/2024,
     data-forms#{
-        group-schema@v1, hash-form@v1, vector-line@v1,
-        vector-meaning@v1,
+        group-schema@r1, hash-form@r1, vector-line@r1,
+        vector-meaning@r1,
     },
     files#{
-        directory@v1, directory-tree@v1, directory-tree-object@v1,
-        path@v1,
+        directory@r1, directory-tree@r1, directory-tree-object@r1,
+        path@r1,
     },
-    text#code-point-order@v1,
+    text#code-point-order@r1,
     #{
-        pack@v1, well-named-pack@v1, pack-hash@v1, give-pack-files@v1,
-        compute-pack-hashes@v1,
+        pack@r1, well-named-pack@r1, pack-hash@r1, give-pack-files@r1,
+        compute-pack-hashes@r1,
     },
 }
 
@@ -676,19 +676,19 @@ Group `pack-hashes` uses these two need names:
 | `non-portable-names` | The file system permits creating every entry name of `input`. | An entry name in `input` holds a byte `< 0x80` outside the POSIX.1-2024 portable filename character set (`A`–`Z`, `a`–`z`, `0`–`9`, `.`, `_`, `-`). |
 
 @example Sample lines testing
-[give-pack-files](sinter:#give-pack-files@v1) and
-[compute-pack-hashes](sinter:#compute-pack-hashes@v1) with
-[pack-hash](sinter:#pack-hash@v1) on
-[directory-tree-object](sinter:files#directory-tree-object@v1) inputs:
+[give-pack-files](sinter:#give-pack-files@r1) and
+[compute-pack-hashes](sinter:#compute-pack-hashes@r1) with
+[pack-hash](sinter:#pack-hash@r1) on
+[directory-tree-object](sinter:files#directory-tree-object@r1) inputs:
 
 ```json
-{"form":"#pack-hash-vector@v1","group":"pack-hashes","input":{"entries":[{"file":{"content":[{"bytes":"610a","times":1}],"type":"regular file"},"name":"7061636b2e746f6d6c"}],"type":"directory"},"note":"the pack listing is the hash of the content, two spaces, pack.toml, and a line feed","values":{"files":["pack.toml"],"hash":"beaeab094a1c0fc028e5e9c88d867c74e190c2cdbe3f6753a6a413588b45a070","listing":"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7  pack.toml\n"}}
-{"form":"#pack-hash-vector@v1","group":"pack-hashes","input":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"524541444d452e6d64"},{"file":{"content":[],"type":"regular file"},"name":"726561646d652e6d64"}],"type":"directory"},"needs":["case-distinct-names"],"note":"a pack that is not well named has no pack hash","values":{}}
+{"form":"#pack-hash-vector@r1","group":"pack-hashes","input":{"entries":[{"file":{"content":[{"bytes":"610a","times":1}],"type":"regular file"},"name":"7061636b2e746f6d6c"}],"type":"directory"},"note":"the pack listing is the hash of the content, two spaces, pack.toml, and a line feed","values":{"files":["pack.toml"],"hash":"beaeab094a1c0fc028e5e9c88d867c74e190c2cdbe3f6753a6a413588b45a070","listing":"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7  pack.toml\n"}}
+{"form":"#pack-hash-vector@r1","group":"pack-hashes","input":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"524541444d452e6d64"},{"file":{"content":[],"type":"regular file"},"name":"726561646d652e6d64"}],"type":"directory"},"needs":["case-distinct-names"],"note":"a pack that is not well named has no pack hash","values":{}}
 ```
 
 ## Grammars and parsing
 
-@spec parsing@v1
+@spec parsing@r1
 
 A pack bundles compiled tree-sitter WebAssembly grammars and tree-sitter
 query files for one programming language. Parsing a file selects its
@@ -700,12 +700,12 @@ tests.
 
 #### Usable grammar
 
-@term usable-grammar@v1
+@term usable-grammar@r1
 @cites {
     tree-sitter/language-format, tree-sitter/abi-versions,
     wasm-core/2.0,
-    text#{byte-sequence@v1, valid-utf-8@v1, text@v1},
-    #{webassembly-module@v1, grammar-name@v1},
+    text#{byte-sequence@r1, valid-utf-8@r1, text@r1},
+    #{webassembly-module@r1, grammar-name@r1},
 }
 
 This definition uses the tree-sitter language format
@@ -732,14 +732,14 @@ language, and its **ABI version** is the ABI version of that language.
 
 #### Parse tree
 
-@term parse-tree@v1
+@term parse-tree@r1
 @cites {
     tree-sitter/language-format, wasm-core/2.0,
     text#{
-        character@v1, text@v1, slice@v1, body@v1, byte-sequence@v1,
-        utf-8-text@v1, utf-8-encoding@v1,
+        character@r1, text@r1, slice@r1, body@r1, byte-sequence@r1,
+        utf-8-text@r1, utf-8-encoding@r1,
     },
-    #{webassembly-module@v1, usable-grammar@v1, grammar-name@v1},
+    #{webassembly-module@r1, usable-grammar@r1, grammar-name@r1},
 }
 
 Tree-sitter parsing (`tree-sitter/language-format`) takes a language
@@ -802,8 +802,8 @@ four conditions, `t` has **no parse tree** with that usable grammar.
 
 #### Parse-tree order
 
-@term parse-tree-order@v1
-@cites #parse-tree@v1
+@term parse-tree-order@r1
+@cites #parse-tree@r1
 
 The **nodes** of a `parse-tree` are its root node and recursively every
 child of every node of that parse tree. The **descendants** of a node
@@ -818,16 +818,16 @@ In **parse-tree order**:
 
 #### Node slice
 
-@term node-slice@v1
-@cites {text#{text@v1, slice@v1}, #parse-tree@v1}
+@term node-slice@r1
+@cites {text#{text@r1, slice@r1}, #parse-tree@r1}
 
 The **node slice** of a node in a `parse-tree` of a `text` is the
 `slice` of that node in that text defined by `parse-tree`.
 
 #### Query language
 
-@term query-language@v1
-@cites {tree-sitter/query-language, text#text@v1, #parse-tree@v1}
+@term query-language@r1
+@cites {tree-sitter/query-language, text#text@r1, #parse-tree@r1}
 
 The **query language** is the query language defined by
 `tree-sitter/query-language`. A **query** for a language is a `text`
@@ -854,12 +854,12 @@ captured under each capture name.
 
 #### Text predicate
 
-@term text-predicate@v1
+@term text-predicate@r1
 @cites {
     ecma/262-2025,
-    data-forms#{index@v1, key-order@v1},
-    text#{text@v1, slice@v1},
-    #{query-language@v1, parse-tree-order@v1, node-slice@v1},
+    data-forms#{index@r1, key-order@r1},
+    text#{text@r1, slice@r1},
+    #{query-language@r1, parse-tree-order@r1, node-slice@r1},
 }
 
 The **text predicates** are ten predicates of the `query-language`. The
@@ -902,15 +902,15 @@ In a match:
 
 #### Query file
 
-@term query-file@v1
+@term query-file@r1
 @cites {
     text#{
-        byte-sequence@v1, valid-utf-8@v1, utf-8-text@v1, text@v1,
-        production@v1,
+        byte-sequence@r1, valid-utf-8@r1, utf-8-text@r1, text@r1,
+        production@r1,
     },
     #{
-        grammar-name@v1, usable-grammar@v1, query-language@v1,
-        text-predicate@v1,
+        grammar-name@r1, usable-grammar@r1, query-language@r1,
+        text-predicate@r1,
     },
 }
 
@@ -953,8 +953,8 @@ conditions hold:
      other has quantifier `zero`.
 
 @example Two valid query files of the
-[query-language](sinter:#query-language@v1); the OCaml file uses the
-[text-predicate](sinter:#text-predicate@v1) `#match?`. This `comment`
+[query-language](sinter:#query-language@r1); the OCaml file uses the
+[text-predicate](sinter:#text-predicate@r1) `#match?`. This `comment`
 query file for OCaml marks doc comments `(** *)` as `untagged` and
 plain comments as `comment`:
 
@@ -973,15 +973,15 @@ with `name` and `body` and attributes as `decoration`:
 
 #### Valid pack
 
-@schema valid-pack@v1
+@schema valid-pack@r1
 @cites {
-    files#{directory@v1, directory-tree@v1, file-kind@v1, path@v1},
-    data-forms#hash@v1,
-    text#text@v1,
+    files#{directory@r1, directory-tree@r1, file-kind@r1, path@r1},
+    data-forms#hash@r1,
+    text#text@r1,
     #{
-        pack@v1, well-named-pack@v1, valid-descriptor@v1,
-        grammar-name@v1, descriptor-grammar@v1, usable-grammar@v1,
-        query-file@v1,
+        pack@r1, well-named-pack@r1, valid-descriptor@r1,
+        grammar-name@r1, descriptor-grammar@r1, usable-grammar@r1,
+        query-file@r1,
     },
 }
 
@@ -1026,13 +1026,13 @@ For a valid pack:
 
 #### Joined match
 
-@term joined-match@v1
+@term joined-match@r1
 @cites {
-    text#text@v1,
+    text#text@r1,
     #{
-        usable-grammar@v1, grammar-name@v1, query-language@v1,
-        query-file@v1, text-predicate@v1, parse-tree@v1,
-        parse-tree-order@v1,
+        usable-grammar@r1, grammar-name@r1, query-language@r1,
+        query-file@r1, text-predicate@r1, parse-tree@r1,
+        parse-tree-order@r1,
     },
 }
 
@@ -1066,13 +1066,13 @@ with the same role name and the same role node.
 
 #### Comment node
 
-@term comment-node@v1
+@term comment-node@r1
 @cites {
-    text#text@v1,
+    text#text@r1,
     #{
-        usable-grammar@v1, query-file@v1, valid-pack@v1,
-        descriptor-grammar@v1, parse-tree@v1, parse-tree-order@v1,
-        joined-match@v1,
+        usable-grammar@r1, query-file@r1, valid-pack@r1,
+        descriptor-grammar@r1, parse-tree@r1, parse-tree-order@r1,
+        joined-match@r1,
     },
 }
 
@@ -1089,13 +1089,13 @@ with role name `comment` and of no kept match with role name
 
 #### Definition node
 
-@term definition-node@v1
+@term definition-node@r1
 @cites {
-    text#text@v1,
+    text#text@r1,
     #{
-        usable-grammar@v1, query-file@v1, valid-pack@v1,
-        descriptor-grammar@v1, parse-tree@v1, parse-tree-order@v1,
-        joined-match@v1,
+        usable-grammar@r1, query-file@r1, valid-pack@r1,
+        descriptor-grammar@r1, parse-tree@r1, parse-tree-order@r1,
+        joined-match@r1,
     },
 }
 
@@ -1119,13 +1119,13 @@ whose root node has no error:
 
 #### Decoration node
 
-@term decoration-node@v1
+@term decoration-node@r1
 @cites {
-    text#text@v1,
+    text#text@r1,
     #{
-        usable-grammar@v1, query-file@v1, valid-pack@v1,
-        descriptor-grammar@v1, parse-tree@v1, parse-tree-order@v1,
-        joined-match@v1,
+        usable-grammar@r1, query-file@r1, valid-pack@r1,
+        descriptor-grammar@r1, parse-tree@r1, parse-tree-order@r1,
+        joined-match@r1,
     },
 }
 
@@ -1139,10 +1139,10 @@ of kind `definition`, the text has no decoration nodes.
 
 #### Enclosed node
 
-@term enclosed-node@v1
+@term enclosed-node@r1
 @cites {
-    text#slice@v1,
-    #{parse-tree@v1, parse-tree-order@v1, node-slice@v1},
+    text#slice@r1,
+    #{parse-tree@r1, parse-tree-order@r1, node-slice@r1},
 }
 
 In a `parse-tree` of a text, a node `A` **encloses** a distinct node
@@ -1157,15 +1157,15 @@ conditions hold:
 
 #### Test node
 
-@term test-node@v1
+@term test-node@r1
 @cites {
-    ontology#test@v1,
-    files#path@v1,
-    text#text@v1,
+    ontology#test@r1,
+    files#path@r1,
+    text#text@r1,
     #{
-        usable-grammar@v1, query-file@v1, valid-pack@v1,
-        descriptor-grammar@v1, parse-tree@v1, parse-tree-order@v1,
-        joined-match@v1, enclosed-node@v1,
+        usable-grammar@r1, query-file@r1, valid-pack@r1,
+        descriptor-grammar@r1, parse-tree@r1, parse-tree-order@r1,
+        joined-match@r1, enclosed-node@r1,
     },
 }
 
@@ -1194,14 +1194,14 @@ no error:
 
 #### Test name
 
-@term test-name@v1
+@term test-name@r1
 @cites {
-    ontology#test@v1,
-    text#{text@v1, slice@v1},
-    data-forms#index@v1,
+    ontology#test@r1,
+    text#{text@r1, slice@r1},
+    data-forms#index@r1,
     #{
-        joined-match@v1, parse-tree@v1, parse-tree-order@v1,
-        node-slice@v1, enclosed-node@v1, test-node@v1,
+        joined-match@r1, parse-tree@r1, parse-tree-order@r1,
+        node-slice@r1, enclosed-node@r1, test-node@r1,
     },
 }
 
@@ -1230,9 +1230,9 @@ of pieces, and each pair of pieces at the same `index` within those own
 names has the same kind (both text pieces or both placeholders) and
 equal `text`.
 
-@example With this `test` [query-file](sinter:#query-file@v1) for
+@example With this `test` [query-file](sinter:#query-file@r1) for
 vitest in TypeScript (using
-[text-predicate](sinter:#text-predicate@v1) `#any-of?` and `#eq?`):
+[text-predicate](sinter:#text-predicate@r1) `#any-of?` and `#eq?`):
 
 ```scheme
 (call_expression
@@ -1261,19 +1261,19 @@ vitest in TypeScript (using
 
 For the source text ``describe("math", () => { it(`adds ${n}`, () =>
 {}) })``, the outer call is a test suite
-([test-node](sinter:#test-node@v1)) whose own name is the single text
-piece `math` (from its [node-slice](sinter:#node-slice@v1)). The inner
-call is a test case enclosed ([enclosed-node](sinter:#enclosed-node@v1))
+([test-node](sinter:#test-node@r1)) whose own name is the single text
+piece `math` (from its [node-slice](sinter:#node-slice@r1)). The inner
+call is a test case enclosed ([enclosed-node](sinter:#enclosed-node@r1))
 by that suite, and its own name consists of the text piece `adds `
 followed by the placeholder `${n}`. The test case's name path consists
 of the suite's own name followed by the test case's own name.
 
 #### Test label
 
-@term test-label@v1
+@term test-label@r1
 @cites {
-    text#{text@v1, production@v1},
-    #{query-file@v1, joined-match@v1, test-node@v1},
+    text#{text@r1, production@r1},
+    #{query-file@r1, joined-match@r1, test-node@r1},
 }
 
 The **test labels** of a `test-node` are the set of `text` values `w`
@@ -1283,13 +1283,13 @@ under the capture name `label.` followed by `w`.
 
 #### Parse result
 
-@atom parse-result@v1
+@atom parse-result@r1
 @cites {
-    files#path@v1,
-    text#text@v1,
+    files#path@r1,
+    text#text@r1,
     #{
-        grammar-name@v1, valid-pack@v1, descriptor-grammar@v1,
-        file-grammar@v1, usable-grammar@v1, parse-tree@v1,
+        grammar-name@r1, valid-pack@r1, descriptor-grammar@r1,
+        file-grammar@r1, usable-grammar@r1, parse-tree@r1,
     },
 }
 
@@ -1311,15 +1311,15 @@ with that valid pack is one of three outcomes:
 
 #### File parse
 
-@term file-parse@v1
+@term file-parse@r1
 @cites {
-    files#path@v1,
-    text#text@v1,
+    files#path@r1,
+    text#text@r1,
     #{
-        valid-pack@v1, descriptor-grammar@v1, file-grammar@v1,
-        parse-tree@v1, node-slice@v1, comment-node@v1,
-        definition-node@v1, decoration-node@v1, test-node@v1,
-        test-name@v1, test-label@v1, parse-result@v1,
+        valid-pack@r1, descriptor-grammar@r1, file-grammar@r1,
+        parse-tree@r1, node-slice@r1, comment-node@r1,
+        definition-node@r1, decoration-node@r1, test-node@r1,
+        test-name@r1, test-label@r1, parse-result@r1,
     },
 }
 
@@ -1346,14 +1346,14 @@ file parse contains no nodes.
 
 ### Validating packs
 
-@req validate-packs@v1
+@req validate-packs@r1
 @cites {
     wasm-core/2.0,
-    conformance#conforming-program@v1,
+    conformance#conforming-program@r1,
     #{
-        pack@v1, valid-pack@v1, descriptor-grammar@v1,
-        webassembly-module@v1, usable-grammar@v1, query-language@v1,
-        query-file@v1, parse-tree@v1,
+        pack@r1, valid-pack@r1, descriptor-grammar@r1,
+        webassembly-module@r1, usable-grammar@r1, query-language@r1,
+        query-file@r1, parse-tree@r1,
     },
 }
 
@@ -1372,16 +1372,16 @@ return `"invalid"` for a `valid-pack` in either of these two cases:
 
 ### Parsing files
 
-@req parse-files@v1
+@req parse-files@r1
 @cites {
-    conformance#conforming-program@v1,
-    files#path@v1,
-    text#text@v1,
+    conformance#conforming-program@r1,
+    files#path@r1,
+    text#text@r1,
     #{
-        pack@v1, valid-pack@v1, parse-tree@v1, node-slice@v1,
-        comment-node@v1, definition-node@v1, decoration-node@v1,
-        test-node@v1, test-name@v1, test-label@v1, parse-result@v1,
-        file-parse@v1,
+        pack@r1, valid-pack@r1, parse-tree@r1, node-slice@r1,
+        comment-node@r1, definition-node@r1, decoration-node@r1,
+        test-node@r1, test-name@r1, test-label@r1, parse-result@r1,
+        file-parse@r1,
     },
 }
 
@@ -1409,13 +1409,13 @@ valid `path` with a `pack`:
 
 ### Isolating grammars
 
-@req isolate-grammars@v1
+@req isolate-grammars@r1
 @cites {
     wasm-core/2.0,
-    conformance#{conforming-program@v1, safety-obligation@v1},
-    files#read-byte@v1,
-    text#byte-sequence@v1,
-    #{webassembly-module@v1, usable-grammar@v1, parse-tree@v1},
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#read-byte@r1,
+    text#byte-sequence@r1,
+    #{webassembly-module@r1, usable-grammar@r1, parse-tree@r1},
 }
 
 A conforming program must run the code of every `byte-sequence` used as
@@ -1431,11 +1431,11 @@ for the same parsing (`parse-tree`) as that code.
 
 ### Ending parses
 
-@req end-parses@v1
+@req end-parses@r1
 @cites {
-    conformance#{conforming-program@v1, safety-obligation@v1},
-    text#{byte-sequence@v1, text@v1},
-    #{pack@v1, valid-pack@v1, usable-grammar@v1, file-parse@v1},
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    text#{byte-sequence@r1, text@r1},
+    #{pack@r1, valid-pack@r1, usable-grammar@r1, file-parse@r1},
 }
 
 A conforming program must end every validation of a `pack` against
@@ -1445,14 +1445,14 @@ execution of the code of a `byte-sequence` used as a grammar
 
 ### Test vectors
 
-@schema invalid-pack-vector@v1
+@schema invalid-pack-vector@r1
 @cites {
-    files#{directory@v1, directory-tree@v1, directory-tree-object@v1},
+    files#{directory@r1, directory-tree@r1, directory-tree-object@r1},
     data-forms#{
-        vector-line@v1, test-vector-set@v1, group-schema@v1,
-        vector-meaning@v1,
+        vector-line@r1, test-vector-set@r1, group-schema@r1,
+        vector-meaning@r1,
     },
-    #{pack@v1, valid-pack@v1, validate-packs@v1},
+    #{pack@r1, valid-pack@r1, validate-packs@r1},
 }
 
 `invalid-pack-vector` is a `group-schema` for group `invalid-packs` of
@@ -1483,13 +1483,13 @@ Only this need name is valid in `needs` for group `invalid-packs`:
 | `case-distinct-names` | The file system treats two entry names in one `directory` that differ only in ASCII letter case as distinct files. | One `directory` in `input` holds two entry names differing only in ASCII letter case. |
 
 @example Sample lines testing
-[validate-packs](sinter:#validate-packs@v1) against
-[valid-pack](sinter:#valid-pack@v1) and
-[well-named-pack](sinter:#well-named-pack@v1), with `input` encoded as
-a [directory-tree-object](sinter:files#directory-tree-object@v1):
+[validate-packs](sinter:#validate-packs@r1) against
+[valid-pack](sinter:#valid-pack@r1) and
+[well-named-pack](sinter:#well-named-pack@r1), with `input` encoded as
+a [directory-tree-object](sinter:files#directory-tree-object@r1):
 
 ```json
-{"form":"#invalid-pack-vector@v1","group":"invalid-packs","input":{"entries":[{"file":{"entries":[{"file":{"content":[{"bytes":"0061736d01000000","times":1}],"type":"regular file"},"name":"782e7761736d"}],"type":"directory"},"name":"6772616d6d617273"},{"file":{"entries":[{"file":{"content":[{"bytes":"4d4954204c6963656e73650a","times":1}],"type":"regular file"},"name":"4d49542e747874"}],"type":"directory"},"name":"6c6963656e736573"},{"file":{"entries":[{"file":{"entries":[{"file":{"content":[{"bytes":"28636f6d6d656e74292040636f6d6d656e740a","times":1}],"type":"regular file"},"name":"746167732e73636d"}],"type":"directory"},"name":"78"}],"type":"directory"},"name":"71756572696573"}],"type":"directory"},"note":"the pack has no file pack.toml","result":"invalid"}
-{"form":"#invalid-pack-vector@v1","group":"invalid-packs","input":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"524541444d452e6d64"},{"file":{"entries":[{"file":{"content":[{"bytes":"0061736d01000000","times":1}],"type":"regular file"},"name":"782e7761736d"}],"type":"directory"},"name":"6772616d6d617273"},{"file":{"entries":[{"file":{"content":[{"bytes":"4d4954204c6963656e73650a","times":1}],"type":"regular file"},"name":"4d49542e747874"}],"type":"directory"},"name":"6c6963656e736573"},{"file":{"content":[{"bytes":"73696e7465722d73706563203d2022312e30220a6e616d65203d202278220a76657273696f6e203d2022312e302e30220a6c6963656e7365203d20224d4954220a6e616d652d736570617261746f72203d20222e220a0a5b636f6d6d656e74735d0a6c696e65203d205b222f2f225d0a0a5b5b6772616d6d61725d5d0a6e616d65203d202278220a736861323536203d202239336134346262623936633735313231386534633030643437396534633134333538313232613338396163636131363230356231653464306463356639343736220a6c6963656e7365203d20224d4954220a6e616d6573203d205b222a2e78225d0a","times":1}],"type":"regular file"},"name":"7061636b2e746f6d6c"},{"file":{"entries":[{"file":{"entries":[{"file":{"content":[{"bytes":"28636f6d6d656e74292040636f6d6d656e740a","times":1}],"type":"regular file"},"name":"746167732e73636d"}],"type":"directory"},"name":"78"}],"type":"directory"},"name":"71756572696573"},{"file":{"content":[],"type":"regular file"},"name":"726561646d652e6d64"}],"type":"directory"},"needs":["case-distinct-names"],"note":"the pack is not well named","result":"invalid"}
+{"form":"#invalid-pack-vector@r1","group":"invalid-packs","input":{"entries":[{"file":{"entries":[{"file":{"content":[{"bytes":"0061736d01000000","times":1}],"type":"regular file"},"name":"782e7761736d"}],"type":"directory"},"name":"6772616d6d617273"},{"file":{"entries":[{"file":{"content":[{"bytes":"4d4954204c6963656e73650a","times":1}],"type":"regular file"},"name":"4d49542e747874"}],"type":"directory"},"name":"6c6963656e736573"},{"file":{"entries":[{"file":{"entries":[{"file":{"content":[{"bytes":"28636f6d6d656e74292040636f6d6d656e740a","times":1}],"type":"regular file"},"name":"746167732e73636d"}],"type":"directory"},"name":"78"}],"type":"directory"},"name":"71756572696573"}],"type":"directory"},"note":"the pack has no file pack.toml","result":"invalid"}
+{"form":"#invalid-pack-vector@r1","group":"invalid-packs","input":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"524541444d452e6d64"},{"file":{"entries":[{"file":{"content":[{"bytes":"0061736d01000000","times":1}],"type":"regular file"},"name":"782e7761736d"}],"type":"directory"},"name":"6772616d6d617273"},{"file":{"entries":[{"file":{"content":[{"bytes":"4d4954204c6963656e73650a","times":1}],"type":"regular file"},"name":"4d49542e747874"}],"type":"directory"},"name":"6c6963656e736573"},{"file":{"content":[{"bytes":"73696e7465722d73706563203d2022312e30220a6e616d65203d202278220a76657273696f6e203d2022312e302e30220a6c6963656e7365203d20224d4954220a6e616d652d736570617261746f72203d20222e220a0a5b636f6d6d656e74735d0a6c696e65203d205b222f2f225d0a0a5b5b6772616d6d61725d5d0a6e616d65203d202278220a736861323536203d202239336134346262623936633735313231386534633030643437396534633134333538313232613338396163636131363230356231653464306463356639343736220a6c6963656e7365203d20224d4954220a6e616d6573203d205b222a2e78225d0a","times":1}],"type":"regular file"},"name":"7061636b2e746f6d6c"},{"file":{"entries":[{"file":{"entries":[{"file":{"content":[{"bytes":"28636f6d6d656e74292040636f6d6d656e740a","times":1}],"type":"regular file"},"name":"746167732e73636d"}],"type":"directory"},"name":"78"}],"type":"directory"},"name":"71756572696573"},{"file":{"content":[],"type":"regular file"},"name":"726561646d652e6d64"}],"type":"directory"},"needs":["case-distinct-names"],"note":"the pack is not well named","result":"invalid"}
 ```
 
