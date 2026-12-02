@@ -2,9 +2,9 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Text and notation
-@design text@v1
+@design text@r1
 @cites {
-    conformance@v1,
+    conformance@r1,
     rfc/3629,
     rfc/5234,
     rfc/7405,
@@ -24,7 +24,7 @@ and for test cases.
 
 ### Characters
 
-@term character@v1
+@term character@r1
 
 A code point is an integer from 0 to 1,114,111 (U+0000 to U+10FFFF). A
 Unicode scalar value is a code point from 0 to 55,295 (U+0000 to U+D7FF) or
@@ -35,8 +35,8 @@ character.
 
 ### Texts
 
-@term text@v1
-@cites #{character@v1}
+@term text@r1
+@cites #{character@r1}
 
 A text is a finite sequence of characters. The empty text is the text of
 zero characters.
@@ -52,8 +52,8 @@ normalization applies (U+00E9 and `e` followed by U+0301 are distinct).
 
 ### Code point order
 
-@term code-point-order@v1
-@cites #{character@v1, text@v1}
+@term code-point-order@r1
+@cites #{character@r1, text@r1}
 
 Character A comes before character B in code point order (and B comes after
 A) when the code point of A is less than the code point of B.
@@ -72,8 +72,8 @@ leading U+FEFF compares as any other character.
 
 ### Slices
 
-@term slice@v1
-@cites #{character@v1, text@v1}
+@term slice@r1
+@cites #{character@r1, text@r1}
 
 A boundary of a text of `n` characters is an integer from 0 to `n`. Boundary
 0 lies before 1-based character index 1. Each boundary `k` from 1 to `n`
@@ -93,15 +93,15 @@ boundary of a slice is any boundary `b` of the text with
 Two slices of a text are equal when they have the same `from` boundary and
 the same `to` boundary.
 
-@example In the [text](sinter:#text@v1) `aba`, the slice from boundary 0 to
+@example In the [text](sinter:#text@r1) `aba`, the slice from boundary 0 to
 boundary 1 and the slice from boundary 2 to boundary 3 are distinct slices
 even though both have the text `a`. Likewise, the empty slice `(1, 1)` and
 the empty slice `(2, 2)` are distinct slices.
 
 ### Bodies
 
-@term body@v1
-@cites #{character@v1, text@v1, slice@v1}
+@term body@r1
+@cites #{character@r1, text@r1, slice@r1}
 
 A text has a byte order mark when the character at 1-based character index
 1 is U+FEFF (code point 65,279). That character at index 1 is the byte
@@ -115,8 +115,8 @@ boundary of that slice.
 
 ### Lines
 
-@term line@v1
-@cites #{character@v1, text@v1, slice@v1, body@v1}
+@term line@r1
+@cites #{character@r1, text@r1, slice@r1, body@r1}
 
 A line ending of a text is a slice of the text ending at boundary `p`, where
 1-based character index `p` lies in the body and holds a line feed (U+000A):
@@ -147,9 +147,9 @@ of the body has line number 1, and each later line has a line number 1
 greater than the preceding line. The lines of a text stand in line-number
 order.
 
-@example Lines of [texts](sinter:#text@v1) with line feeds, a CRLF line
+@example Lines of [texts](sinter:#text@r1) with line feeds, a CRLF line
 ending, a lone carriage return, a byte order mark, and U+2028, as
-[slices](sinter:#slice@v1) of the [body](sinter:#body@v1):
+[slices](sinter:#slice@r1) of the [body](sinter:#body@r1):
 
 | text | line slices | line texts |
 |---|---|---|
@@ -164,8 +164,8 @@ ending, a lone carriage return, a byte order mark, and U+2028, as
 
 ### Positions
 
-@term position@v1
-@cites #{character@v1, text@v1, slice@v1, body@v1, line@v1}
+@term position@r1
+@cites #{character@r1, text@r1, slice@r1, body@r1, line@r1}
 
 A position is a pair of positive integers: a 1-based line number and a
 1-based column. Columns count characters (Unicode scalar values), not
@@ -190,8 +190,8 @@ matching case:
 The position of a 1-based character index `p` in the body (and of the
 character at index `p`) is the position of boundary `p - 1`.
 
-@example Character positions in the [body](sinter:#body@v1) of a
-[text](sinter:#text@v1) across [lines](sinter:#line@v1), CRLF line
+@example Character positions in the [body](sinter:#body@r1) of a
+[text](sinter:#text@r1) across [lines](sinter:#line@r1), CRLF line
 endings, multi-byte characters, and a leading byte order mark:
 
 | text | 1-based character index | position |
@@ -205,8 +205,8 @@ endings, multi-byte characters, and a leading byte order mark:
 
 ### Spans
 
-@term span@v1
-@cites #{text@v1, slice@v1, body@v1, line@v1, position@v1}
+@term span@r1
+@cites #{text@r1, slice@r1, body@r1, line@r1, position@r1}
 
 A span of a text is a slice of the text whose `from` and `to` boundaries
 are both boundaries of the body.
@@ -218,9 +218,9 @@ of the span that belongs to a line. Otherwise (including for any empty span
 or any span holding only line-ending characters), the end of the span is
 the start of the span.
 
-@example Span [positions](sinter:#position@v1) of a
-[slice](sinter:#slice@v1) in the [body](sinter:#body@v1) of a
-[text](sinter:#text@v1), showing that trailing [line](sinter:#line@v1)
+@example Span [positions](sinter:#position@r1) of a
+[slice](sinter:#slice@r1) in the [body](sinter:#body@r1) of a
+[text](sinter:#text@r1), showing that trailing [line](sinter:#line@r1)
 endings do not advance the end position and empty spans have `end = start`:
 
 | text | span slice | start | end |
@@ -234,10 +234,10 @@ endings do not advance the end position and empty spans have `end = start`:
 
 ### Productions
 
-@term production@v1
+@term production@r1
 @cites {
-    rfc/5234, rfc/7405, conformance#design@v1,
-    #{character@v1, text@v1},
+    rfc/5234, rfc/7405, conformance#design@r1,
+    #{character@r1, text@r1},
 }
 
 ABNF is the grammar notation of RFC 5234 extended with the case-sensitive
@@ -269,8 +269,8 @@ one-character text holding that character matches the production.
 
 ### Decimal numerals
 
-@term decimal-numeral@v1
-@cites #{text@v1, production@v1}
+@term decimal-numeral@r1
+@cites #{text@r1, production@r1}
 
 A decimal numeral is a text that matches the production `decimal-numeral`:
 
@@ -284,8 +284,8 @@ the unique decimal numeral that writes that integer.
 
 ### Hex digits
 
-@term hex-digit@v1
-@cites #{character@v1, production@v1}
+@term hex-digit@r1
+@cites #{character@r1, production@r1}
 
 A hex digit is a character that matches the production `hex-digit`:
 
@@ -300,8 +300,8 @@ writes that integer.
 
 ### Byte sequences
 
-@term byte-sequence@v1
-@cites #{character@v1, text@v1}
+@term byte-sequence@r1
+@cites #{character@r1, text@r1}
 
 A byte is an integer from 0 to 255. A byte is distinct from a character.
 
@@ -315,8 +315,8 @@ bytes and the same byte at every 1-based byte index.
 
 ### Valid UTF-8
 
-@term valid-utf-8@v1
-@cites {rfc/3629, #{byte-sequence@v1}}
+@term valid-utf-8@r1
+@cites {rfc/3629, #{byte-sequence@r1}}
 
 A byte sequence is valid UTF-8 when the `UTF8-octets` rule of RFC 3629
 matches the whole byte sequence, with each terminal value interpreted as
@@ -324,8 +324,8 @@ one byte.
 
 ### UTF-8 texts
 
-@term utf-8-text@v1
-@cites {rfc/3629, #{character@v1, text@v1, byte-sequence@v1, valid-utf-8@v1}}
+@term utf-8-text@r1
+@cites {rfc/3629, #{character@r1, text@r1, byte-sequence@r1, valid-utf-8@r1}}
 
 For a byte sequence that is valid UTF-8, its UTF-8 text is the text holding,
 in order, the character encoded by each `UTF8-char` matched by the
@@ -337,18 +337,18 @@ without Unicode normalization.
 
 ### UTF-8 encodings
 
-@term utf-8-encoding@v1
-@cites {rfc/3629, #{character@v1, text@v1, byte-sequence@v1}}
+@term utf-8-encoding@r1
+@cites {rfc/3629, #{character@r1, text@r1, byte-sequence@r1}}
 
 The UTF-8 encoding of a text is the byte sequence holding, in order, the
 bytes that encode each character of the text as RFC 3629 defines UTF-8.
 
 ### Algorithms
 
-@term algorithm@v1
+@term algorithm@r1
 @cites {
-    conformance#design@v1,
-    #{character@v1, text@v1, byte-sequence@v1, decimal-numeral@v1},
+    conformance#design@r1,
+    #{character@r1, text@r1, byte-sequence@r1, decimal-numeral@r1},
 }
 
 An algorithm inside a definition of a design specifies a computed value
@@ -406,7 +406,7 @@ and reaches a `Return` step in finitely many steps for every choice of values
 of its input value names.
 
 @example An algorithm that replaces each tab (U+0009) in a
-[text](sinter:#text@v1) with a space (U+0020):
+[text](sinter:#text@r1) with a space (U+0020):
 
 The spaced text of a text *t* is the text that these steps return.
 
@@ -422,10 +422,10 @@ For `a`, U+0009, `b`, these steps return `a`, U+0020, `b`.
 
 ### Decoding UTF-8
 
-@req decode-utf-8@v1
+@req decode-utf-8@r1
 @cites {
-    conformance#conforming-program@v1,
-    #{byte-sequence@v1, text@v1, valid-utf-8@v1, utf-8-text@v1},
+    conformance#conforming-program@r1,
+    #{byte-sequence@r1, text@r1, valid-utf-8@r1, utf-8-text@r1},
 }
 
 When decoding a byte sequence as UTF-8, a conforming program must return
@@ -434,10 +434,10 @@ valid UTF-8, and must return `"invalid"` with no text otherwise.
 
 ### Encoding UTF-8
 
-@req encode-utf-8@v1
+@req encode-utf-8@r1
 @cites {
-    conformance#conforming-program@v1,
-    #{text@v1, byte-sequence@v1, utf-8-encoding@v1},
+    conformance#conforming-program@r1,
+    #{text@r1, byte-sequence@r1, utf-8-encoding@r1},
 }
 
 When encoding a text as UTF-8, a conforming program must return the UTF-8
@@ -445,10 +445,10 @@ encoding of that text.
 
 ### Returning lines
 
-@req give-lines@v1
+@req give-lines@r1
 @cites {
-    conformance#conforming-program@v1,
-    #{text@v1, slice@v1, line@v1},
+    conformance#conforming-program@r1,
+    #{text@r1, slice@r1, line@r1},
 }
 
 When splitting a text into lines, a conforming program must return the lines
@@ -460,10 +460,10 @@ have.
 
 ### Returning character positions
 
-@req give-character-positions@v1
+@req give-character-positions@r1
 @cites {
-    conformance#conforming-program@v1,
-    #{character@v1, text@v1, body@v1, position@v1},
+    conformance#conforming-program@r1,
+    #{character@r1, text@r1, body@r1, position@r1},
 }
 
 When returning the line number of the character at a 1-based character
@@ -474,10 +474,10 @@ program must return the 1-based column of that character's position.
 
 ### Returning span positions
 
-@req give-span-positions@v1
+@req give-span-positions@r1
 @cites {
-    conformance#conforming-program@v1,
-    #{text@v1, span@v1, position@v1},
+    conformance#conforming-program@r1,
+    #{text@r1, span@r1, position@r1},
 }
 
 When returning the line number of the start of a span of a text, a
@@ -497,10 +497,10 @@ strings holding their characters in order.
 
 ### Canonical vector lines
 
-@schema canonical-vector-line@v1
+@schema canonical-vector-line@r1
 @cites {
     rfc/8259,
-    #{character@v1, text@v1, code-point-order@v1, hex-digit@v1},
+    #{character@r1, text@r1, code-point-order@r1, hex-digit@r1},
 }
 
 A canonical vector line is a JSON text (RFC 8259) holding one JSON object
@@ -516,14 +516,13 @@ that satisfies all of these rules:
 
 ### Vector lines
 
-@schema vector-line@v1
+@schema vector-line@r1
 @cites {
     rfc/8259,
-    conformance#{conforming-program@v1, design@v1, input@v1},
+    conformance#{conforming-program@r1, design@r1, input@r1},
     #{
-        canonical-vector-line@v1, byte-sequence@v1, valid-utf-8@v1,
-        utf-8-text@v1, character@v1, text@v1, body@v1, line@v1,
-        decimal-numeral@v1,
+        canonical-vector-line@r1, byte-sequence@r1, valid-utf-8@r1,
+        utf-8-text@r1, character@r1, text@r1, body@r1, line@r1,
     },
 }
 
@@ -540,7 +539,7 @@ the same `#<schema-name>` in `form` (their revision labels can differ).
 
 | field | type | meaning |
 |---|---|---|
-| `form` | string | `"#<schema-name>@v<n>"`, naming a vector-group schema of this design and a positive `decimal-numeral` revision label |
+| `form` | string | `"#<schema-name>@<label>"`, naming a vector-group schema of this design and a non-empty revision label (such as `r1` or `r2` by convention) |
 | `group` | string | name of the vector group |
 | `input` | JSON value | input handed to a conforming program |
 | `note` | string (optional) | non-normative explanation; ignored by conforming programs |
@@ -549,11 +548,11 @@ the same `#<schema-name>` in `form` (their revision labels can differ).
 
 ### UTF-8 decoding vectors
 
-@schema decode-vector@v1
+@schema decode-vector@r1
 @cites {
     #{
-        vector-line@v1, decode-utf-8@v1, byte-sequence@v1, valid-utf-8@v1,
-        utf-8-text@v1, text@v1, hex-digit@v1,
+        vector-line@r1, decode-utf-8@r1, byte-sequence@r1, valid-utf-8@r1,
+        utf-8-text@r1, text@r1, hex-digit@r1,
     },
 }
 
@@ -565,22 +564,22 @@ Group `decode` tests `decode-utf-8`. Each line conforms to `vector-line`.
 | `result` | string | `"valid"` when `input` is `valid-utf-8`, `"invalid"` otherwise |
 | `values.text` | string (optional) | `utf-8-text` of `input` when `result` is `"valid"`; absent (`values` is `{}`) when `result` is `"invalid"` |
 
-@example Sample lines testing [decode-utf-8](sinter:#decode-utf-8@v1) on
-[valid-utf-8](sinter:#valid-utf-8@v1) and invalid
-[byte-sequence](sinter:#byte-sequence@v1) inputs:
+@example Sample lines testing [decode-utf-8](sinter:#decode-utf-8@r1) on
+[valid-utf-8](sinter:#valid-utf-8@r1) and invalid
+[byte-sequence](sinter:#byte-sequence@r1) inputs:
 
 ```json
-{"form":"#decode-vector@v1","group":"decode","input":"6869","result":"valid","values":{"text":"hi"}}
-{"form":"#decode-vector@v1","group":"decode","input":"ff","note":"the UTF-8 encoding of no character holds the byte 0xFF","result":"invalid","values":{}}
+{"form":"#decode-vector@r1","group":"decode","input":"6869","result":"valid","values":{"text":"hi"}}
+{"form":"#decode-vector@r1","group":"decode","input":"ff","note":"the UTF-8 encoding of no character holds the byte 0xFF","result":"invalid","values":{}}
 ```
 
 ### UTF-8 encoding vectors
 
-@schema encode-vector@v1
+@schema encode-vector@r1
 @cites {
     #{
-        vector-line@v1, encode-utf-8@v1, text@v1, byte-sequence@v1,
-        utf-8-encoding@v1, hex-digit@v1,
+        vector-line@r1, encode-utf-8@r1, text@r1, byte-sequence@r1,
+        utf-8-encoding@r1, hex-digit@r1,
     },
 }
 
@@ -591,17 +590,17 @@ Group `encode` tests `encode-utf-8`. Each line conforms to `vector-line`.
 | `input` | string | `text` to encode |
 | `values.encoding` | string | `utf-8-encoding` as two `hex-digit` characters per byte, high nibble first (`""` for empty) |
 
-@example Sample line testing [encode-utf-8](sinter:#encode-utf-8@v1) with
-[utf-8-encoding](sinter:#utf-8-encoding@v1):
+@example Sample line testing [encode-utf-8](sinter:#encode-utf-8@r1) with
+[utf-8-encoding](sinter:#utf-8-encoding@r1):
 
 ```json
-{"form":"#encode-vector@v1","group":"encode","input":"hi","values":{"encoding":"6869"}}
+{"form":"#encode-vector@r1","group":"encode","input":"hi","values":{"encoding":"6869"}}
 ```
 
 ### Line splitting vectors
 
-@schema line-vector@v1
-@cites #{vector-line@v1, give-lines@v1, text@v1, slice@v1, line@v1}
+@schema line-vector@r1
+@cites #{vector-line@r1, give-lines@r1, text@r1, slice@r1, line@r1}
 
 Group `lines` tests `give-lines`. Each line conforms to `vector-line`.
 
@@ -612,20 +611,20 @@ Group `lines` tests `give-lines`. Each line conforms to `vector-line`.
 | `values.slices[].to` | integer (`>= 0`) | end boundary of each line `slice`, in 1-based line-number order |
 | `values.texts[]` | string | text of each `line`, in 1-based line-number order (both arrays are `[]` when the text has no lines) |
 
-@example Sample line testing [give-lines](sinter:#give-lines@v1) with
-[line](sinter:#line@v1) and [slice](sinter:#slice@v1):
+@example Sample line testing [give-lines](sinter:#give-lines@r1) with
+[line](sinter:#line@r1) and [slice](sinter:#slice@r1):
 
 ```json
-{"form":"#line-vector@v1","group":"lines","input":"a\nb","values":{"slices":[{"from":0,"to":1},{"from":2,"to":3}],"texts":["a","b"]}}
+{"form":"#line-vector@r1","group":"lines","input":"a\nb","values":{"slices":[{"from":0,"to":1},{"from":2,"to":3}],"texts":["a","b"]}}
 ```
 
 ### Character position vectors
 
-@schema character-position-vector@v1
+@schema character-position-vector@r1
 @cites {
     #{
-        vector-line@v1, give-character-positions@v1, text@v1, body@v1,
-        position@v1,
+        vector-line@r1, give-character-positions@r1, text@r1, body@r1,
+        position@r1,
     },
 }
 
@@ -640,20 +639,20 @@ conforms to `vector-line`.
 | `values.position.column` | integer (`>= 1`) | 1-based column of the character's `position` |
 
 @example Sample line testing
-[give-character-positions](sinter:#give-character-positions@v1) with
-[position](sinter:#position@v1):
+[give-character-positions](sinter:#give-character-positions@r1) with
+[position](sinter:#position@r1):
 
 ```json
-{"form":"#character-position-vector@v1","group":"character-positions","input":{"index":3,"text":"a\nb"},"values":{"position":{"column":1,"line":2}}}
+{"form":"#character-position-vector@r1","group":"character-positions","input":{"index":3,"text":"a\nb"},"values":{"position":{"column":1,"line":2}}}
 ```
 
 ### Span position vectors
 
-@schema span-vector@v1
+@schema span-vector@r1
 @cites {
     #{
-        vector-line@v1, give-span-positions@v1, text@v1, slice@v1,
-        span@v1, position@v1,
+        vector-line@r1, give-span-positions@r1, text@r1, slice@r1,
+        span@r1, position@r1,
     },
 }
 
@@ -671,9 +670,9 @@ Group `spans` tests `give-span-positions`. Each line conforms to
 | `values.end.column` | integer (`>= 1`) | 1-based column of the span's end `position` |
 
 @example Sample line testing
-[give-span-positions](sinter:#give-span-positions@v1) with
-[span](sinter:#span@v1) and [position](sinter:#position@v1):
+[give-span-positions](sinter:#give-span-positions@r1) with
+[span](sinter:#span@r1) and [position](sinter:#position@r1):
 
 ```json
-{"form":"#span-vector@v1","group":"spans","input":{"slice":{"from":1,"to":2},"text":"abc"},"values":{"end":{"column":3,"line":1},"start":{"column":2,"line":1}}}
+{"form":"#span-vector@r1","group":"spans","input":{"slice":{"from":1,"to":2},"text":"abc"},"values":{"end":{"column":3,"line":1},"start":{"column":2,"line":1}}}
 ```
