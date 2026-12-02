@@ -2,9 +2,9 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Files and paths
-@design files=v1
+@design files@v1
 @cites {
-    conformance=v1, text=v1, rfc/5234, rfc/7405, rfc/8259, posix/2024,
+    conformance@v1, text@v1, rfc/5234, rfc/7405, rfc/8259, posix/2024,
 }
 Valid paths name files in directory trees, globs and path sets match and select valid paths, and safe file reads resolve valid paths in directory trees to UTF-8 text without following symbolic links or modifying the directory tree.
 
@@ -17,7 +17,7 @@ UTF-8 text.
 
 ## Valid paths
 
-@spec paths=v1
+@spec paths@v1
 
 A valid path, such as `docs/guide/a.md`, names a file in a directory
 tree as a sequence of path segments joined by `/`.
@@ -26,8 +26,8 @@ tree as a sequence of path segments joined by `/`.
 
 #### Valid path
 
-@term path=v1
-@cites text#{text=v1, production=v1}
+@term path@v1
+@cites text#{text@v1, production@v1}
 
 A **valid path** is a `text` that matches the `production` `path`:
 
@@ -44,7 +44,7 @@ segment has a 1-based number. Path segment 1 is the first element of
 that sequence, and each later path segment has a number 1 greater than
 the preceding path segment.
 
-@example Valid and invalid [text](sinter:text#text=v1) values under this
+@example Valid and invalid [text](sinter:text#text@v1) values under this
 definition:
 
 | text | valid path | reason |
@@ -60,14 +60,14 @@ definition:
 | `.`, `./a.md`, `docs/../a.md` | no | `.` and `..` are not path segments |
 | the text of `a`, U+0000, and `.md` | no | a path segment holds no U+0000 |
 
-Because a valid path is a [text](sinter:text#text=v1), `Docs/A.MD` and
+Because a valid path is a [text](sinter:text#text@v1), `Docs/A.MD` and
 `docs/a.md` are distinct valid paths. For the same reason, a path that
 holds U+00E9 is distinct from a path that holds `e` followed by U+0301.
 
 ### Validating paths
 
-@req validate-paths=v1
-@cites {conformance#conforming-program=v1, text#text=v1, #{path=v1}}
+@req validate-paths@v1
+@cites {conformance#conforming-program@v1, text#text@v1, #{path@v1}}
 
 When a conforming program validates a `text` as a path, the program must
 return `"valid"` when the text is a valid `path`, and must return
@@ -75,8 +75,8 @@ return `"valid"` when the text is a valid `path`, and must return
 
 ### Test vectors
 
-@schema path-vector=v1
-@cites {#{vector-line=v1, validate-paths=v1, path=v1}, text#text=v1}
+@schema path-vector@v1
+@cites {#{vector-line@v1, validate-paths@v1, path@v1}, text#text@v1}
 
 Group `paths` in [files.test-vectors.jsonl](files.test-vectors.jsonl)
 tests `validate-paths`. Each line conforms to `vector-line` and omits
@@ -87,18 +87,18 @@ tests `validate-paths`. Each line conforms to `vector-line` and omits
 | `input` | string | `text` to validate as a path |
 | `result` | string | `"valid"` when `input` is a valid `path`, `"invalid"` otherwise |
 
-@example Sample lines testing [validate-paths](sinter:#validate-paths=v1)
-on valid and invalid [path](sinter:#path=v1) inputs
-([vector-line](sinter:#vector-line=v1)):
+@example Sample lines testing [validate-paths](sinter:#validate-paths@v1)
+on valid and invalid [path](sinter:#path@v1) inputs
+([vector-line](sinter:#vector-line@v1)):
 
 ```
-{"form":"#path-vector=v1","group":"paths","input":"docs/guide/a.md","result":"valid"}
-{"form":"#path-vector=v1","group":"paths","input":"docs/../a.md","note":"`..` is not a path segment","result":"invalid"}
+{"form":"#path-vector@v1","group":"paths","input":"docs/guide/a.md","result":"valid"}
+{"form":"#path-vector@v1","group":"paths","input":"docs/../a.md","note":"`..` is not a path segment","result":"invalid"}
 ```
 
 ## Globs
 
-@spec globs=v1
+@spec globs@v1
 
 A glob, such as `docs/**/*.md`, is a pattern for valid paths. The
 wildcard `*` matches characters within one path segment. The wildcard
@@ -108,8 +108,8 @@ wildcard `*` matches characters within one path segment. The wildcard
 
 #### Valid glob
 
-@term glob=v1
-@cites text#{character=v1, text=v1, production=v1}
+@term glob@v1
+@cites text#{character@v1, text@v1, production@v1}
 
 A **valid glob** is a text that matches the production `glob`:
 
@@ -134,7 +134,7 @@ when the valid glob ends with `/`. The glob segments of a valid glob have
 1-based numbers from 1 to `m` in that order, where `m` is the number of
 glob segments.
 
-@example Valid and invalid [texts](sinter:text#text=v1) as globs:
+@example Valid and invalid [texts](sinter:text#text@v1) as globs:
 
 - Valid: `docs/**/*.md` (glob segments 1: `docs`, 2: `**`, 3: `*.md`);
   `docs/` (glob segments 1: `docs`, 2: `**`); `**/` (glob segments 1:
@@ -145,10 +145,10 @@ glob segments.
 
 #### Glob match
 
-@atom glob-match=v1
+@atom glob-match@v1
 @cites {
-    text#{character=v1, text=v1, slice=v1},
-    #{path=v1, glob=v1},
+    text#{character@v1, text@v1, slice@v1},
+    #{path@v1, glob@v1},
 }
 
 Let a valid glob have `m` glob segments, numbered from 1 to `m`. A valid
@@ -187,8 +187,8 @@ For a valid path and a valid glob, the `glob-match` outcome is `"matches"`
 when the valid path matches the valid glob, and `"does not match"`
 otherwise.
 
-@example Matches of [valid paths](sinter:#path=v1) against
-[valid globs](sinter:#glob=v1), including trailing `/` expansion, non-final
+@example Matches of [valid paths](sinter:#path@v1) against
+[valid globs](sinter:#glob@v1), including trailing `/` expansion, non-final
 `**` with zero path segments, final `**` with one or more path segments,
 leading `.` under `*`, and exact letter case:
 
@@ -203,11 +203,11 @@ leading `.` under `*`, and exact letter case:
 
 ### Validating globs
 
-@req validate-globs=v1
+@req validate-globs@v1
 @cites {
-    conformance#conforming-program=v1,
-    text#text=v1,
-    #{glob=v1},
+    conformance#conforming-program@v1,
+    text#text@v1,
+    #{glob@v1},
 }
 
 When a conforming program validates a text as a glob, the program must
@@ -216,10 +216,10 @@ otherwise.
 
 ### Matching globs
 
-@req match-globs=v1
+@req match-globs@v1
 @cites {
-    conformance#conforming-program=v1,
-    #{path=v1, glob=v1, glob-match=v1},
+    conformance#conforming-program@v1,
+    #{path@v1, glob@v1, glob-match@v1},
 }
 
 When a conforming program matches a valid path against a valid glob, the
@@ -233,8 +233,8 @@ Test vectors for `globs` live in
 
 #### Valid globs
 
-@schema glob-vector=v1
-@cites {text#text=v1, #{vector-line=v1, validate-globs=v1, glob=v1}}
+@schema glob-vector@v1
+@cites {text#text@v1, #{vector-line@v1, validate-globs@v1, glob@v1}}
 
 Group `globs` tests `validate-globs`. Each line conforms to `vector-line`
 and omits `needs` and `values`.
@@ -244,20 +244,20 @@ and omits `needs` and `values`.
 | `input` | string | candidate `text` to validate as a glob |
 | `result` | string | `"valid"` when `input` is a valid `glob`, `"invalid"` otherwise |
 
-@example Sample lines testing [validate-globs](sinter:#validate-globs=v1)
-on valid and invalid [glob](sinter:#glob=v1) inputs
-([vector-line](sinter:#vector-line=v1)):
+@example Sample lines testing [validate-globs](sinter:#validate-globs@v1)
+on valid and invalid [glob](sinter:#glob@v1) inputs
+([vector-line](sinter:#vector-line@v1)):
 
 ```
-{"form":"#glob-vector=v1","group":"globs","input":"docs/**/*.md","result":"valid"}
-{"form":"#glob-vector=v1","group":"globs","input":"src/**.ts","note":"`**` in a glob segment that holds other characters too","result":"invalid"}
+{"form":"#glob-vector@v1","group":"globs","input":"docs/**/*.md","result":"valid"}
+{"form":"#glob-vector@v1","group":"globs","input":"src/**.ts","note":"`**` in a glob segment that holds other characters too","result":"invalid"}
 ```
 
 #### Glob matching
 
-@schema glob-match-vector=v1
+@schema glob-match-vector@v1
 @cites #{
-    vector-line=v1, match-globs=v1, path=v1, glob=v1, glob-match=v1,
+    vector-line@v1, match-globs@v1, path@v1, glob@v1, glob-match@v1,
 }
 
 Group `matches` tests `match-globs`. Each line conforms to `vector-line`
@@ -269,18 +269,18 @@ and omits `needs` and `values`.
 | `input.path` | string | valid `path` |
 | `result` | string | `glob-match` outcome: `"matches"` or `"does not match"` |
 
-@example Sample lines testing [match-globs](sinter:#match-globs=v1) with
-[glob-match](sinter:#glob-match=v1) on a [glob](sinter:#glob=v1) and two
-[path](sinter:#path=v1) inputs ([vector-line](sinter:#vector-line=v1)):
+@example Sample lines testing [match-globs](sinter:#match-globs@v1) with
+[glob-match](sinter:#glob-match@v1) on a [glob](sinter:#glob@v1) and two
+[path](sinter:#path@v1) inputs ([vector-line](sinter:#vector-line@v1)):
 
 ```
-{"form":"#glob-match-vector=v1","group":"matches","input":{"glob":"docs/**","path":"docs/a/b.md"},"result":"matches"}
-{"form":"#glob-match-vector=v1","group":"matches","input":{"glob":"docs/**","path":"docs"},"result":"does not match"}
+{"form":"#glob-match-vector@v1","group":"matches","input":{"glob":"docs/**","path":"docs/a/b.md"},"result":"matches"}
+{"form":"#glob-match-vector@v1","group":"matches","input":{"glob":"docs/**","path":"docs"},"result":"does not match"}
 ```
 
 ## Path sets
 
-@spec path-sets=v1
+@spec path-sets@v1
 
 A single glob cannot express exclusions on its own. A path set lists
 globs that select valid paths and globs, each marked with a leading `!`,
@@ -290,8 +290,8 @@ that exclude valid paths.
 
 #### Path set
 
-@term path-set=v1
-@cites {#{glob=v1}, text#{character=v1, text=v1, slice=v1}}
+@term path-set@v1
+@cites {#{glob@v1}, text#{character@v1, text@v1, slice@v1}}
 
 A **path set** is a finite sequence of texts. Each text in a path set is
 a **path set member**. A path set member is a **`!` member** when its
@@ -311,8 +311,8 @@ Otherwise, the path set is **invalid**.
 
 #### Set of a path set
 
-@atom path-set-membership=v1
-@cites #{path=v1, glob-match=v1, path-set=v1}
+@atom path-set-membership@v1
+@cites #{path@v1, glob-match@v1, path-set@v1}
 
 For a valid path set, a valid path is **in the set** of that path set
 when the valid path meets both of these conditions:
@@ -328,17 +328,17 @@ For a valid path and a valid path set, the `path-set-membership` outcome
 is `"in the set"` when the valid path is in the set of that path set,
 and `"not in the set"` otherwise.
 
-@example Under [glob](sinter:#glob=v1) and
-[glob match](sinter:#glob-match=v1), for the valid
-[path set](sinter:#path-set=v1) with members `docs/` and `!docs/old/`
-(in either order), the valid [path](sinter:#path=v1) `docs/a.md` has
+@example Under [glob](sinter:#glob@v1) and
+[glob match](sinter:#glob-match@v1), for the valid
+[path set](sinter:#path-set@v1) with members `docs/` and `!docs/old/`
+(in either order), the valid [path](sinter:#path@v1) `docs/a.md` has
 outcome `"in the set"`. The valid paths `docs/old/a.md` and `a.md` have
 outcome `"not in the set"`.
 
 ### Validating path sets
 
-@req validate-path-sets=v1
-@cites {conformance#conforming-program=v1, #{path-set=v1}}
+@req validate-path-sets@v1
+@cites {conformance#conforming-program@v1, #{path-set@v1}}
 
 When a conforming program validates a path set, the program must return
 `"valid"` when the path set is valid, and must return `"invalid"`
@@ -346,10 +346,10 @@ otherwise.
 
 ### Deciding path-set membership
 
-@req decide-path-set-membership=v1
+@req decide-path-set-membership@v1
 @cites {
-    conformance#conforming-program=v1,
-    #{path=v1, path-set=v1, path-set-membership=v1},
+    conformance#conforming-program@v1,
+    #{path@v1, path-set@v1, path-set-membership@v1},
 }
 
 When a conforming program decides whether a valid path is in the set of
@@ -363,10 +363,10 @@ Test vectors for `path-sets` live in
 
 #### Valid path sets
 
-@schema path-set-vector=v1
+@schema path-set-vector@v1
 @cites {
-    #{vector-line=v1, validate-path-sets=v1, path-set=v1},
-    text#text=v1,
+    #{vector-line@v1, validate-path-sets@v1, path-set@v1},
+    text#text@v1,
 }
 
 Group `path-sets` tests `validate-path-sets`. Each line conforms to
@@ -378,23 +378,23 @@ Group `path-sets` tests `validate-path-sets`. Each line conforms to
 | `result` | string | `"valid"` when `input` is a valid `path-set`, `"invalid"` otherwise |
 
 @example Sample lines testing
-[validate-path-sets](sinter:#validate-path-sets=v1) on valid and invalid
-[path sets](sinter:#path-set=v1) ([vector-line](sinter:#vector-line=v1)):
+[validate-path-sets](sinter:#validate-path-sets@v1) on valid and invalid
+[path sets](sinter:#path-set@v1) ([vector-line](sinter:#vector-line@v1)):
 
 ```
-{"form":"#path-set-vector=v1","group":"path-sets","input":["docs/","!docs/old/"],"result":"valid"}
-{"form":"#path-set-vector=v1","group":"path-sets","input":["!docs/"],"note":"no plain member","result":"invalid"}
+{"form":"#path-set-vector@v1","group":"path-sets","input":["docs/","!docs/old/"],"result":"valid"}
+{"form":"#path-set-vector@v1","group":"path-sets","input":["!docs/"],"note":"no plain member","result":"invalid"}
 ```
 
 #### Path-set membership
 
-@schema membership-vector=v1
+@schema membership-vector@v1
 @cites {
     #{
-        vector-line=v1, decide-path-set-membership=v1, path=v1,
-        path-set=v1, path-set-membership=v1,
+        vector-line@v1, decide-path-set-membership@v1, path@v1,
+        path-set@v1, path-set-membership@v1,
     },
-    text#text=v1,
+    text#text@v1,
 }
 
 Group `memberships` tests `decide-path-set-membership`. Each line
@@ -407,19 +407,19 @@ conforms to `vector-line` and omits `needs` and `values`.
 | `result` | string | `"in the set"` when `input.path` is in the set of `input.path-set` (`path-set-membership`), `"not in the set"` otherwise |
 
 @example Sample lines testing
-[decide-path-set-membership](sinter:#decide-path-set-membership=v1) with
-[path-set-membership](sinter:#path-set-membership=v1),
-[path](sinter:#path=v1), and [path-set](sinter:#path-set=v1)
-([vector-line](sinter:#vector-line=v1)):
+[decide-path-set-membership](sinter:#decide-path-set-membership@v1) with
+[path-set-membership](sinter:#path-set-membership@v1),
+[path](sinter:#path@v1), and [path-set](sinter:#path-set@v1)
+([vector-line](sinter:#vector-line@v1)):
 
 ```
-{"form":"#membership-vector=v1","group":"memberships","input":{"path":"docs/a.md","path-set":["docs/","!docs/old/"]},"result":"in the set"}
-{"form":"#membership-vector=v1","group":"memberships","input":{"path":"docs/old/a.md","path-set":["!docs/old/","docs/"]},"result":"not in the set"}
+{"form":"#membership-vector@v1","group":"memberships","input":{"path":"docs/a.md","path-set":["docs/","!docs/old/"]},"result":"in the set"}
+{"form":"#membership-vector@v1","group":"memberships","input":{"path":"docs/old/a.md","path-set":["!docs/old/","docs/"]},"result":"not in the set"}
 ```
 
 ## Safe file reads
 
-@spec file-reads=v1
+@spec file-reads@v1
 
 Reading a file by a valid path inside a directory tree resolves path
 segments from a root directory and decodes a regular file's bytes as
@@ -431,10 +431,10 @@ under varying POSIX permissions and file-system behaviors.
 
 #### Directory
 
-@term directory=v1
+@term directory@v1
 @cites {
     posix/2024,
-    text#{byte-sequence=v1, text=v1, utf-8-encoding=v1},
+    text#{byte-sequence@v1, text@v1, utf-8-encoding@v1},
 }
 
 A **directory** is a file of the POSIX.1-2024 type directory that holds
@@ -457,8 +457,8 @@ directory entry can be a symbolic link.
 
 #### Directory tree
 
-@term directory-tree=v1
-@cites #{directory=v1}
+@term directory-tree@v1
+@cites #{directory@v1}
 
 A **directory tree** is a `directory`—its **root**—together with the
 file of each directory entry of the root and, recursively, the file of
@@ -466,8 +466,8 @@ each directory entry of each directory of the directory tree.
 
 #### File kind
 
-@term file-kind=v1
-@cites {posix/2024, #{directory=v1}, text#byte-sequence=v1}
+@term file-kind@v1
+@cites {posix/2024, #{directory@v1}, text#byte-sequence@v1}
 
 On a POSIX.1-2024 file system, the POSIX.1-2024 file type of each file
 places that file into one of four kinds:
@@ -481,8 +481,8 @@ places that file into one of four kinds:
 
 #### Bytes read from a file
 
-@term read-byte=v1
-@cites {posix/2024, #{directory=v1, file-kind=v1}, text#byte-sequence=v1}
+@term read-byte@v1
+@cites {posix/2024, #{directory@v1, file-kind@v1}, text#byte-sequence@v1}
 
 An **attribute** of a file is a property of that file other than the
 content of a regular file, the directory entries of a `directory`, the
@@ -508,10 +508,10 @@ file.
 
 #### Path resolution
 
-@term path-resolution=v1
+@term path-resolution@v1
 @cites {
-    #{path=v1, directory=v1, directory-tree=v1},
-    text#{byte-sequence=v1, utf-8-encoding=v1},
+    #{path@v1, directory@v1, directory-tree@v1},
+    text#{byte-sequence@v1, utf-8-encoding@v1},
 }
 
 For a valid `path` in a `directory-tree`, **directory 1** is the root of
@@ -536,26 +536,26 @@ file that a path segment of the path names in the directory tree. The
 path in the directory tree.
 
 @example Suppose the root of a
-[directory tree](sinter:#directory-tree=v1) holds only a
-[regular file](sinter:#file-kind=v1) whose
-[directory entry](sinter:#directory=v1) has the entry name `a.md` (the
-[UTF-8 encoding](sinter:text#utf-8-encoding=v1) `0x61 0x2E 0x6D 0x64`).
+[directory tree](sinter:#directory-tree@v1) holds only a
+[regular file](sinter:#file-kind@v1) whose
+[directory entry](sinter:#directory@v1) has the entry name `a.md` (the
+[UTF-8 encoding](sinter:text#utf-8-encoding@v1) `0x61 0x2E 0x6D 0x64`).
 Even on a file system that ignores letter case, the valid
-[path](sinter:#path=v1) `A.md` names no file in the root because the
+[path](sinter:#path@v1) `A.md` names no file in the root because the
 listing of the root holds no entry name equal to `0x41 0x2E 0x6D 0x64`.
 Therefore, the files of the path `A.md` are only the root.
 
 #### File-read result
 
-@atom file-read-result=v1
+@atom file-read-result@v1
 @cites {
     posix/2024,
-    conformance#{input=v1, dependence=v1, resource-limit=v1},
+    conformance#{input@v1, dependence@v1, resource-limit@v1},
     #{
-        path=v1, directory=v1, directory-tree=v1, file-kind=v1,
-        path-resolution=v1,
+        path@v1, directory@v1, directory-tree@v1, file-kind@v1,
+        path-resolution@v1,
     },
-    text#{valid-utf-8=v1, utf-8-text=v1, utf-8-encoding=v1},
+    text#{valid-utf-8@v1, utf-8-text@v1, utf-8-encoding@v1},
 }
 
 For a valid `path` of `m` path segments in a `directory-tree`, the
@@ -610,14 +610,14 @@ entry for path segment `k`, and the result is `"no file"`.
 
 #### Directory tree object
 
-@term directory-tree-object=v1
+@term directory-tree-object@v1
 @cites {
     rfc/8259,
     posix/2024,
-    #{directory=v1, directory-tree=v1, file-kind=v1},
+    #{directory@v1, directory-tree@v1, file-kind@v1},
     text#{
-        byte-sequence=v1, decimal-numeral=v1, hex-digit=v1, text=v1,
-        utf-8-encoding=v1,
+        byte-sequence@v1, decimal-numeral@v1, hex-digit@v1, text@v1,
+        utf-8-encoding@v1,
     },
 }
 
@@ -686,14 +686,14 @@ process) while all of these conditions hold:
 
 ### Reading files
 
-@req read-file=v1
+@req read-file@v1
 @cites {
     conformance#{
-        conforming-program=v1, input=v1, dependence=v1, report=v1,
-        report-missing-parts=v1,
+        conforming-program@v1, input@v1, dependence@v1, report@v1,
+        report-missing-parts@v1,
     },
-    #{path=v1, directory-tree=v1, file-kind=v1, file-read-result=v1},
-    text#text=v1,
+    #{path@v1, directory-tree@v1, file-kind@v1, file-read-result@v1},
+    text#text@v1,
 }
 
 When reading a `text` as a path in a `directory-tree`, a conforming
@@ -710,20 +710,20 @@ program must act as follows:
 - Whenever a file read returns any result other than `"found"`, the
   program must return no file content text.
 
-@example A `"found"` [file-read result](sinter:#file-read-result=v1)
-carries the [regular file](sinter:#file-kind=v1)'s
-[UTF-8 text](sinter:text#utf-8-text=v1) unchanged: bytes
+@example A `"found"` [file-read result](sinter:#file-read-result@v1)
+carries the [regular file](sinter:#file-kind@v1)'s
+[UTF-8 text](sinter:text#utf-8-text@v1) unchanged: bytes
 `0xEF 0xBB 0xBF 0x78` keep the leading U+FEFF, bytes
 `0x61 0x0D 0x0A 0x62` keep the carriage return, and bytes
 `0x65 0xCC 0x81` stay `e` followed by U+0301 rather than U+00E9.
 
 ### Following no symbolic links
 
-@req follow-no-symbolic-links=v1
+@req follow-no-symbolic-links@v1
 @cites {
-    conformance#{conforming-program=v1, safety-obligation=v1},
-    #{directory-tree=v1, file-kind=v1},
-    text#text=v1,
+    conformance#{conforming-program@v1, safety-obligation@v1},
+    #{directory-tree@v1, file-kind@v1},
+    text#text@v1,
 }
 
 When reading a text as a path in a directory tree, a conforming program
@@ -732,14 +732,14 @@ file through a symbolic link's reference.
 
 ### Reading only named files
 
-@req read-only-named-files=v1
+@req read-only-named-files@v1
 @cites {
-    conformance#{conforming-program=v1, safety-obligation=v1},
+    conformance#{conforming-program@v1, safety-obligation@v1},
     #{
-        path=v1, directory=v1, directory-tree=v1, file-kind=v1,
-        read-byte=v1, path-resolution=v1,
+        path@v1, directory@v1, directory-tree@v1, file-kind@v1,
+        read-byte@v1, path-resolution@v1,
     },
-    text#text=v1,
+    text#text@v1,
 }
 
 When reading a valid `path` in a directory tree, a conforming program
@@ -750,11 +750,11 @@ file.
 
 ### Avoiding blocking on special files
 
-@req avoid-blocking-on-special-files=v1
+@req avoid-blocking-on-special-files@v1
 @cites {
-    conformance#{conforming-program=v1, safety-obligation=v1},
-    #{directory-tree=v1, file-kind=v1},
-    text#text=v1,
+    conformance#{conforming-program@v1, safety-obligation@v1},
+    #{directory-tree@v1, file-kind@v1},
+    text#text@v1,
 }
 
 When reading a text as a path in a directory tree, a conforming program
@@ -764,12 +764,12 @@ end of a FIFO special file.
 
 ### Keeping directory trees unchanged
 
-@req keep-directory-trees-unchanged=v1
+@req keep-directory-trees-unchanged@v1
 @cites {
     posix/2024,
-    conformance#{conforming-program=v1, safety-obligation=v1},
-    #{directory-tree=v1},
-    text#text=v1,
+    conformance#{conforming-program@v1, safety-obligation@v1},
+    #{directory-tree@v1},
+    text#text@v1,
 }
 
 When reading a text as a path in a directory tree, a conforming program
@@ -779,12 +779,12 @@ accesses that file, such as an update to the time of last access.
 
 ### Gaining no privileges
 
-@req gain-no-privileges=v1
+@req gain-no-privileges@v1
 @cites {
     posix/2024,
-    conformance#{conforming-program=v1, safety-obligation=v1},
-    #{directory-tree=v1},
-    text#text=v1,
+    conformance#{conforming-program@v1, safety-obligation@v1},
+    #{directory-tree@v1},
+    text#text@v1,
 }
 
 When reading a text as a path in a directory tree, a conforming program
@@ -793,15 +793,15 @@ that its process holds without a change by the program.
 
 ### Test vectors
 
-@schema file-read-vector=v1
+@schema file-read-vector@v1
 @cites {
     posix/2024,
-    conformance#safety-obligation=v1,
+    conformance#safety-obligation@v1,
     #{
-        vector-line=v1, read-file=v1, directory-tree=v1, file-kind=v1,
-        file-read-result=v1, directory-tree-object=v1,
+        vector-line@v1, read-file@v1, directory-tree@v1, file-kind@v1,
+        file-read-result@v1, directory-tree-object@v1,
     },
-    text#{text=v1, valid-utf-8=v1, decimal-numeral=v1},
+    text#{text@v1, valid-utf-8@v1, decimal-numeral@v1},
 }
 
 Group `file-reads` in [files.test-vectors.jsonl](files.test-vectors.jsonl)
@@ -844,26 +844,26 @@ Only these four need names are valid in `needs` for group `file-reads`:
 | `non-utf-8-names` | The file system keeps every non-UTF-8 entry name of `input.tree` byte for byte. | An entry name in `input.tree` is not `valid-utf-8`. |
 | `other-owner` | Each file whose file object sets `owned-by-other` to `true` has a POSIX.1-2024 owner user ID different from the process's effective user ID. | A file object in `input.tree` sets `owned-by-other` to `true`. |
 
-@example Sample lines testing [read-file](sinter:#read-file=v1) with
-[file-read-result](sinter:#file-read-result=v1) and
-[directory-tree-object](sinter:#directory-tree-object=v1)
-([vector-line](sinter:#vector-line=v1)):
+@example Sample lines testing [read-file](sinter:#read-file@v1) with
+[file-read-result](sinter:#file-read-result@v1) and
+[directory-tree-object](sinter:#directory-tree-object@v1)
+([vector-line](sinter:#vector-line@v1)):
 
 ```
-{"form":"#file-read-vector=v1","group":"file-reads","input":{"text":"a.md","tree":{"entries":[{"file":{"content":[{"bytes":"6869","times":1}],"type":"regular file"},"name":"612e6d64"}],"type":"directory"}},"result":"found","values":{"text":[{"text":"hi","times":1}]}}
-{"form":"#file-read-vector=v1","group":"file-reads","input":{"text":"docs/a.md","tree":{"entries":[{"file":{"entries":[{"file":{"content":[{"bytes":"6869","times":1}],"type":"regular file"},"name":"612e6d64"}],"search":false,"type":"directory"},"name":"646f6373"}],"type":"directory"}},"needs":["no-privilege"],"note":"the program has no search permission for directory 2, `docs`","result":"cannot read","values":{}}
+{"form":"#file-read-vector@v1","group":"file-reads","input":{"text":"a.md","tree":{"entries":[{"file":{"content":[{"bytes":"6869","times":1}],"type":"regular file"},"name":"612e6d64"}],"type":"directory"}},"result":"found","values":{"text":[{"text":"hi","times":1}]}}
+{"form":"#file-read-vector@v1","group":"file-reads","input":{"text":"docs/a.md","tree":{"entries":[{"file":{"entries":[{"file":{"content":[{"bytes":"6869","times":1}],"type":"regular file"},"name":"612e6d64"}],"search":false,"type":"directory"},"name":"646f6373"}],"type":"directory"}},"needs":["no-privilege"],"note":"the program has no search permission for directory 2, `docs`","result":"cannot read","values":{}}
 ```
 
 ## Test vectors
 
-@schema vector-line=v1
+@schema vector-line@v1
 @cites {
     rfc/8259,
-    conformance#{design=v1, conforming-program=v1, input=v1},
+    conformance#{design@v1, conforming-program@v1, input@v1},
     text#{
-        canonical-vector-line=v1, byte-sequence=v1, valid-utf-8=v1,
-        utf-8-text=v1, character=v1, text=v1, line=v1,
-        decimal-numeral=v1, code-point-order=v1,
+        canonical-vector-line@v1, byte-sequence@v1, valid-utf-8@v1,
+        utf-8-text@v1, character@v1, text@v1, line@v1,
+        decimal-numeral@v1, code-point-order@v1,
     },
 }
 
