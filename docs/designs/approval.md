@@ -2,10 +2,10 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Approval
-@design approval@v1
+@design approval@r1
 @cites {
-    conformance@v1, text@v1, identifiers@v1, files@v1, data-forms@v1,
-    ontology@v1, object-store@v1, findings@v1, documents@v1, rfc/5234,
+    conformance@r1, text@r1, identifiers@r1, files@r1, data-forms@r1,
+    ontology@r1, object-store@r1, findings@r1, documents@r1, rfc/5234,
     rfc/7405,
 }
 Conforming programs validate and write person judgments in `.sinter/`, determine approval states for declared items from judgments and container conjunction, and return findings for declined or unapproved items.
@@ -26,9 +26,9 @@ which approval findings a program returns.
 
 ### Approval kinds
 
-@schema approval-kinds@v1
+@schema approval-kinds@r1
 @cites ontology#{
-    subject-of-approval@v1, declared-item@v1, person@v1, parameter@v1,
+    subject-of-approval@r1, declared-item@r1, person@r1, parameter@r1,
 }
 
 The `parameter` `approval-kinds` is required and names the kinds of
@@ -45,8 +45,8 @@ person otherwise.
 
 ### Persons
 
-@schema persons@v1
-@cites {ontology#{parameter@v1, person@v1}, text#text@v1}
+@schema persons@r1
+@cites {ontology#{parameter@r1, person@r1}, text#text@r1}
 
 The `parameter` `persons` is optional and supplies a set of `person`s.
 A binding of `persons` meets `persons` when the binding is a finite set
@@ -57,15 +57,15 @@ invalid.
 
 ### Listed persons
 
-@term listed-person@v1
+@term listed-person@r1
 @cites {
     ontology#{
-        parameter@v1, person@v1, judgment@v1, void-statement@v1,
-        object-withdrawal@v1, topic@v1,
+        parameter@r1, person@r1, judgment@r1, void-statement@r1,
+        object-withdrawal@r1, topic@r1,
     },
-    data-forms#json-value@v1,
-    text#text@v1,
-    #persons@v1,
+    data-forms#json-value@r1,
+    text#text@r1,
+    #persons@r1,
 }
 
 The optional `parameter` `persons` names the `person`s whose `judgment`s
@@ -85,7 +85,7 @@ The optional `parameter` `persons` names the `person`s whose `judgment`s
 
 ## Approval and decline judgments
 
-@spec judgments@v1
+@spec judgments@r1
 
 An `"approval"` or `"decline"` statement in `.sinter/` records a
 person's decision on one canonical declared-item object and names any
@@ -95,16 +95,16 @@ earlier judgments that the statement replaces with `revises` edges.
 
 #### Judgment acceptance rule
 
-@atom judgment-acceptance-rule@v1
-@refines object-store#accepted-record@v1
+@atom judgment-acceptance-rule@r1
+@refines object-store#accepted-record@r1
 @cites {
     ontology#{
-        object@v1, object-kind@v1, content-id@v1, declared-item@v1,
-        statement@v1, void-statement@v1, object-withdrawal@v1,
-        edge@v1, tree@v1, parameter@v1,
+        object@r1, object-kind@r1, content-id@r1, declared-item@r1,
+        statement@r1, void-statement@r1, object-withdrawal@r1,
+        edge@r1, tree@r1, parameter@r1,
     },
-    object-store#{tree-object-store@v1, accepted-record@v1},
-    #{persons@v1, listed-person@v1},
+    object-store#{tree-object-store@r1, accepted-record@r1},
+    #{persons@r1, listed-person@r1},
 }
 
 For a `tree` `T` whose `tree-object-store` is valid, a `statement` `E`
@@ -127,13 +127,13 @@ including the base tree of the check when the check compares `T` with a
 base tree.
 
 @example This canonical `"approval"`
-[statement](sinter:ontology#statement@v1) meets its row of
-[object-kind](sinter:ontology#object-kind@v1), names one
-[declared-item](sinter:ontology#declared-item@v1) object by
-[content ID](sinter:ontology#content-id@v1) on its `judges`
-[edge](sinter:ontology#edge@v1), and carries no `revises` edge, so that
-statement is accepted in a [tree](sinter:ontology#tree@v1) whose
-[object store](sinter:object-store#tree-object-store@v1) is valid, even
+[statement](sinter:ontology#statement@r1) meets its row of
+[object-kind](sinter:ontology#object-kind@r1), names one
+[declared-item](sinter:ontology#declared-item@r1) object by
+[content ID](sinter:ontology#content-id@r1) on its `judges`
+[edge](sinter:ontology#edge@r1), and carries no `revises` edge, so that
+statement is accepted in a [tree](sinter:ontology#tree@r1) whose
+[object store](sinter:object-store#tree-object-store@r1) is valid, even
 when that tree does not hold `req:7692c3ad3540bb803c020b3aee66cd88`:
 
 ```json
@@ -142,15 +142,15 @@ when that tree does not hold `req:7692c3ad3540bb803c020b3aee66cd88`:
 
 #### Latest counting judgment
 
-@term latest-judgment@v1
+@term latest-judgment@r1
 @cites {
     ontology#{
-        object@v1, content-id@v1, declared-item@v1, statement@v1,
-        judgment@v1, void-statement@v1, object-withdrawal@v1, topic@v1,
-        edge@v1, tree@v1, parameter@v1,
+        object@r1, content-id@r1, declared-item@r1, statement@r1,
+        judgment@r1, void-statement@r1, object-withdrawal@r1, topic@r1,
+        edge@r1, tree@r1, parameter@r1,
     },
-    object-store#{tree-object-store@v1, accepted-record@v1},
-    #{persons@v1, listed-person@v1, judgment-acceptance-rule@v1},
+    object-store#{tree-object-store@r1, accepted-record@r1},
+    #{persons@r1, listed-person@r1, judgment-acceptance-rule@r1},
 }
 
 For a `tree` `T` whose `tree-object-store` is valid, a `declared-item`
@@ -185,15 +185,15 @@ and are not replaced in `T`.
 
 #### Judgment conflict
 
-@atom judgment-conflict@v1
-@refines ontology#conflict@v1
+@atom judgment-conflict@r1
+@refines ontology#conflict@r1
 @cites {
     ontology#{
-        declared-item@v1, content-id@v1, statement@v1, tree@v1,
-        parameter@v1,
+        declared-item@r1, content-id@r1, statement@r1, tree@r1,
+        parameter@r1,
     },
-    object-store#tree-object-store@v1,
-    #{persons@v1, latest-judgment@v1},
+    object-store#tree-object-store@r1,
+    #{persons@r1, latest-judgment@r1},
 }
 
 For a `tree` `T` whose `tree-object-store` is valid, a `declared-item`
@@ -205,12 +205,12 @@ for `t` in `T` (the latest counting judgments of `t` **conflict** in
 at least one `statement` of kind `"decline"`.
 
 @example Five scenarios for one
-[declared-item](sinter:ontology#declared-item@v1) object `O` under
-[latest-judgment](sinter:#latest-judgment@v1):
+[declared-item](sinter:ontology#declared-item@r1) object `O` under
+[latest-judgment](sinter:#latest-judgment@r1):
 
 1. Two concurrent `"approval"`
-   [judgments](sinter:ontology#judgment@v1) of `O` with no `revises`
-   [edge](sinter:ontology#edge@v1) are both latest counting judgments
+   [judgments](sinter:ontology#judgment@r1) of `O` with no `revises`
+   [edge](sinter:ontology#edge@r1) are both latest counting judgments
    and agree, so no conflict exists.
 2. One `"approval"` judgment `A` of `O` and one `"decline"` judgment `D`
    of `O` with no `revises` edge between them are both latest counting
@@ -219,29 +219,29 @@ at least one `statement` of kind `"decline"`.
 3. Ada writes an `"approval"` judgment of `O`, and Bo writes a second
    `"approval"` judgment of `O` whose `revises` edge names Ada's
    judgment; Bo's judgment is accepted
-   ([judgment-acceptance-rule](sinter:#judgment-acceptance-rule@v1)),
+   ([judgment-acceptance-rule](sinter:#judgment-acceptance-rule@r1)),
    replaces Ada's judgment, and leaves one latest counting `"approval"`.
 4. Ada's `"approval"` `A` replaced Bo's `"decline"` `D`, and Cy writes a
-   [counting void](sinter:ontology#object-withdrawal@v1) `V` withdrawing
+   [counting void](sinter:ontology#object-withdrawal@r1) `V` withdrawing
    `A` (carrying `withdraws` naming `A` and the copied `revises` edge
-   naming `D` per [object-kind](sinter:ontology#object-kind@v1)); `A` is
+   naming `D` per [object-kind](sinter:ontology#object-kind@r1)); `A` is
    withdrawn, `D` stays replaced through `V`'s copied `revises` edge,
    and `O` has zero latest counting judgments.
 5. An `"approval"` whose `by` is outside a valid binding of
-   [persons](sinter:#persons@v1)
-   ([listed-person](sinter:#listed-person@v1)) or that fails
-   [judgment-acceptance-rule](sinter:#judgment-acceptance-rule@v1) does
+   [persons](sinter:#persons@r1)
+   ([listed-person](sinter:#listed-person@r1)) or that fails
+   [judgment-acceptance-rule](sinter:#judgment-acceptance-rule@r1) does
    not count and neither replaces nor conflicts with an earlier counting
    `"decline"` of `O`.
 
 ### Returning judgment acceptance
 
-@req give-judgment-acceptance@v1
+@req give-judgment-acceptance@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    ontology#{statement@v1, tree@v1, parameter@v1},
-    object-store#{tree-object-store@v1, accepted-record@v1},
-    #{persons@v1, judgment-acceptance-rule@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    ontology#{statement@r1, tree@r1, parameter@r1},
+    object-store#{tree-object-store@r1, accepted-record@r1},
+    #{persons@r1, judgment-acceptance-rule@r1},
 }
 
 For a `tree` `T` whose `tree-object-store` is valid, the `parameter`
@@ -261,17 +261,17 @@ invalid, a conforming program must return no acceptance result for `E`
 
 ### Writing approval and decline judgments
 
-@req write-judgments@v1
+@req write-judgments@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
     ontology#{
-        object@v1, object-kind@v1, content-id@v1, statement@v1,
-        judgment@v1, person@v1, subject-of-approval@v1,
-        declared-item@v1, item-name@v1, revised-content@v1, tree@v1,
-        edge@v1, parameter@v1, write-judgments-only-for-persons@v1,
+        object@r1, object-kind@r1, content-id@r1, statement@r1,
+        judgment@r1, person@r1, subject-of-approval@r1,
+        declared-item@r1, item-name@r1, revised-content@r1, tree@r1,
+        edge@r1, parameter@r1, write-judgments-only-for-persons@r1,
     },
-    object-store#{tree-object-store@v1, write-object-files@v1},
-    #{persons@v1, judgment-acceptance-rule@v1, latest-judgment@v1},
+    object-store#{tree-object-store@r1, write-object-files@r1},
+    #{persons@r1, judgment-acceptance-rule@r1, latest-judgment@r1},
 }
 
 For a working `tree` `T` whose `tree-object-store` is valid, the
@@ -308,19 +308,19 @@ statement (`reject-invalid-inputs`).
 
 ### Returning judgment check findings
 
-@req give-judgment-check-findings@v1
+@req give-judgment-check-findings@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
     ontology#{
-        finding-class@v1, statement@v1, judgment@v1, declared-item@v1,
-        content-id@v1, tree@v1, parameter@v1,
+        finding-class@r1, statement@r1, judgment@r1, declared-item@r1,
+        content-id@r1, tree@r1, parameter@r1,
     },
     object-store#{
-        tree-object-store@v1, unaccepted-statement-finding@v1,
-        statement-conflict-finding@v1,
+        tree-object-store@r1, unaccepted-statement-finding@r1,
+        statement-conflict-finding@r1,
     },
     #{
-        persons@v1, judgment-acceptance-rule@v1, judgment-conflict@v1,
+        persons@r1, judgment-acceptance-rule@r1, judgment-conflict@r1,
     },
 }
 
@@ -354,27 +354,27 @@ invalid, a conforming program must return no
 
 Test vectors for `judgments` live in
 [approval.test-vectors.jsonl](approval.test-vectors.jsonl) as a
-[test-vector set](sinter:data-forms#test-vector-set@v1). Neither group
+[test-vector set](sinter:data-forms#test-vector-set@r1). Neither group
 uses `needs`, and neither group uses `result`.
 
 #### Acceptance vectors
 
-@schema acceptance-vector@v1
+@schema acceptance-vector@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#{text@v1, code-point-order@v1},
+    conformance#conforming-program@r1,
+    text#{text@r1, code-point-order@r1},
     data-forms#{
-        group-schema@v1, vector-meaning@v1, line-object@v1,
-        vector-line@v1, canonical-byte-sequence@v1,
+        group-schema@r1, vector-meaning@r1, line-object@r1,
+        vector-line@r1, canonical-byte-sequence@r1,
     },
     ontology#{
-        object@v1, object-kind@v1, content-id@v1, statement@v1,
-        void-statement@v1, parameter@v1, tree@v1,
+        object@r1, object-kind@r1, content-id@r1, statement@r1,
+        void-statement@r1, parameter@r1, tree@r1,
     },
-    object-store#tree-object-store@v1,
+    object-store#tree-object-store@r1,
     #{
-        persons@v1, judgment-acceptance-rule@v1,
-        give-judgment-acceptance@v1,
+        persons@r1, judgment-acceptance-rule@r1,
+        give-judgment-acceptance@r1,
     },
 }
 
@@ -401,39 +401,39 @@ matching element of `values.accepted` is `true`, and `"not accepted"`
 when that element is `false`.
 
 @example Sample lines testing
-[give-judgment-acceptance](sinter:#give-judgment-acceptance@v1) and
-[judgment-acceptance-rule](sinter:#judgment-acceptance-rule@v1) on an
+[give-judgment-acceptance](sinter:#give-judgment-acceptance@r1) and
+[judgment-acceptance-rule](sinter:#judgment-acceptance-rule@r1) on an
 accepted `"approval"` and on an unaccepted `"approval"` whose `revises`
-[edge](sinter:ontology#edge@v1) targets another
-[declared-item](sinter:ontology#declared-item@v1) object
-([vector-line](sinter:data-forms#vector-line@v1)):
+[edge](sinter:ontology#edge@r1) targets another
+[declared-item](sinter:ontology#declared-item@r1) object
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#acceptance-vector@v1","group":"acceptance","input":{"judgments":[{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"}],"kind":"approval","v":1}]},"note":"a first approval with no `revises` edge is accepted","values":{"accepted":[true]}}
-{"form":"#acceptance-vector@v1","group":"acceptance","input":{"judgments":[{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"req:3fc4ccfe745870e2c0d99f71f30ff065"}],"kind":"approval","v":1},{"by":"Bo Chen <bo@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"},{"kind":"revises","to":"approval:78efa0652722999f6fe5fa9f83b40311"}],"kind":"approval","v":1}]},"note":"an approval revising a judgment whose `judges` edge names another declared-item object is not accepted","values":{"accepted":[true,false]}}
+{"form":"#acceptance-vector@r1","group":"acceptance","input":{"judgments":[{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"}],"kind":"approval","v":1}]},"note":"a first approval with no `revises` edge is accepted","values":{"accepted":[true]}}
+{"form":"#acceptance-vector@r1","group":"acceptance","input":{"judgments":[{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"req:3fc4ccfe745870e2c0d99f71f30ff065"}],"kind":"approval","v":1},{"by":"Bo Chen <bo@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"},{"kind":"revises","to":"approval:78efa0652722999f6fe5fa9f83b40311"}],"kind":"approval","v":1}]},"note":"an approval revising a judgment whose `judges` edge names another declared-item object is not accepted","values":{"accepted":[true,false]}}
 ```
 
 #### Statement-check vectors
 
-@schema checks-vector@v1
+@schema checks-vector@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#{text@v1, code-point-order@v1},
+    conformance#conforming-program@r1,
+    text#{text@r1, code-point-order@r1},
     data-forms#{
-        group-schema@v1, vector-meaning@v1, line-object@v1,
-        vector-line@v1, canonical-byte-sequence@v1,
+        group-schema@r1, vector-meaning@r1, line-object@r1,
+        vector-line@r1, canonical-byte-sequence@r1,
     },
     ontology#{
-        object@v1, object-kind@v1, content-id@v1, declared-item@v1,
-        statement@v1, void-statement@v1, parameter@v1, tree@v1,
+        object@r1, object-kind@r1, content-id@r1, declared-item@r1,
+        statement@r1, void-statement@r1, parameter@r1, tree@r1,
     },
     object-store#{
-        tree-object-store@v1, unaccepted-statement-finding@v1,
-        statement-conflict-finding@v1,
+        tree-object-store@r1, unaccepted-statement-finding@r1,
+        statement-conflict-finding@r1,
     },
     #{
-        persons@v1, judgment-acceptance-rule@v1, judgment-conflict@v1,
-        give-judgment-check-findings@v1,
+        persons@r1, judgment-acceptance-rule@r1, judgment-conflict@r1,
+        give-judgment-check-findings@r1,
     },
 }
 
@@ -464,22 +464,22 @@ for `"approval"` and `"decline"` statements of that tree under
 classes for `"approval"` and `"decline"` statements.
 
 @example Sample lines testing
-[give-judgment-check-findings](sinter:#give-judgment-check-findings@v1)
-for [judgment-conflict](sinter:#judgment-conflict@v1)
-([statement-conflict](sinter:object-store#statement-conflict-finding@v1))
+[give-judgment-check-findings](sinter:#give-judgment-check-findings@r1)
+for [judgment-conflict](sinter:#judgment-conflict@r1)
+([statement-conflict](sinter:object-store#statement-conflict-finding@r1))
 and for
-[unaccepted-statement](sinter:object-store#unaccepted-statement-finding@v1)
-under [judgment-acceptance-rule](sinter:#judgment-acceptance-rule@v1)
-([vector-line](sinter:data-forms#vector-line@v1)):
+[unaccepted-statement](sinter:object-store#unaccepted-statement-finding@r1)
+under [judgment-acceptance-rule](sinter:#judgment-acceptance-rule@r1)
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#checks-vector@v1","group":"checks","input":{"judgments":[{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"}],"kind":"approval","v":1},{"by":"Bo Chen <bo@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"}],"kind":"decline","reason":"needs a clearer bound","v":1}]},"note":"an approval and a decline of the same declared-item object give a conflict finding","values":{"conflicts":["req:7692c3ad3540bb803c020b3aee66cd88"],"unaccepted":[]}}
-{"form":"#checks-vector@v1","group":"checks","input":{"judgments":[{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"req:3fc4ccfe745870e2c0d99f71f30ff065"}],"kind":"approval","v":1},{"by":"Bo Chen <bo@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"},{"kind":"revises","to":"approval:78efa0652722999f6fe5fa9f83b40311"}],"kind":"approval","v":1},{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"},{"kind":"revises","to":"approval:00000000000000000000000000000000"}],"kind":"approval","v":1}]},"note":"each unaccepted approval or decline gives an unaccepted-statement finding by its content id","values":{"conflicts":[],"unaccepted":["approval:584ca30c995ecbfda14d3f50100e5fb3","approval:ff5aef1db155e90ce396feab70d39ffd"]}}
+{"form":"#checks-vector@r1","group":"checks","input":{"judgments":[{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"}],"kind":"approval","v":1},{"by":"Bo Chen <bo@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"}],"kind":"decline","reason":"needs a clearer bound","v":1}]},"note":"an approval and a decline of the same declared-item object give a conflict finding","values":{"conflicts":["req:7692c3ad3540bb803c020b3aee66cd88"],"unaccepted":[]}}
+{"form":"#checks-vector@r1","group":"checks","input":{"judgments":[{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"req:3fc4ccfe745870e2c0d99f71f30ff065"}],"kind":"approval","v":1},{"by":"Bo Chen <bo@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"},{"kind":"revises","to":"approval:78efa0652722999f6fe5fa9f83b40311"}],"kind":"approval","v":1},{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"},{"kind":"revises","to":"approval:00000000000000000000000000000000"}],"kind":"approval","v":1}]},"note":"each unaccepted approval or decline gives an unaccepted-statement finding by its content id","values":{"conflicts":[],"unaccepted":["approval:584ca30c995ecbfda14d3f50100e5fb3","approval:ff5aef1db155e90ce396feab70d39ffd"]}}
 ```
 
 ## Approval states
 
-@spec states@v1
+@spec states@r1
 
 Each declared item in a repository tree takes one of three approval
 states: approved, declined, or neither. Judgments of persons decide the
@@ -492,15 +492,15 @@ a `supersedes` edge takes effect and which declared items stay in force.
 
 #### Subject text
 
-@term subject-text@v1
+@term subject-text@r1
 @cites {
     rfc/5234,
     rfc/7405,
-    identifiers#{slug@v1, full-name@v1, kind-word@v1},
+    identifiers#{slug@r1, full-name@r1, kind-word@r1},
     ontology#{
-        subject-of-approval@v1, declared-item@v1, item-name@v1,
+        subject-of-approval@r1, declared-item@r1, item-name@r1,
     },
-    text#{text@v1, production@v1},
+    text#{text@r1, production@r1},
 }
 
 A **subject text** is a `text` that matches the `production`
@@ -532,19 +532,19 @@ kind of subject of approval, followed by `:`, followed by the
 
 #### Subject state
 
-@atom subject-state@v1
-@refines ontology#approval-state@v1
+@atom subject-state@r1
+@refines ontology#approval-state@r1
 @cites {
-    documents#{file-readers@v1, tree-containment@v1},
-    identifiers#external-namespaces@v1,
-    object-store#tree-object-store@v1,
+    documents#{file-readers@r1, tree-containment@r1},
+    identifiers#external-namespaces@r1,
+    object-store#tree-object-store@r1,
     ontology#{
-        subject-of-approval@v1, declared-item@v1, containment@v1,
-        content-id@v1, tree@v1, parameter@v1,
+        subject-of-approval@r1, declared-item@r1, containment@r1,
+        content-id@r1, tree@r1, parameter@r1,
     },
     #{
-        approval-kinds@v1, persons@v1, latest-judgment@v1,
-        judgment-conflict@v1,
+        approval-kinds@r1, persons@r1, latest-judgment@r1,
+        judgment-conflict@r1,
     },
 }
 
@@ -590,19 +590,19 @@ The own approval state of `S` and the declared-item approval state of
 `ontology#approval-state` in `T`.
 
 @example Editing a trailing `@example` block on a
-[declared item](sinter:ontology#declared-item@v1) `billing#limit` leaves
-its [hashed lines](sinter:documents#hashed-line@v1), its canonical
-[object](sinter:documents#canonical-object@v1), and its
-[content hash](sinter:ontology#content-hash@v1) unchanged. Because an
+[declared item](sinter:ontology#declared-item@r1) `billing#limit` leaves
+its [hashed lines](sinter:documents#hashed-line@r1), its canonical
+[object](sinter:documents#canonical-object@r1), and its
+[content hash](sinter:ontology#content-hash@r1) unchanged. Because an
 `"approval"` judgment targets that canonical object by
-[content ID](sinter:ontology#content-id@v1)
-([latest-judgment](sinter:#latest-judgment@v1)), `billing#limit` keeps
+[content ID](sinter:ontology#content-id@r1)
+([latest-judgment](sinter:#latest-judgment@r1)), `billing#limit` keeps
 its `"approved"` state without re-approval.
 
-@example Under [approval-kinds](sinter:#approval-kinds@v1) bound to
+@example Under [approval-kinds](sinter:#approval-kinds@r1) bound to
 `["req", "spec"]`, suppose specification `billing#auth` holds
 requirement `billing#limit`
-([tree-containment](sinter:documents#tree-containment@v1)),
+([tree-containment](sinter:documents#tree-containment@r1)),
 `billing#auth` has a counting `"approval"` judgment, and `billing#limit`
 has a counting `"decline"` judgment. Then `billing#auth` has own
 approval state `"approved"` and declared-item approval state `"neither"`
@@ -611,17 +611,17 @@ own subject of approval is `"declined"`.
 
 #### In-force item
 
-@term in-force-item@v1
+@term in-force-item@r1
 @cites {
-    documents#{file-readers@v1, tree-containment@v1, tree-edge@v1},
-    identifiers#{external-namespaces@v1, status-tag@v1},
-    object-store#tree-object-store@v1,
+    documents#{file-readers@r1, tree-containment@r1, tree-edge@r1},
+    identifiers#{external-namespaces@r1, status-tag@r1},
+    object-store#tree-object-store@r1,
     ontology#{
-        declared-item@v1, containment@v1, retired-item@v1,
-        effective-supersedes-edge@v1, supersedes-edge@v1,
-        approval-state@v1, tree@v1, parameter@v1,
+        declared-item@r1, containment@r1, retired-item@r1,
+        effective-supersedes-edge@r1, supersedes-edge@r1,
+        approval-state@r1, tree@r1, parameter@r1,
     },
-    #{approval-kinds@v1, persons@v1, subject-state@v1},
+    #{approval-kinds@r1, persons@r1, subject-state@r1},
 }
 
 For a `tree` `T` whose object store is valid (`tree-object-store`),
@@ -642,14 +642,14 @@ Otherwise, that declared item is retired under the bindings in `T`.
 
 ### Returning subject states
 
-@req give-subject-states@v1
+@req give-subject-states@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    documents#file-readers@v1,
-    identifiers#external-namespaces@v1,
-    object-store#tree-object-store@v1,
-    ontology#{declared-item@v1, tree@v1, parameter@v1},
-    #{approval-kinds@v1, persons@v1, subject-state@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    documents#file-readers@r1,
+    identifiers#external-namespaces@r1,
+    object-store#tree-object-store@r1,
+    ontology#{declared-item@r1, tree@r1, parameter@r1},
+    #{approval-kinds@r1, persons@r1, subject-state@r1},
 }
 
 For a `tree` `T` whose object store is valid (`tree-object-store`),
@@ -668,26 +668,26 @@ conforming program must return no approval state for `S`
 
 ### Test vectors
 
-@schema states-vector@v1
+@schema states-vector@r1
 @cites {
-    conformance#conforming-program@v1,
+    conformance#conforming-program@r1,
     data-forms#{
-        line-object@v1, canonical-byte-sequence@v1, hash-form@v1,
-        vector-line@v1, test-vector-set@v1, group-schema@v1,
-        vector-meaning@v1,
+        line-object@r1, canonical-byte-sequence@r1, hash-form@r1,
+        vector-line@r1, test-vector-set@r1, group-schema@r1,
+        vector-meaning@r1,
     },
-    documents#file-readers@v1,
-    identifiers#external-namespaces@v1,
-    object-store#tree-object-store@v1,
+    documents#file-readers@r1,
+    identifiers#external-namespaces@r1,
+    object-store#tree-object-store@r1,
     ontology#{
-        subject-of-approval@v1, declared-item@v1, containment@v1,
-        object-kind@v1, content-hash@v1, content-id@v1, tree@v1,
-        statement@v1, void-statement@v1, parameter@v1,
+        subject-of-approval@r1, declared-item@r1, containment@r1,
+        object-kind@r1, content-hash@r1, content-id@r1, tree@r1,
+        statement@r1, void-statement@r1, parameter@r1,
     },
-    text#{text@v1, code-point-order@v1},
+    text#{text@r1, code-point-order@r1},
     #{
-        approval-kinds@v1, persons@v1, subject-text@v1,
-        subject-state@v1, give-subject-states@v1,
+        approval-kinds@r1, persons@r1, subject-text@r1,
+        subject-state@r1, give-subject-states@r1,
     },
 }
 
@@ -724,21 +724,21 @@ under `give-subject-states`, the program returns the string value of
 `result` and no other result.
 
 @example Sample lines testing
-[give-subject-states](sinter:#give-subject-states@v1) for a requirement
+[give-subject-states](sinter:#give-subject-states@r1) for a requirement
 with no judgment, direct approval under the empty binding of
-[approval-kinds](sinter:#approval-kinds@v1), and container conjunction
-on a specification under [subject-state](sinter:#subject-state@v1)
-([vector-line](sinter:data-forms#vector-line@v1)):
+[approval-kinds](sinter:#approval-kinds@r1), and container conjunction
+on a specification under [subject-state](sinter:#subject-state@r1)
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#states-vector@v1","group":"states","input":{"binding":["req","spec"],"hash":"7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed","judgments":[],"subject":"req:billing#limit"},"note":"no judgment","result":"neither"}
-{"form":"#states-vector@v1","group":"states","input":{"binding":[],"hash":"8b5b9db0c13db24256c829aa364aa90c6d2eba318b9232a4ab9313b954d3555f","judgments":[],"subject":"decision:store-ref"},"note":"under the empty binding of `approval-kinds`, every subject is approved directly","result":"approved"}
-{"form":"#states-vector@v1","group":"states","input":{"binding":["req","spec"],"hash":"8b5b9db0c13db24256c829aa364aa90c6d2eba318b9232a4ab9313b954d3555f","held":[{"hash":"7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed","subject":"req:billing#limit"}],"judgments":[{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"spec:8b5b9db0c13db24256c829aa364aa90c"}],"kind":"approval","v":1}],"subject":"spec:billing#auth"},"note":"container conjunction: an approved specification holding an unapproved requirement has state neither","result":"neither"}
+{"form":"#states-vector@r1","group":"states","input":{"binding":["req","spec"],"hash":"7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed","judgments":[],"subject":"req:billing#limit"},"note":"no judgment","result":"neither"}
+{"form":"#states-vector@r1","group":"states","input":{"binding":[],"hash":"8b5b9db0c13db24256c829aa364aa90c6d2eba318b9232a4ab9313b954d3555f","judgments":[],"subject":"decision:store-ref"},"note":"under the empty binding of `approval-kinds`, every subject is approved directly","result":"approved"}
+{"form":"#states-vector@r1","group":"states","input":{"binding":["req","spec"],"hash":"8b5b9db0c13db24256c829aa364aa90c6d2eba318b9232a4ab9313b954d3555f","held":[{"hash":"7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed","subject":"req:billing#limit"}],"judgments":[{"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"spec:8b5b9db0c13db24256c829aa364aa90c"}],"kind":"approval","v":1}],"subject":"spec:billing#auth"},"note":"container conjunction: an approved specification holding an unapproved requirement has state neither","result":"neither"}
 ```
 
 ## Approval findings
 
-@spec findings@v1
+@spec findings@r1
 
 Approval findings tell a team which subjects of approval and which
 `satisfies` and `verifies` edges wait on a person's approval or carry a
@@ -748,20 +748,20 @@ decline.
 
 #### Subject order
 
-@term subject-order@v1
+@term subject-order@r1
 @cites {
-    files#path@v1,
-    text#code-point-order@v1,
-    identifiers#tag-line-text@v1,
+    files#path@r1,
+    text#code-point-order@r1,
+    identifiers#tag-line-text@r1,
     ontology#{
-        subject-of-approval@v1, declared-item@v1, object@v1,
-        content-id@v1, tree@v1,
+        subject-of-approval@r1, declared-item@r1, object@r1,
+        content-id@r1, tree@r1,
     },
     documents#{
-        item-file@v1, origin@v1, origin-position@v1, position-order@v1,
-        slice-location@v1,
+        item-file@r1, origin@r1, origin-position@r1, position-order@r1,
+        slice-location@r1,
     },
-    #subject-text@v1,
+    #subject-text@r1,
 }
 
 One `subject-of-approval` `S1` of a `tree` `T` comes before another
@@ -790,16 +790,16 @@ text of its file (`item-file`).
 
 #### Declined findings
 
-@atom declined-finding@v1
+@atom declined-finding@r1
 @cites {
     ontology#{
-        subject-of-approval@v1, declared-item@v1, containment@v1,
-        tree@v1,
+        subject-of-approval@r1, declared-item@r1, containment@r1,
+        tree@r1,
     },
-    documents#{tree-containment@v1, tree-finding@v1},
+    documents#{tree-containment@r1, tree-finding@r1},
     #{
-        subject-text@v1, subject-state@v1, in-force-item@v1,
-        subject-order@v1,
+        subject-text@r1, subject-state@r1, in-force-item@r1,
+        subject-order@r1,
     },
 }
 
@@ -820,16 +820,16 @@ Its subject is `t`, and its location is the subject location of `t` in
 
 #### Awaiting-approval findings
 
-@atom awaiting-approval-finding@v1
+@atom awaiting-approval-finding@r1
 @cites {
     ontology#{
-        subject-of-approval@v1, declared-item@v1, containment@v1,
-        tree@v1,
+        subject-of-approval@r1, declared-item@r1, containment@r1,
+        tree@r1,
     },
-    documents#{tree-containment@v1, tree-finding@v1},
+    documents#{tree-containment@r1, tree-finding@r1},
     #{
-        approval-kinds@v1, subject-text@v1, subject-state@v1,
-        in-force-item@v1, subject-order@v1,
+        approval-kinds@r1, subject-text@r1, subject-state@r1,
+        in-force-item@r1, subject-order@r1,
     },
 }
 
@@ -851,20 +851,20 @@ Its subject is `t`, and its location is the subject location of `t` in
 
 #### Unapproved-requirement findings
 
-@atom unapproved-req-finding@v1
+@atom unapproved-req-finding@r1
 @cites {
-    identifiers#citation-entry@v1,
+    identifiers#citation-entry@r1,
     ontology#{
-        edge@v1, satisfies-edge@v1, verifies-edge@v1,
-        subject-of-approval@v1, declared-item@v1, containment@v1,
-        test@v1, site@v1, tree@v1,
+        edge@r1, satisfies-edge@r1, verifies-edge@r1,
+        subject-of-approval@r1, declared-item@r1, containment@r1,
+        test@r1, site@r1, tree@r1,
     },
     documents#{
-        tree-containment@v1, tree-edge@v1, origin@v1,
-        origin-position@v1, position-subject@v1,
-        edge-finding-subject@v1, slice-location@v1, tree-finding@v1,
+        tree-containment@r1, tree-edge@r1, origin@r1,
+        origin-position@r1, position-subject@r1,
+        edge-finding-subject@r1, slice-location@r1, tree-finding@r1,
     },
-    #{approval-kinds@v1, subject-state@v1, in-force-item@v1},
+    #{approval-kinds@r1, subject-state@r1, in-force-item@r1},
 }
 
 For a `tree` `T` and bindings as in `in-force-item`, consider each
@@ -899,17 +899,17 @@ For a `tree` `T` and bindings as in `in-force-item`, consider each
 
 ### Returning approval findings
 
-@req give-approval-findings@v1
+@req give-approval-findings@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    identifiers#external-namespaces@v1,
-    ontology#{finding-class@v1, tree@v1, parameter@v1},
-    object-store#tree-object-store@v1,
-    documents#{file-readers@v1, tree-finding@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    identifiers#external-namespaces@r1,
+    ontology#{finding-class@r1, tree@r1, parameter@r1},
+    object-store#tree-object-store@r1,
+    documents#{file-readers@r1, tree-finding@r1},
     #{
-        approval-kinds@v1, persons@v1, in-force-item@v1,
-        declined-finding@v1, awaiting-approval-finding@v1,
-        unapproved-req-finding@v1,
+        approval-kinds@r1, persons@r1, in-force-item@r1,
+        declined-finding@r1, awaiting-approval-finding@r1,
+        unapproved-req-finding@r1,
     },
 }
 
@@ -929,47 +929,47 @@ When the `tree-object-store` of `T` or any binding of `approval-kinds`,
 conforming program must return no finding of the classes `declined`,
 `awaiting-approval`, or `unapproved-req` (`reject-invalid-inputs`).
 
-@example Under [approval-kinds](sinter:#approval-kinds@v1) bound to
+@example Under [approval-kinds](sinter:#approval-kinds@r1) bound to
 `["req", "spec"]`, suppose specification `billing#auth` holds
 requirements `billing#limit` and `billing#fee`
-([tree-containment](sinter:documents#tree-containment@v1)), all three
-items are [in force](sinter:#in-force-item@v1), `billing#auth` and
+([tree-containment](sinter:documents#tree-containment@r1)), all three
+items are [in force](sinter:#in-force-item@r1), `billing#auth` and
 `billing#limit` each have own approval state `"approved"`, and
 `billing#fee` has own approval state `"neither"`
-([subject-state](sinter:#subject-state@v1)). Then
-[awaiting-approval-finding](sinter:#awaiting-approval-finding@v1) fires
+([subject-state](sinter:#subject-state@r1)). Then
+[awaiting-approval-finding](sinter:#awaiting-approval-finding@r1) fires
 only for `req:billing#fee` (not for `spec:billing#auth`, whose own
 approval state is `"approved"`), and
-[unapproved-req-finding](sinter:#unapproved-req-finding@v1) fires on
+[unapproved-req-finding](sinter:#unapproved-req-finding@r1) fires on
 `satisfies` and `verifies` edges to `billing#fee` while leaving edges to
 `billing#limit` clear.
 
 ### Test vectors
 
-@schema findings-vector@v1
+@schema findings-vector@r1
 @cites {
-    conformance#conforming-program@v1,
+    conformance#conforming-program@r1,
     data-forms#{
-        index@v1, group-schema@v1, vector-line@v1, test-vector-set@v1,
-        vector-meaning@v1,
+        index@r1, group-schema@r1, vector-line@r1, test-vector-set@r1,
+        vector-meaning@r1,
     },
-    text#code-point-order@v1,
-    identifiers#external-namespaces@v1,
+    text#code-point-order@r1,
+    identifiers#external-namespaces@r1,
     ontology#{
-        subject-of-approval@v1, declared-item@v1, containment@v1,
-        test@v1, site@v1, tree@v1, edge@v1,
+        subject-of-approval@r1, declared-item@r1, containment@r1,
+        test@r1, site@r1, tree@r1, edge@r1,
     },
-    object-store#tree-object-store@v1,
+    object-store#tree-object-store@r1,
     documents#{
-        file-readers@v1, tree-edge@v1, position-subject@v1,
-        edge-finding-subject@v1, tree-finding@v1,
+        file-readers@r1, tree-edge@r1, position-subject@r1,
+        edge-finding-subject@r1, tree-finding@r1,
     },
-    findings#finding-subject@v1,
+    findings#finding-subject@r1,
     #{
-        approval-kinds@v1, persons@v1, subject-text@v1,
-        subject-state@v1, in-force-item@v1, declined-finding@v1,
-        awaiting-approval-finding@v1, unapproved-req-finding@v1,
-        give-approval-findings@v1,
+        approval-kinds@r1, persons@r1, subject-text@r1,
+        subject-state@r1, in-force-item@r1, declined-finding@r1,
+        awaiting-approval-finding@r1, unapproved-req-finding@r1,
+        give-approval-findings@r1,
     },
 }
 
@@ -1006,15 +1006,15 @@ Each JSON object in `input` and `values` holds only the members listed
 in this table.
 
 @example Sample lines testing
-[give-approval-findings](sinter:#give-approval-findings@v1) under an
-empty [approval-kinds](sinter:#approval-kinds@v1) binding and on an
+[give-approval-findings](sinter:#give-approval-findings@r1) under an
+empty [approval-kinds](sinter:#approval-kinds@r1) binding and on an
 approved specification holding one approved requirement and one
 unapproved sibling
-([awaiting-approval-finding](sinter:#awaiting-approval-finding@v1),
-[unapproved-req-finding](sinter:#unapproved-req-finding@v1),
-[vector-line](sinter:data-forms#vector-line@v1)):
+([awaiting-approval-finding](sinter:#awaiting-approval-finding@r1),
+[unapproved-req-finding](sinter:#unapproved-req-finding@r1),
+[vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#findings-vector@v1","group":"findings","input":{"binding":[],"edges":[{"at":"src/fee.ml@L3C4","cited":1,"fits":true,"kind":"satisfies"}],"subjects":[{"in-force":true,"state":"approved","subject":"req:billing#limit"},{"in-force":true,"state":"approved","subject":"spec:billing#auth"}]},"note":"under the empty binding, every subject is approved directly and nothing waits for a person","values":{"findings":{"awaiting-approval":[],"declined":[],"unapproved-req":[]}}}
-{"form":"#findings-vector@v1","group":"findings","input":{"binding":["req","spec"],"edges":[{"at":"src/limit.ml@L3C4","cited":2,"fits":true,"kind":"satisfies"},{"at":"src/fee.ml@L5C4","cited":3,"fits":true,"kind":"satisfies"}],"subjects":[{"in-force":true,"state":"approved","subject":"spec:billing#auth"},{"in-force":true,"spec":1,"state":"approved","subject":"req:billing#limit"},{"in-force":true,"spec":1,"state":"neither","subject":"req:billing#fee"}]},"note":"an approved specification holding an approved requirement and an unapproved sibling flags only the unapproved sibling, not the specification or the approved sibling","values":{"findings":{"awaiting-approval":["req:billing#fee"],"declined":[],"unapproved-req":["src/fee.ml@L5C4"]}}}
+{"form":"#findings-vector@r1","group":"findings","input":{"binding":[],"edges":[{"at":"src/fee.ml@L3C4","cited":1,"fits":true,"kind":"satisfies"}],"subjects":[{"in-force":true,"state":"approved","subject":"req:billing#limit"},{"in-force":true,"state":"approved","subject":"spec:billing#auth"}]},"note":"under the empty binding, every subject is approved directly and nothing waits for a person","values":{"findings":{"awaiting-approval":[],"declined":[],"unapproved-req":[]}}}
+{"form":"#findings-vector@r1","group":"findings","input":{"binding":["req","spec"],"edges":[{"at":"src/limit.ml@L3C4","cited":2,"fits":true,"kind":"satisfies"},{"at":"src/fee.ml@L5C4","cited":3,"fits":true,"kind":"satisfies"}],"subjects":[{"in-force":true,"state":"approved","subject":"spec:billing#auth"},{"in-force":true,"spec":1,"state":"approved","subject":"req:billing#limit"},{"in-force":true,"spec":1,"state":"neither","subject":"req:billing#fee"}]},"note":"an approved specification holding an approved requirement and an unapproved sibling flags only the unapproved sibling, not the specification or the approved sibling","values":{"findings":{"awaiting-approval":["req:billing#fee"],"declined":[],"unapproved-req":["src/fee.ml@L5C4"]}}}
 ```
