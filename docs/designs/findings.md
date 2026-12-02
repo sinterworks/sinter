@@ -2,10 +2,10 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Findings
-@design findings@v1
+@design findings@r1
 @cites {
-    conformance@v1, text@v1, identifiers@v1, files@v1, data-forms@v1,
-    ontology@v1,
+    conformance@r1, text@r1, identifiers@r1, files@r1, data-forms@r1,
+    ontology@r1,
 }
 Locations identify files and text spans in a tree, and finding reports pair each reported condition with a finding ID and structured parts.
 
@@ -17,7 +17,7 @@ such as a location, a mark, and related messages.
 
 ## Locations and positions
 
-@spec locations@v1
+@spec locations@r1
 
 A location identifies a file in a tree, either as a whole file or as a
 span of text within a UTF-8 file. Line-and-column positions describe
@@ -28,13 +28,13 @@ including boundaries next to line endings and byte order marks.
 
 #### Location
 
-@term location@v1
+@term location@r1
 @cites {
-    files#path@v1,
-    ontology#tree@v1,
+    files#path@r1,
+    ontology#tree@r1,
     text#{
-        text@v1, slice@v1, line@v1, position@v1, span@v1,
-        valid-utf-8@v1, utf-8-text@v1,
+        text@r1, slice@r1, line@r1, position@r1, span@r1,
+        valid-utf-8@r1, utf-8-text@r1,
     },
 }
 
@@ -67,12 +67,12 @@ in that tree whose valid `path` is `p`, whose start position is `s`,
 and for which the position after the location is `a`, when that tree
 has such a location.
 
-@example Start [positions](sinter:text#position@v1) and positions after
-locations for [spans](sinter:text#span@v1) (written as
-[slices](sinter:text#slice@v1) `(from, to)` of the
-[text](sinter:text#text@v1)) across [lines](sinter:text#line@v1), CRLF
+@example Start [positions](sinter:text#position@r1) and positions after
+locations for [spans](sinter:text#span@r1) (written as
+[slices](sinter:text#slice@r1) `(from, to)` of the
+[text](sinter:text#text@r1)) across [lines](sinter:text#line@r1), CRLF
 line endings, trailing line feeds, and a leading
-[byte order mark](sinter:text#body@v1):
+[byte order mark](sinter:text#body@r1):
 
 | text | span slice | start position | position after the location |
 |---|---|---|---|
@@ -85,7 +85,7 @@ line endings, trailing line feeds, and a leading
 
 In `ab`, U+000A, `cd`, the span `(0, 3)` ends after the line ending, so
 the position after the location is line 2, column 1 (whereas the end of
-that [span](sinter:text#span@v1) is line 1, column 3). In `ab`, U+000D,
+that [span](sinter:text#span@r1) is line 1, column 3). In `ab`, U+000D,
 U+000A, `cd`, boundary 3 lies inside the CRLF line ending, so no
 location's span starts or ends at boundary 3; although boundaries 2 and
 3 share line 1, column 3, that position uniquely identifies boundary 2.
@@ -94,11 +94,11 @@ though the text has only one line.
 
 ### Returning location positions
 
-@req give-location-positions@v1
+@req give-location-positions@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#{position@v1, span@v1},
-    #location@v1,
+    conformance#conforming-program@r1,
+    text#{position@r1, span@r1},
+    #location@r1,
 }
 
 For a `location` with a `span`:
@@ -121,14 +121,14 @@ the position after that location.
 
 ### Test vectors
 
-@schema location-position-vector@v1
+@schema location-position-vector@r1
 @cites {
     data-forms#{
-        json-value@v1, vector-line@v1, test-vector-set@v1,
-        group-schema@v1, vector-meaning@v1,
+        json-value@r1, vector-line@r1, test-vector-set@r1,
+        group-schema@r1, vector-meaning@r1,
     },
-    text#{utf-8-text@v1, slice@v1, span@v1, position@v1},
-    #{location@v1, give-location-positions@v1},
+    text#{utf-8-text@r1, slice@r1, span@r1, position@r1},
+    #{location@r1, give-location-positions@r1},
 }
 
 `location-position-vector` is a `group-schema` for group
@@ -156,20 +156,20 @@ representing no line number and no column for either position). Each
 listed in this table.
 
 @example Sample lines testing
-[give-location-positions](sinter:#give-location-positions@v1) for
-[positions](sinter:text#position@v1) of a
-[location](sinter:#location@v1) with a [span](sinter:text#span@v1)
+[give-location-positions](sinter:#give-location-positions@r1) for
+[positions](sinter:text#position@r1) of a
+[location](sinter:#location@r1) with a [span](sinter:text#span@r1)
 and a location without a span
-([vector-line](sinter:data-forms#vector-line@v1)):
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#location-position-vector@v1","group":"location-positions","input":{"span":{"from":0,"to":3},"text":"ab\ncd"},"note":"the span ends right after a line ending, so the position after the location is in column 1 of line 2","values":{"after":{"column":1,"line":2},"start":{"column":1,"line":1}}}
-{"form":"#location-position-vector@v1","group":"location-positions","input":{"text":"abc"},"note":"a location without a span has no start position and no position after it","values":{}}
+{"form":"#location-position-vector@r1","group":"location-positions","input":{"span":{"from":0,"to":3},"text":"ab\ncd"},"note":"the span ends right after a line ending, so the position after the location is in column 1 of line 2","values":{"after":{"column":1,"line":2},"start":{"column":1,"line":1}}}
+{"form":"#location-position-vector@r1","group":"location-positions","input":{"text":"abc"},"note":"a location without a span has no start position and no position after it","values":{}}
 ```
 
 ## Finding reports
 
-@spec finding-reports@v1
+@spec finding-reports@r1
 
 A finding reports one condition in a repository. Each finding has a
 finding class, a subject, and a message. A finding can also have a
@@ -179,8 +179,8 @@ location, a mark, and related messages. A finding ID names a finding.
 
 #### Message
 
-@term message@v1
-@cites text#{character@v1, text@v1}
+@term message@r1
+@cites text#{character@r1, text@r1}
 
 A **message** is a non-empty `text` for people that holds no line feed
 (U+000A) and no carriage return (U+000D). The program that returns a
@@ -188,11 +188,11 @@ message chooses the words of that message.
 
 #### Finding subject
 
-@term finding-subject@v1
+@term finding-subject@r1
 @cites {
-    identifiers#ack-line@v1,
-    text#{character@v1, text@v1, production@v1},
-    ontology#finding-class@v1,
+    identifiers#ack-line@r1,
+    text#{character@r1, text@r1, production@r1},
+    ontology#finding-class@r1,
 }
 
 Each finding has one **subject**: a `text` that names what the finding
@@ -201,11 +201,11 @@ Identifiers, and holds no line feed (U+000A).
 
 #### Finding ID
 
-@term finding-id@v1
+@term finding-id@r1
 @cites {
-    text#text@v1,
-    ontology#{finding-class@v1, tree@v1},
-    #finding-subject@v1,
+    text#text@r1,
+    ontology#{finding-class@r1, tree@r1},
+    #finding-subject@r1,
 }
 
 The **finding ID** of a finding is the `text` formed by `finding:`, the
@@ -220,10 +220,10 @@ equal texts.
 
 #### Related message
 
-@term related-message@v1
+@term related-message@r1
 @cites {
-    ontology#{finding-class@v1, tree@v1},
-    #{location@v1, message@v1},
+    ontology#{finding-class@r1, tree@r1},
+    #{location@r1, message@r1},
 }
 
 A **related message** of a finding is a `message`, alone or paired with
@@ -238,12 +238,12 @@ location in the same tree.
 
 #### Mark
 
-@term mark@v1
+@term mark@r1
 @cites {
-    files#path@v1,
-    text#{slice@v1, line@v1, span@v1},
-    ontology#tree@v1,
-    #{location@v1, message@v1},
+    files#path@r1,
+    text#{slice@r1, line@r1, span@r1},
+    ontology#tree@r1,
+    #{location@r1, message@r1},
 }
 
 Let `S` be a `location` with a `span` in a `tree` `T`, and let `b` be
@@ -260,8 +260,8 @@ Otherwise, let `L` be the line of which `b` is a boundary. A **mark** of
 
 #### Ackable finding
 
-@term ackable-finding@v1
-@cites ontology#{finding-class@v1, person@v1}
+@term ackable-finding@r1
+@cites ontology#{finding-class@r1, person@r1}
 
 A `person` **acknowledges** a finding when that person states that they
 know of the finding and accept that the finding remains. What that
@@ -272,14 +272,14 @@ person can have effect.
 
 #### Finding part
 
-@term finding-part@v1
+@term finding-part@r1
 @cites {
-    files#path@v1,
-    text#{slice@v1, span@v1},
-    ontology#{finding-class@v1, tree@v1},
+    files#path@r1,
+    text#{slice@r1, span@r1},
+    ontology#{finding-class@r1, tree@r1},
     #{
-        location@v1, message@v1, finding-subject@v1,
-        related-message@v1, mark@v1, ackable-finding@v1,
+        location@r1, message@r1, finding-subject@r1,
+        related-message@r1, mark@r1, ackable-finding@r1,
     },
 }
 
@@ -312,32 +312,32 @@ finding:
 | `mark` | its `location` and its `message` |
 | `related-message` | its `message` and, when present, its `location` and that location's `tree` |
 
-@example Suppose a [finding class](sinter:ontology#finding-class@v1)
+@example Suppose a [finding class](sinter:ontology#finding-class@r1)
 `no-test` reports a requirement that no test cites. In a
-[tree](sinter:ontology#tree@v1), line 41 of `docs/designs/billing.md`
-holds `@req due-date@v2`, declaring `billing#due-date`, and no test
+[tree](sinter:ontology#tree@r1), line 41 of `docs/designs/billing.md`
+holds `@req due-date@r2`, declaring `billing#due-date`, and no test
 cites that requirement. Using the start
-[position](sinter:text#position@v1) and the position after the location
-for each [location](sinter:#location@v1), the finding has these parts:
+[position](sinter:text#position@r1) and the position after the location
+for each [location](sinter:#location@r1), the finding has these parts:
 
 | part | value |
 |---|---|
-| [tree](sinter:ontology#tree@v1) | that tree |
-| [finding class](sinter:ontology#finding-class@v1) | `no-test` |
-| [subject](sinter:#finding-subject@v1) | `billing#due-date` |
-| [message](sinter:#message@v1) | `no test cites this requirement` |
-| [location](sinter:#location@v1) | `docs/designs/billing.md`, from line 41, column 1 to line 41, column 17 |
-| [mark](sinter:#mark@v1) | `docs/designs/billing.md`, from line 41, column 6 to line 41, column 14 (`due-date`), with message `cited by no test` |
-| [related messages](sinter:#related-message@v1) | empty set |
-| [ackable](sinter:#ackable-finding@v1) | ackable |
+| [tree](sinter:ontology#tree@r1) | that tree |
+| [finding class](sinter:ontology#finding-class@r1) | `no-test` |
+| [subject](sinter:#finding-subject@r1) | `billing#due-date` |
+| [message](sinter:#message@r1) | `no test cites this requirement` |
+| [location](sinter:#location@r1) | `docs/designs/billing.md`, from line 41, column 1 to line 41, column 17 |
+| [mark](sinter:#mark@r1) | `docs/designs/billing.md`, from line 41, column 6 to line 41, column 14 (`due-date`), with message `cited by no test` |
+| [related messages](sinter:#related-message@r1) | empty set |
+| [ackable](sinter:#ackable-finding@r1) | ackable |
 
 #### Path finding subject
 
-@term path-finding-subject@v1
+@term path-finding-subject@r1
 @cites {
-    files#path@v1,
-    text#{character@v1, text@v1, algorithm@v1},
-    #finding-subject@v1,
+    files#path@r1,
+    text#{character@r1, text@r1, algorithm@r1},
+    #finding-subject@r1,
 }
 
 A valid `path` **needs path encoding** when the valid path holds a line
@@ -359,8 +359,8 @@ steps return.
    6. Append *out* to *s*.
 4. Return *s*.
 
-@example Path-finding subjects of [valid paths](sinter:files#path@v1) as
-[finding subjects](sinter:#finding-subject@v1):
+@example Path-finding subjects of [valid paths](sinter:files#path@r1) as
+[finding subjects](sinter:#finding-subject@r1):
 
 | valid path | path-finding subject |
 |---|---|
@@ -372,11 +372,11 @@ steps return.
 
 ### Returning finding parts
 
-@req give-finding-parts@v1
+@req give-finding-parts@r1
 @cites {
-    conformance#conforming-program@v1,
-    ontology#finding-class@v1,
-    #finding-part@v1,
+    conformance#conforming-program@r1,
+    ontology#finding-class@r1,
+    #finding-part@r1,
 }
 
 When a conforming program returns something as a part (`finding-part`)
@@ -386,12 +386,12 @@ must return nothing as that part of that finding.
 
 ### Returning finding IDs
 
-@req give-finding-ids@v1
+@req give-finding-ids@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#text@v1,
-    ontology#finding-class@v1,
-    #finding-id@v1,
+    conformance#conforming-program@r1,
+    text#text@r1,
+    ontology#finding-class@r1,
+    #finding-id@r1,
 }
 
 When a conforming program returns a `text` as the finding ID of a
@@ -399,11 +399,11 @@ finding, the program must return the `finding-id` of that finding.
 
 ### Returning consistent findings
 
-@req give-consistent-findings@v1
+@req give-consistent-findings@r1
 @cites {
-    conformance#{conforming-program@v1, input@v1},
-    ontology#{finding-class@v1, tree@v1},
-    #{finding-id@v1, finding-part@v1},
+    conformance#{conforming-program@r1, input@r1},
+    ontology#{finding-class@r1, tree@r1},
+    #{finding-id@r1, finding-part@r1},
 }
 
 In one run in which the `input` of a conforming program does not change,
@@ -413,16 +413,16 @@ and that are either both of the same `tree` or both of no tree.
 
 ### Test vectors
 
-@schema finding-id-vector@v1
+@schema finding-id-vector@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#text@v1,
-    ontology#finding-class@v1,
+    conformance#conforming-program@r1,
+    text#text@r1,
+    ontology#finding-class@r1,
     data-forms#{
-        json-value@v1, vector-line@v1, test-vector-set@v1,
-        group-schema@v1, vector-meaning@v1,
+        json-value@r1, vector-line@r1, test-vector-set@r1,
+        group-schema@r1, vector-meaning@r1,
     },
-    #{finding-subject@v1, finding-id@v1, give-finding-ids@v1},
+    #{finding-subject@r1, finding-id@r1, give-finding-ids@r1},
 }
 
 `finding-id-vector` is a `group-schema` for group `finding-ids` in
@@ -439,14 +439,14 @@ this table.
 | `values.finding-id` | string | expected `finding-id` text when a conforming program returns a text as the finding ID of that finding |
 
 @example Sample lines testing
-[give-finding-ids](sinter:#give-finding-ids@v1) with
-[finding-class](sinter:ontology#finding-class@v1),
-[finding-subject](sinter:#finding-subject@v1), and
-[finding-id](sinter:#finding-id@v1)
-([vector-line](sinter:data-forms#vector-line@v1)):
+[give-finding-ids](sinter:#give-finding-ids@r1) with
+[finding-class](sinter:ontology#finding-class@r1),
+[finding-subject](sinter:#finding-subject@r1), and
+[finding-id](sinter:#finding-id@r1)
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#finding-id-vector@v1","group":"finding-ids","input":{"class":"no-test","subject":"billing#due-date"},"values":{"finding-id":"finding:no-test:billing#due-date"}}
-{"form":"#finding-id-vector@v1","group":"finding-ids","input":{"class":"assay/out-of-cone-kill","subject":"billing#limit-amount"},"note":"namespaced extension finding class","values":{"finding-id":"finding:assay/out-of-cone-kill:billing#limit-amount"}}
-{"form":"#finding-id-vector@v1","group":"finding-ids","input":{"class":"a","subject":"b:c"},"note":"a finding class name holds no :, so the first : after finding: ends the finding class name","values":{"finding-id":"finding:a:b:c"}}
+{"form":"#finding-id-vector@r1","group":"finding-ids","input":{"class":"no-test","subject":"billing#due-date"},"values":{"finding-id":"finding:no-test:billing#due-date"}}
+{"form":"#finding-id-vector@r1","group":"finding-ids","input":{"class":"assay/out-of-cone-kill","subject":"billing#limit-amount"},"note":"namespaced extension finding class","values":{"finding-id":"finding:assay/out-of-cone-kill:billing#limit-amount"}}
+{"form":"#finding-id-vector@r1","group":"finding-ids","input":{"class":"a","subject":"b:c"},"note":"a finding class name holds no :, so the first : after finding: ends the finding class name","values":{"finding-id":"finding:a:b:c"}}
 ```
