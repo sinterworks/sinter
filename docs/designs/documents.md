@@ -2,16 +2,16 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Documents
-@design documents@v1
+@design documents@r1
 @cites {
-    conformance@v1,
-    text@v1,
-    identifiers@v1,
-    files@v1,
-    data-forms@v1,
-    ontology@v1,
-    packs@v1,
-    findings@v1,
+    conformance@r1,
+    text@r1,
+    identifiers@r1,
+    files@r1,
+    data-forms@r1,
+    ontology@r1,
+    packs@r1,
+    findings@r1,
     commonmark/0.31.2,
     rfc/5234,
     rfc/7405,
@@ -36,12 +36,12 @@ case-sensitive strings of RFC 7405.
 
 ### File readers
 
-@schema file-readers@v1
+@schema file-readers@r1
 @cites {
-    files#path-set@v1,
-    ontology#parameter@v1,
-    packs#{pack@v1, valid-pack@v1},
-    text#text@v1,
+    files#path-set@r1,
+    ontology#parameter@r1,
+    packs#{pack@r1, valid-pack@r1},
+    text#text@r1,
 }
 
 A binding of the `parameter` `file-readers` is a finite sequence of
@@ -56,13 +56,13 @@ Otherwise, the binding is invalid.
 
 ### Read files
 
-@term read-file@v1
+@term read-file@r1
 @cites {
-    files#{path@v1, path-set@v1, path-set-membership@v1},
-    ontology#{parameter@v1, tree@v1},
-    packs#pack@v1,
-    text#{character@v1, text@v1},
-    #file-readers@v1,
+    files#{path@r1, path-set@r1, path-set-membership@r1},
+    ontology#{parameter@r1, tree@r1},
+    packs#pack@r1,
+    text#{character@r1, text@r1},
+    #file-readers@r1,
 }
 
 This term applies under a valid binding of the `parameter`
@@ -90,13 +90,13 @@ code file).
 
 ### Unreadable files
 
-@term unreadable-file@v1
+@term unreadable-file@r1
 @cites {
-    files#path@v1,
-    ontology#{parameter@v1, tree@v1},
-    packs#{file-parse@v1, parse-result@v1},
-    text#{text@v1, utf-8-text@v1, valid-utf-8@v1},
-    #{file-readers@v1, read-file@v1},
+    files#path@r1,
+    ontology#{parameter@r1, tree@r1},
+    packs#{file-parse@r1, parse-result@r1},
+    text#{text@r1, utf-8-text@r1, valid-utf-8@r1},
+    #{file-readers@r1, read-file@r1},
 }
 
 For a `tree` and a valid binding of the `parameter` `file-readers`, a
@@ -112,11 +112,11 @@ Every other read file of the tree is **readable**.
 
 ### Position subjects
 
-@term position-subject@v1
+@term position-subject@r1
 @cites {
-    files#path@v1,
-    ontology#tree@v1,
-    text#{decimal-numeral@v1, position@v1, text@v1},
+    files#path@r1,
+    ontology#tree@r1,
+    text#{decimal-numeral@r1, position@r1, text@r1},
 }
 
 For a file of a `tree` at valid `path` `p` and a `position` with
@@ -127,8 +127,8 @@ then `@L`, then the `decimal-numeral` of `l`, then `C`, then the
 
 ### Position order
 
-@term position-order@v1
-@cites text#position@v1
+@term position-order@r1
+@cites text#position@r1
 
 A `position` `a` **comes before** a `position` `b` in **position
 order** when either of these conditions holds:
@@ -139,12 +139,12 @@ order** when either of these conditions holds:
 
 ### Slice locations
 
-@term slice-location@v1
+@term slice-location@r1
 @cites {
-    files#path@v1,
-    findings#location@v1,
-    ontology#tree@v1,
-    text#{body@v1, slice@v1, span@v1, utf-8-text@v1, valid-utf-8@v1},
+    files#path@r1,
+    findings#location@r1,
+    ontology#tree@r1,
+    text#{body@r1, slice@r1, span@r1, utf-8-text@r1, valid-utf-8@r1},
 }
 
 For a file of a `tree` at valid `path` `p` whose content is
@@ -156,13 +156,13 @@ with valid path `p` and `span` `r`.
 
 ### Tree findings
 
-@term tree-finding@v1
+@term tree-finding@r1
 @cites {
     findings#{
-        ackable-finding@v1, finding-part@v1, finding-subject@v1,
-        location@v1, mark@v1, message@v1, related-message@v1,
+        ackable-finding@r1, finding-part@r1, finding-subject@r1,
+        location@r1, mark@r1, message@r1, related-message@r1,
     },
-    ontology#{finding-class@v1, tree@v1},
+    ontology#{finding-class@r1, tree@r1},
 }
 
 A **tree finding** of a `tree`, of a `finding-class` name `c`, with a
@@ -181,7 +181,7 @@ location, is a finding with these `finding-part` values:
 
 ## Code files
 
-@spec code-files@v1
+@spec code-files@r1
 
 A code file is parsed with the grammar of its pack into comment,
 definition, decoration, and test nodes. From those parse nodes, a
@@ -194,11 +194,11 @@ tests.
 
 #### Code characters
 
-@term code-character@v1
+@term code-character@r1
 @cites {
-    packs#{comment-node@v1, file-parse@v1, node-slice@v1},
-    text#{body@v1, character@v1, line@v1, slice@v1, text@v1},
-    #{read-file@v1, unreadable-file@v1},
+    packs#{comment-node@r1, file-parse@r1, node-slice@r1},
+    text#{body@r1, character@r1, line@r1, slice@r1, text@r1},
+    #{read-file@r1, unreadable-file@r1},
 }
 
 A **code character** of a readable (`unreadable-file`) code file
@@ -215,8 +215,8 @@ hold:
 
 #### Slice lines
 
-@term slice-line@v1
-@cites text#{line@v1, slice@v1, text@v1}
+@term slice-line@r1
+@cites text#{line@r1, slice@r1, text@r1}
 
 The **slice lines** of a `slice` `r` of a `text`, where `r` has start
 boundary `from_r` and end boundary `to_r`, are these slices of that
@@ -230,14 +230,14 @@ text, ordered by their start boundaries:
 
 #### Comment sequences
 
-@term comment-sequence@v1
+@term comment-sequence@r1
 @cites {
     packs#{
-        comment-node@v1, enclosed-node@v1, file-parse@v1,
-        node-slice@v1, parse-tree-order@v1,
+        comment-node@r1, enclosed-node@r1, file-parse@r1,
+        node-slice@r1, parse-tree-order@r1,
     },
-    text#{character@v1, line@v1, position@v1, slice@v1, text@v1},
-    #{code-character@v1, read-file@v1, unreadable-file@v1},
+    text#{character@r1, line@r1, position@r1, slice@r1, text@r1},
+    #{code-character@r1, read-file@r1, unreadable-file@r1},
 }
 
 This term applies to a readable (`unreadable-file`) code file
@@ -291,14 +291,14 @@ sequence is the last line number of its last comment node.
 
 #### Comment lines
 
-@term comment-line@v1
+@term comment-line@r1
 @cites {
     packs#{
-        comment-node@v1, comment-sigil@v1, node-slice@v1,
-        valid-descriptor@v1, valid-pack@v1,
+        comment-node@r1, comment-sigil@r1, node-slice@r1,
+        valid-descriptor@r1, valid-pack@r1,
     },
-    text#{character@v1, slice@v1, text@v1},
-    #{read-file@v1, slice-line@v1, unreadable-file@v1},
+    text#{character@r1, slice@r1, text@r1},
+    #{read-file@r1, slice-line@r1, unreadable-file@r1},
 }
 
 This term applies to a tagged `comment-node` of a readable
@@ -357,17 +357,17 @@ bare line. From each other bare line, remove all leading spaces
 (U+0020) and tabs (U+0009) from the start of that bare line.
 
 @example With the block pair `/*` and `*/` and the inner sigil `*`
-([comment-sigil](sinter:packs#comment-sigil@v1)), this tagged
-[comment-node](sinter:packs#comment-node@v1) has three
-[slice-line](sinter:#slice-line@v1)s:
+([comment-sigil](sinter:packs#comment-sigil@r1)), this tagged
+[comment-node](sinter:packs#comment-node@r1) has three
+[slice-line](sinter:#slice-line@r1)s:
 
 ```c
-/* @req a@v1
+/* @req a@r1
  * A text.
  */
 ```
 
-Removing `/*` from the first line leaves ` @req a@v1`. Removing the
+Removing `/*` from the first line leaves ` @req a@r1`. Removing the
 leading space and `*` from the second line leaves ` A text.`. Removing
 `*/` from the third line leaves one space (` `), which has no inner
 sigil and is the sole bare line. No bare line contains a character other
@@ -376,17 +376,17 @@ comment line stays a single space.
 
 #### Attachment
 
-@term attachment@v1
+@term attachment@r1
 @cites {
     packs#{
-        comment-node@v1, decoration-node@v1, definition-node@v1,
-        file-parse@v1, node-slice@v1, parse-tree-order@v1,
-        test-node@v1,
+        comment-node@r1, decoration-node@r1, definition-node@r1,
+        file-parse@r1, node-slice@r1, parse-tree-order@r1,
+        test-node@r1,
     },
-    text#{line@v1, position@v1, slice@v1, text@v1},
+    text#{line@r1, position@r1, slice@r1, text@r1},
     #{
-        code-character@v1, comment-sequence@v1, read-file@v1,
-        slice-line@v1, unreadable-file@v1,
+        code-character@r1, comment-sequence@r1, read-file@r1,
+        slice-line@r1, unreadable-file@r1,
     },
 }
 
@@ -423,15 +423,15 @@ A comment sequence that attaches to no attachment target is
 attachment target.
 
 @example When `#[test]` is a
-[decoration-node](sinter:packs#decoration-node@v1) and `fn t() {}` is a
-[test-node](sinter:packs#test-node@v1) (or a
-[definition-node](sinter:packs#definition-node@v1)), both
-[comment-sequence](sinter:#comment-sequence@v1)s attach to `fn t() {}`:
+[decoration-node](sinter:packs#decoration-node@r1) and `fn t() {}` is a
+[test-node](sinter:packs#test-node@r1) (or a
+[definition-node](sinter:packs#definition-node@r1)), both
+[comment-sequence](sinter:#comment-sequence@r1)s attach to `fn t() {}`:
 
 ```rust
-// @verifies x#y@v1
+// @verifies x#y@r1
 #[test]
-// @satisfies a#b@v1
+// @satisfies a#b@r1
 fn t() {}
 ```
 
@@ -440,13 +440,13 @@ the first comment sequence unattached.
 
 #### Tests of a read file
 
-@term file-test@v1
+@term file-test@r1
 @cites {
-    ontology#test@v1,
-    packs#{file-parse@v1, node-slice@v1, test-name@v1, test-node@v1},
+    ontology#test@r1,
+    packs#{file-parse@r1, node-slice@r1, test-name@r1, test-node@r1},
     #{
-        attachment@v1, comment-sequence@v1, read-file@v1,
-        unreadable-file@v1,
+        attachment@r1, comment-sequence@r1, read-file@r1,
+        unreadable-file@r1,
     },
 }
 
@@ -465,17 +465,17 @@ other test:
 
 #### Code hashes
 
-@term code-hash@v1
+@term code-hash@r1
 @cites {
-    data-forms#hash@v1,
-    packs#{comment-node@v1, definition-node@v1, node-slice@v1},
+    data-forms#hash@r1,
+    packs#{comment-node@r1, definition-node@r1, node-slice@r1},
     text#{
-        algorithm@v1, character@v1, line@v1, slice@v1, text@v1,
-        utf-8-encoding@v1,
+        algorithm@r1, character@r1, line@r1, slice@r1, text@r1,
+        utf-8-encoding@r1,
     },
     #{
-        attachment@v1, comment-line@v1, comment-sequence@v1,
-        read-file@v1, slice-line@v1, unreadable-file@v1,
+        attachment@r1, comment-line@r1, comment-sequence@r1,
+        read-file@r1, slice-line@r1, unreadable-file@r1,
     },
 }
 
@@ -527,15 +527,15 @@ Every other comment sequence has no code hash.
 
 ### Computing code hashes and code texts
 
-@req compute-code-hashes@v1
+@req compute-code-hashes@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    identifiers#external-namespaces@v1,
-    ontology#tree@v1,
-    text#slice@v1,
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    identifiers#external-namespaces@r1,
+    ontology#tree@r1,
+    text#slice@r1,
     #{
-        attachment@v1, code-hash@v1, comment-sequence@v1,
-        file-readers@v1, read-file@v1, unreadable-file@v1,
+        attachment@r1, code-hash@r1, comment-sequence@r1,
+        file-readers@r1, read-file@r1, unreadable-file@r1,
     },
 }
 
@@ -554,15 +554,15 @@ program must return no code hash and no code text
 
 ### Returning tests
 
-@req give-tests@v1
+@req give-tests@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    identifiers#external-namespaces@v1,
-    ontology#{test@v1, tree@v1},
-    packs#{node-slice@v1, test-name@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    identifiers#external-namespaces@r1,
+    ontology#{test@r1, tree@r1},
+    packs#{node-slice@r1, test-name@r1},
     #{
-        comment-sequence@v1, file-readers@v1, file-test@v1,
-        read-file@v1, unreadable-file@v1,
+        comment-sequence@r1, file-readers@r1, file-test@r1,
+        read-file@r1, unreadable-file@r1,
     },
 }
 
@@ -579,7 +579,7 @@ program must return no `test` (`reject-invalid-inputs`).
 
 ## Tag extraction
 
-@spec tag-extraction@v1
+@spec tag-extraction@r1
 
 Markdown files and code files supply tag texts, file lines, origins,
 and trailing example blocks from single-file syntax. Findings of three
@@ -590,10 +590,10 @@ that declare nothing.
 
 #### Markdown lines
 
-@term markdown-line@v1
+@term markdown-line@r1
 @cites {
     commonmark/0.31.2,
-    text#{character@v1, text@v1, slice@v1, body@v1},
+    text#{character@r1, text@r1, slice@r1, body@r1},
 }
 
 A **markdown line ending** of a `text` is a `slice` of its `body` that
@@ -619,12 +619,12 @@ to no markdown line and no markdown line ending. The markdown lines of a
 
 #### Front matter and markdown text
 
-@term front-matter@v1
+@term front-matter@r1
 @cites {
     rfc/5234,
-    identifiers#link@v1,
-    text#{character@v1, text@v1, slice@v1, production@v1},
-    #{read-file@v1, unreadable-file@v1, markdown-line@v1},
+    identifiers#link@r1,
+    text#{character@r1, text@r1, slice@r1, production@r1},
+    #{read-file@r1, unreadable-file@r1, markdown-line@r1},
 }
 
 A **front-matter line** is a `markdown-line` whose text matches the
@@ -661,13 +661,13 @@ its markdown text.
 
 #### Markdown sections
 
-@term markdown-section@v1
+@term markdown-section@r1
 @cites {
     commonmark/0.31.2,
-    text#slice@v1,
+    text#slice@r1,
     #{
-        read-file@v1, unreadable-file@v1, markdown-line@v1,
-        front-matter@v1,
+        read-file@r1, unreadable-file@r1, markdown-line@r1,
+        front-matter@r1,
     },
 }
 
@@ -705,12 +705,12 @@ other section has no first paragraph.
 
 #### Markdown list items
 
-@term markdown-list-item@v1
+@term markdown-list-item@r1
 @cites {
     commonmark/0.31.2,
     #{
-        read-file@v1, unreadable-file@v1, markdown-line@v1,
-        front-matter@v1, markdown-section@v1,
+        read-file@r1, unreadable-file@r1, markdown-line@r1,
+        front-matter@r1, markdown-section@r1,
     },
 }
 
@@ -734,15 +734,15 @@ no first paragraph.
 
 #### Paragraph lines
 
-@term paragraph-line@v1
+@term paragraph-line@r1
 @cites {
     rfc/5234,
     rfc/7405,
     commonmark/0.31.2,
-    text#{character@v1, text@v1, slice@v1, production@v1},
+    text#{character@r1, text@r1, slice@r1, production@r1},
     #{
-        read-file@v1, unreadable-file@v1, markdown-line@v1,
-        front-matter@v1, markdown-section@v1, markdown-list-item@v1,
+        read-file@r1, unreadable-file@r1, markdown-line@r1,
+        front-matter@r1, markdown-section@r1, markdown-list-item@r1,
     },
 }
 
@@ -774,14 +774,14 @@ paragraph takes (`markdown-section`), in order:
 
 #### Tag texts
 
-@term tag-text@v1
+@term tag-text@r1
 @cites {
-    packs#comment-node@v1,
-    text#{character@v1, text@v1, slice@v1},
+    packs#comment-node@r1,
+    text#{character@r1, text@r1, slice@r1},
     #{
-        file-readers@v1, read-file@v1, unreadable-file@v1,
-        markdown-section@v1, markdown-list-item@v1, paragraph-line@v1,
-        comment-sequence@v1, comment-line@v1,
+        file-readers@r1, read-file@r1, unreadable-file@r1,
+        markdown-section@r1, markdown-list-item@r1, paragraph-line@r1,
+        comment-sequence@r1, comment-line@r1,
     },
 }
 
@@ -807,38 +807,38 @@ the `k`-th line that the tag text joins. An unreadable file
 (`unreadable-file`) has no tag text.
 
 @example In this Markdown file, only the first paragraph of the
-[section](sinter:#markdown-section@v1) and the first paragraph of the
-[list item](sinter:#markdown-list-item@v1) form tag texts:
+[section](sinter:#markdown-section@r1) and the first paragraph of the
+[list item](sinter:#markdown-list-item@r1) form tag texts:
 
 ```markdown
 # Billing
-@design billing@v1
+@design billing@r1
 Invoices ask a customer to pay.
 
-@req stray@v1
+@req stray@r1
 
-- [x] @req limit@v1
+- [x] @req limit@r1
   Reject amounts over 10,000.
 ```
 
-The first tag text joins `@design billing@v1` and
+The first tag text joins `@design billing@r1` and
 `Invoices ask a customer to pay.`. After
-[paragraph-line](sinter:#paragraph-line@v1) strips the task marker
-`[x] `, the second tag text joins `@req limit@v1` and
-`  Reject amounts over 10,000.`. The second paragraph `@req stray@v1`
+[paragraph-line](sinter:#paragraph-line@r1) strips the task marker
+`[x] `, the second tag text joins `@req limit@r1` and
+`  Reject amounts over 10,000.`. The second paragraph `@req stray@r1`
 forms no tag text.
 
 #### Origins
 
-@term origin@v1
+@term origin@r1
 @cites {
     commonmark/0.31.2,
     identifiers#{
-        link@v1, tag-line@v1, tag-line-text@v1, continuation-line@v1,
-        citation@v1, citation-entry@v1, citation-line@v1, match@v1,
+        link@r1, tag-line@r1, tag-line-text@r1, continuation-line@r1,
+        citation@r1, citation-entry@r1, citation-line@r1, match@r1,
     },
-    text#{character@v1, text@v1, slice@v1, body@v1},
-    #{read-file@v1, unreadable-file@v1, front-matter@v1, tag-text@v1},
+    text#{character@r1, text@r1, slice@r1, body@r1},
+    #{read-file@r1, unreadable-file@r1, front-matter@r1, tag-text@r1},
 }
 
 For a readable file (`read-file`, `unreadable-file`), each character of
@@ -892,13 +892,13 @@ ends at boundary `max`.
 
 #### Origin positions
 
-@term origin-position@v1
+@term origin-position@r1
 @cites {
-    identifiers#{tag-line@v1, tag-line-text@v1},
-    text#{text@v1, slice@v1, position@v1},
+    identifiers#{tag-line@r1, tag-line-text@r1},
+    text#{text@r1, slice@r1, position@r1},
     #{
-        read-file@v1, unreadable-file@v1, front-matter@v1, tag-text@v1,
-        origin@v1,
+        read-file@r1, unreadable-file@r1, front-matter@r1, tag-text@r1,
+        origin@r1,
     },
 }
 
@@ -915,13 +915,13 @@ from which the `@` of that tag line comes.
 
 #### File lines
 
-@term file-line@v1
+@term file-line@r1
 @cites {
-    identifiers#{tag-line@v1, tag-line-text@v1, continuation-line@v1},
-    text#{text@v1, slice@v1},
+    identifiers#{tag-line@r1, tag-line-text@r1, continuation-line@r1},
+    text#{text@r1, slice@r1},
     #{
-        read-file@v1, unreadable-file@v1, markdown-line@v1,
-        front-matter@v1, tag-text@v1, origin@v1,
+        read-file@r1, unreadable-file@r1, markdown-line@r1,
+        front-matter@r1, tag-text@r1, origin@r1,
     },
 }
 
@@ -959,19 +959,19 @@ file lines when none of its file lines belongs to that set.
 
 #### Tree inputs and accepted inputs
 
-@term accepted-input@v1
+@term accepted-input@r1
 @cites {
-    conformance#conforming-program@v1,
+    conformance#conforming-program@r1,
     identifiers#{
-        external-namespaces@v1, citation@v1, continuation-line@v1,
-        line-result@v1, give-line-results@v1, link@v1, link-result@v1,
-        give-link-results@v1,
+        external-namespaces@r1, citation@r1, continuation-line@r1,
+        line-result@r1, give-line-results@r1, link@r1, link-result@r1,
+        give-link-results@r1,
     },
-    ontology#tree@v1,
-    text#text@v1,
+    ontology#tree@r1,
+    text#text@r1,
     #{
-        file-readers@v1, read-file@v1, unreadable-file@v1,
-        front-matter@v1, tag-text@v1,
+        file-readers@r1, read-file@r1, unreadable-file@r1,
+        front-matter@r1, tag-text@r1,
     },
 }
 
@@ -999,18 +999,18 @@ or markdown text contains that input.
 
 #### Raw extents
 
-@term raw-extent@v1
+@term raw-extent@r1
 @cites {
     commonmark/0.31.2,
     identifiers#{
-        tag-line@v1, citation@v1, example-tag@v1, continuation-line@v1,
-        declaration-line@v1, example-line@v1, link@v1,
+        tag-line@r1, citation@r1, example-tag@r1, continuation-line@r1,
+        declaration-line@r1, example-line@r1, link@r1,
     },
-    text#{text@v1, slice@v1},
+    text#{text@r1, slice@r1},
     #{
-        read-file@v1, unreadable-file@v1, markdown-line@v1,
-        markdown-section@v1, markdown-list-item@v1, tag-text@v1,
-        file-line@v1,
+        read-file@r1, unreadable-file@r1, markdown-line@r1,
+        markdown-section@r1, markdown-list-item@r1, tag-text@r1,
+        file-line@r1,
     },
 }
 
@@ -1076,14 +1076,14 @@ extent** of `d` is a set of `file-line` `slice`s of that file:
 
 #### Example blocks
 
-@term example-block@v1
+@term example-block@r1
 @cites {
     commonmark/0.31.2,
-    identifiers#{example-tag@v1, example-line@v1},
+    identifiers#{example-tag@r1, example-line@r1},
     #{
-        read-file@v1, unreadable-file@v1, markdown-line@v1,
-        front-matter@v1, paragraph-line@v1, tag-text@v1, file-line@v1,
-        raw-extent@v1,
+        read-file@r1, unreadable-file@r1, markdown-line@r1,
+        front-matter@r1, paragraph-line@r1, tag-text@r1, file-line@r1,
+        raw-extent@r1,
     },
 }
 
@@ -1112,23 +1112,23 @@ sequence, in `file-line` order of `f`, of `file-line` slices starting at
 `op` such that every line belongs to the own file lines of `d` and no
 line after `op` is an example opener of `d`.
 
-@example In this Markdown file, the [raw extent](sinter:#raw-extent@v1)
-of `r` is removed from the own [file lines](sinter:#file-line@v1) of
+@example In this Markdown file, the [raw extent](sinter:#raw-extent@r1)
+of `r` is removed from the own [file lines](sinter:#file-line@r1) of
 `d`:
 
 ```markdown
 # D
-@design d@v1
+@design d@r1
 Intro.
 
 @example Intro example.
 
 ## R
-@req r@v1
+@req r@r1
 Norm.
 @example
-@req fake@v1
-See [r](sinter:#r@v1).
+@req fake@r1
+See [r](sinter:#r@r1).
 
 ## After
 Trailing.
@@ -1136,23 +1136,23 @@ Trailing.
 
 Example block 1 of `d` stops before `## R` and leaves `## After` outside
 every example block of `d`. Inside example block 1 of `r`, `@req
-fake@v1` is plain example text and declares no item, while
-`[r](sinter:#r@v1)` remains an active
-[inline citation](sinter:identifiers#inline-citation@v1) link input
-([accepted-input](sinter:#accepted-input@v1)).
+fake@r1` is plain example text and declares no item, while
+`[r](sinter:#r@r1)` remains an active
+[inline citation](sinter:identifiers#inline-citation@r1) link input
+([accepted-input](sinter:#accepted-input@r1)).
 
 In a code file whose pack lists `@example` as a
-[foreign tag word](sinter:packs#foreign-tag-word@v1), an `@example` line
+[foreign tag word](sinter:packs#foreign-tag-word@r1), an `@example` line
 in the trailing prose of the tag-text block
-([raw-extent](sinter:#raw-extent@v1)) that contains `@req d#r@v1` opens an
+([raw-extent](sinter:#raw-extent@r1)) that contains `@req d#r@r1` opens an
 example block of that declaration, whereas a standalone `@example`
 comment outside every text declaration, or a JSDoc `@example` after a
 `@param` line that starts a new tag-text block, opens no example block.
 
 #### Edit distance
 
-@term edit-distance@v1
-@cites text#{character@v1, text@v1}
+@term edit-distance@r1
+@cites text#{character@r1, text@r1}
 
 An **edit** of a `text` inserts one `character`, removes one
 `character`, replaces one `character` with another `character`, or swaps
@@ -1163,12 +1163,12 @@ produced by the preceding edits.
 
 #### Findings of the class `parse-error`
 
-@atom parse-error-finding@v1
+@atom parse-error-finding@r1
 @cites {
-    files#path@v1,
-    findings#{location@v1, path-finding-subject@v1},
-    ontology#tree@v1,
-    #{read-file@v1, unreadable-file@v1, tree-finding@v1},
+    files#path@r1,
+    findings#{location@r1, path-finding-subject@r1},
+    ontology#tree@r1,
+    #{read-file@r1, unreadable-file@r1, tree-finding@r1},
 }
 
 A `tree` has one `tree-finding` of the class `parse-error` for each
@@ -1178,18 +1178,18 @@ file's valid `path` alone, with no span.
 
 #### Findings of the class `typo-tag`
 
-@atom typo-tag-finding@v1
+@atom typo-tag-finding@r1
 @cites {
     identifiers#{
-        tag-line@v1, tag-word@v1, sinter-tag-word@v1, tag-line-text@v1,
+        tag-line@r1, tag-word@r1, sinter-tag-word@r1, tag-line-text@r1,
     },
-    ontology#tree@v1,
-    packs#{valid-pack@v1, valid-descriptor@v1, foreign-tag-word@v1},
+    ontology#tree@r1,
+    packs#{valid-pack@r1, valid-descriptor@r1, foreign-tag-word@r1},
     #{
-        read-file@v1, unreadable-file@v1, tag-text@v1, origin@v1,
-        origin-position@v1, file-line@v1, example-block@v1,
-        edit-distance@v1, position-subject@v1, slice-location@v1,
-        tree-finding@v1,
+        read-file@r1, unreadable-file@r1, tag-text@r1, origin@r1,
+        origin-position@r1, file-line@r1, example-block@r1,
+        edit-distance@r1, position-subject@r1, slice-location@r1,
+        tree-finding@r1,
     },
 }
 
@@ -1212,22 +1212,22 @@ of the slice of that `tag-line-text` in the file's text (`origin`).
 
 #### Findings of the class `ignored-tag`
 
-@atom ignored-tag-finding@v1
+@atom ignored-tag-finding@r1
 @cites {
     commonmark/0.31.2,
     identifiers#{
-        tag-line@v1, tag-word@v1, sinter-tag-word@v1, declaration@v1,
-        citation@v1, status-tag@v1, directive@v1, tag-line-text@v1,
-        inline-description@v1, link@v1,
+        tag-line@r1, tag-word@r1, sinter-tag-word@r1, declaration@r1,
+        citation@r1, status-tag@r1, directive@r1, tag-line-text@r1,
+        inline-description@r1, link@r1,
     },
-    ontology#tree@v1,
-    text#{character@v1, text@v1, slice@v1, production@v1},
+    ontology#tree@r1,
+    text#{character@r1, text@r1, slice@r1, production@r1},
     #{
-        read-file@v1, unreadable-file@v1, markdown-line@v1,
-        front-matter@v1, markdown-section@v1, markdown-list-item@v1,
-        paragraph-line@v1, tag-text@v1, origin@v1, origin-position@v1,
-        file-line@v1, example-block@v1, edit-distance@v1,
-        position-subject@v1, slice-location@v1, tree-finding@v1,
+        read-file@r1, unreadable-file@r1, markdown-line@r1,
+        front-matter@r1, markdown-section@r1, markdown-list-item@r1,
+        paragraph-line@r1, tag-text@r1, origin@r1, origin-position@r1,
+        file-line@r1, example-block@r1, edit-distance@r1,
+        position-subject@r1, slice-location@r1, tree-finding@r1,
     },
 }
 
@@ -1297,12 +1297,12 @@ of `C`.
 
 ### Returning read files
 
-@req give-read-files@v1
+@req give-read-files@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    identifiers#external-namespaces@v1,
-    ontology#tree@v1,
-    #{file-readers@v1, read-file@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    identifiers#external-namespaces@r1,
+    ontology#tree@r1,
+    #{file-readers@r1, read-file@r1},
 }
 
 Given a `tree` and valid bindings of `file-readers` and
@@ -1315,14 +1315,14 @@ program must return no read file (`reject-invalid-inputs`).
 
 ### Returning file findings
 
-@req give-file-findings@v1
+@req give-file-findings@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    identifiers#external-namespaces@v1,
-    ontology#{tree@v1, finding-class@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    identifiers#external-namespaces@r1,
+    ontology#{tree@r1, finding-class@r1},
     #{
-        file-readers@v1, tree-finding@v1, parse-error-finding@v1,
-        typo-tag-finding@v1, ignored-tag-finding@v1,
+        file-readers@r1, tree-finding@r1, parse-error-finding@r1,
+        typo-tag-finding@r1, ignored-tag-finding@r1,
     },
 }
 
@@ -1340,7 +1340,7 @@ program must return no finding of any of these three classes
 
 ## Declarations
 
-@spec declarations@v1
+@spec declarations@r1
 
 Declarations in Markdown and code files supply the declared items of a
 tree. Each declared item occupies lines of one file, and lines outside
@@ -1351,13 +1351,13 @@ every declared item and every comment on a test that carry citations or
 
 #### Declared items and files
 
-@term item-file@v1
+@term item-file@r1
 @cites {
-    identifiers#{declaration@v1, label@v1, external-namespaces@v1},
-    ontology#{declared-item@v1, tree@v1, revised-content@v1},
+    identifiers#{declaration@r1, label@r1, external-namespaces@r1},
+    ontology#{declared-item@r1, tree@r1, revised-content@r1},
     #{
-        file-readers@v1, read-file@v1, tag-text@v1, accepted-input@v1,
-        example-block@v1,
+        file-readers@r1, read-file@r1, tag-text@r1, accepted-input@r1,
+        example-block@r1,
     },
 }
 
@@ -1373,16 +1373,16 @@ declaration. The declaration word determines the item's kind
 
 #### Declaration scopes
 
-@term declaration-scope@v1
+@term declaration-scope@r1
 @cites {
-    ontology#{tree@v1, declared-item@v1},
-    text#{text@v1, slice@v1},
-    packs#node-slice@v1,
+    ontology#{tree@r1, declared-item@r1},
+    text#{text@r1, slice@r1},
+    packs#node-slice@r1,
     #{
-        read-file@v1, item-file@v1, raw-extent@v1, file-line@v1,
-        tag-text@v1, comment-sequence@v1, attachment@v1,
-        code-character@v1, markdown-line@v1, markdown-section@v1,
-        markdown-list-item@v1,
+        read-file@r1, item-file@r1, raw-extent@r1, file-line@r1,
+        tag-text@r1, comment-sequence@r1, attachment@r1,
+        code-character@r1, markdown-line@r1, markdown-section@r1,
+        markdown-list-item@r1,
     },
 }
 
@@ -1413,10 +1413,10 @@ of that thing belongs to this set of file lines.
 
 #### Innermost items
 
-@term innermost-item@v1
+@term innermost-item@r1
 @cites {
-    ontology#declared-item@v1,
-    #{file-line@v1, item-file@v1, declaration-scope@v1},
+    ontology#declared-item@r1,
+    #{file-line@r1, item-file@r1, declaration-scope@r1},
 }
 
 Take a thing and a collection of declared items (`item-file`), each
@@ -1433,11 +1433,11 @@ the thing lies.
 
 #### Scope owners of slugs
 
-@term slug-owner@v1
+@term slug-owner@r1
 @cites {
-    identifiers#{slug@v1, target@v1},
-    ontology#{tree@v1, declared-item@v1},
-    #{item-file@v1, declaration-scope@v1},
+    identifiers#{slug@r1, target@r1},
+    ontology#{tree@r1, declared-item@r1},
+    #{item-file@r1, declaration-scope@r1},
 }
 
 In a `tree`, a declared item `S` of the kind `spec` is a **top-level
@@ -1464,17 +1464,17 @@ top-level specification of the tree whose declaration `target` has name
 
 #### Home containers
 
-@term home-container@v1
+@term home-container@r1
 @cites {
     identifiers#{
-        tag-line@v1, tag-line-text@v1, inline-citation@v1, full-name@v1,
-        slug@v1, target@v1, declaration@v1,
+        tag-line@r1, tag-line-text@r1, inline-citation@r1, full-name@r1,
+        slug@r1, target@r1, declaration@r1,
     },
-    ontology#{tree@v1, declared-item@v1},
+    ontology#{tree@r1, declared-item@r1},
     #{
-        read-file@v1, tag-text@v1, file-line@v1, raw-extent@v1,
-        item-file@v1, declaration-scope@v1, innermost-item@v1,
-        slug-owner@v1,
+        read-file@r1, tag-text@r1, file-line@r1, raw-extent@r1,
+        item-file@r1, declaration-scope@r1, innermost-item@r1,
+        slug-owner@r1,
     },
 }
 
@@ -1507,13 +1507,13 @@ by the first matching case:
 
 #### Containment in a tree
 
-@term tree-containment@v1
+@term tree-containment@r1
 @cites {
-    identifiers#{target@v1, full-name@v1, slug@v1, segment@v1},
-    ontology#{tree@v1, containment@v1, declared-item@v1},
+    identifiers#{target@r1, full-name@r1, slug@r1, segment@r1},
+    ontology#{tree@r1, containment@r1, declared-item@r1},
     #{
-        item-file@v1, home-container@v1, declaration-scope@v1,
-        innermost-item@v1, slug-owner@v1,
+        item-file@r1, home-container@r1, declaration-scope@r1,
+        innermost-item@r1, slug-owner@r1,
     },
 }
 
@@ -1549,38 +1549,38 @@ In a `tree`, design containment and specification containment
     `d` lies.
 
 @example In this code file, the
-[comment sequence](sinter:#comment-sequence@v1) containing
-`@spec journal#entry-ids@v2` attaches
-([attachment](sinter:#attachment@v1)) to the module definition:
+[comment sequence](sinter:#comment-sequence@r1) containing
+`@spec journal#entry-ids@r2` attaches
+([attachment](sinter:#attachment@r1)) to the module definition:
 
 ```ocaml
-(* @spec journal#entry-ids@v2
+(* @spec journal#entry-ids@r2
    Each entry of the journal has an id fixed by its bytes. *)
 module Entry_id = struct
-  (* @req id-form@v1
+  (* @req id-form@r1
      An id starts with "e-" and SHA-256 hex digits. *)
   let of_line line = digest line
 end
 ```
 
-The [declaration scope](sinter:#declaration-scope@v1) of
+The [declaration scope](sinter:#declaration-scope@r1) of
 `journal#entry-ids` covers its comment lines and the
-[file lines](sinter:#file-line@v1) inside the module's
-[node slice](sinter:packs#node-slice@v1). When the
-[slug](sinter:identifiers#slug@v1) `journal` has a
-[design](sinter:#slug-owner@v1) in the tree, case 3 of
-[home-container](sinter:#home-container@v1) assigns that design as the
-home container of `@req id-form@v1`. Because `id-form` is a single
-[segment](sinter:identifiers#segment@v1), the requirement belongs to
+[file lines](sinter:#file-line@r1) inside the module's
+[node slice](sinter:packs#node-slice@r1). When the
+[slug](sinter:identifiers#slug@r1) `journal` has a
+[design](sinter:#slug-owner@r1) in the tree, case 3 of
+[home-container](sinter:#home-container@r1) assigns that design as the
+home container of `@req id-form@r1`. Because `id-form` is a single
+[segment](sinter:identifiers#segment@r1), the requirement belongs to
 `journal` and to `journal#entry-ids`, so its resolved
-[item name](sinter:ontology#item-name@v1) is `journal#id-form`.
+[item name](sinter:ontology#item-name@r1) is `journal#id-form`.
 
 #### Extents
 
-@term extent@v1
+@term extent@r1
 @cites {
-    ontology#{tree@v1, containment@v1, declared-item@v1},
-    #{item-file@v1, raw-extent@v1, file-line@v1, tree-containment@v1},
+    ontology#{tree@r1, containment@r1, declared-item@r1},
+    #{item-file@r1, raw-extent@r1, file-line@r1, tree-containment@r1},
 }
 
 The **extent** of a declared item `d` of a `tree` is the set of these
@@ -1595,12 +1595,12 @@ The **extent** of a declared item `d` of a `tree` is the set of these
 
 #### Hashed lines
 
-@term hashed-line@v1
+@term hashed-line@r1
 @cites {
-    ontology#{tree@v1, declared-item@v1, containment@v1},
+    ontology#{tree@r1, declared-item@r1, containment@r1},
     #{
-        item-file@v1, extent@v1, tree-containment@v1, file-line@v1,
-        example-block@v1,
+        item-file@r1, extent@r1, tree-containment@r1, file-line@r1,
+        example-block@r1,
     },
 }
 
@@ -1616,18 +1616,18 @@ The **hashed lines** of a declared item `d` of a `tree` are these
   `file-line` of each `example-block` of `d`.
 
 @example In this Markdown file, `d` holds `d#r1` under
-[tree containment](sinter:#tree-containment@v1) and both items carry
-trailing [example blocks](sinter:#example-block@v1):
+[tree containment](sinter:#tree-containment@r1) and both items carry
+trailing [example blocks](sinter:#example-block@r1):
 
 ```markdown
 # D
-@design d@v1
+@design d@r1
 Intro.
 
 @example Design intro example.
 
 ## R1
-@req r1@v1
+@req r1@r1
 Must hold.
 
 @example Requirement example.
@@ -1636,21 +1636,21 @@ Must hold.
 Trailing under D.
 ```
 
-The [extent](sinter:#extent@v1) of `d` spans all fourteen lines,
+The [extent](sinter:#extent@r1) of `d` spans all fourteen lines,
 including both example blocks and `d#r1`. The hashed lines of `d`
 exclude the design's intro example block and the entire extent of
-`d#r1`, keeping `# D`, `@design d@v1`, `Intro.`, `## After`, and
+`d#r1`, keeping `# D`, `@design d@r1`, `Intro.`, `## After`, and
 `Trailing under D.` (with separating blank lines). The extent of `d#r1`
 spans `## R1` through `@example Requirement example.`, whereas the
 hashed lines of `d#r1` exclude `@example Requirement example.`.
 
 #### Sets of names
 
-@term name-set@v1
+@term name-set@r1
 @cites {
-    identifiers#slug@v1,
-    ontology#{tree@v1, item-name@v1, declared-item@v1},
-    #{item-file@v1, slug-owner@v1, tree-containment@v1},
+    identifiers#slug@r1,
+    ontology#{tree@r1, item-name@r1, declared-item@r1},
+    #{item-file@r1, slug-owner@r1, tree-containment@r1},
 }
 
 The **sets of names** of a `tree` consist of:
@@ -1672,19 +1672,19 @@ The **sets of names** of a `tree` consist of:
 
 #### Sites
 
-@term tree-site@v1
+@term tree-site@r1
 @cites {
     identifiers#{
-        tag-line@v1, tag-line-text@v1, citation@v1, inline-citation@v1,
-        directive@v1,
+        tag-line@r1, tag-line-text@r1, citation@r1, inline-citation@r1,
+        directive@r1,
     },
-    packs#{comment-node@v1, node-slice@v1},
-    ontology#{tree@v1, site@v1, test@v1},
-    text#{text@v1, line@v1, slice@v1},
+    packs#{comment-node@r1, node-slice@r1},
+    ontology#{tree@r1, site@r1, test@r1},
+    text#{text@r1, line@r1, slice@r1},
     #{
-        read-file@v1, unreadable-file@v1, tag-text@v1, front-matter@v1,
-        markdown-section@v1, markdown-line@v1, comment-sequence@v1,
-        file-test@v1, file-line@v1, extent@v1, item-file@v1,
+        read-file@r1, unreadable-file@r1, tag-text@r1, front-matter@r1,
+        markdown-section@r1, markdown-line@r1, comment-sequence@r1,
+        file-test@r1, file-line@r1, extent@r1, item-file@r1,
     },
 }
 
@@ -1737,18 +1737,18 @@ that thing belongs to that site.
 
 #### Parts of declared items
 
-@term item-part@v1
+@term item-part@r1
 @cites {
-    identifiers#{tag-line@v1, tag-line-text@v1, inline-citation@v1},
-    text#slice@v1,
-    packs#node-slice@v1,
+    identifiers#{tag-line@r1, tag-line-text@r1, inline-citation@r1},
+    text#slice@r1,
+    packs#node-slice@r1,
     ontology#{
-        tree@v1, edge-source@v1, declared-item@v1, test@v1, site@v1,
+        tree@r1, edge-source@r1, declared-item@r1, test@r1, site@r1,
     },
     #{
-        item-file@v1, extent@v1, example-block@v1, innermost-item@v1,
-        file-line@v1, file-test@v1, comment-sequence@v1, tag-text@v1,
-        markdown-line@v1, tree-site@v1,
+        item-file@r1, extent@r1, example-block@r1, innermost-item@r1,
+        file-line@r1, file-test@r1, comment-sequence@r1, tag-text@r1,
+        markdown-line@r1, tree-site@r1,
     },
 }
 
@@ -1785,19 +1785,19 @@ matching target:
 
 ### Returning declared items and extents
 
-@req give-declared-items@v1
+@req give-declared-items@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        read-defined-encodings@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        read-defined-encodings@r1,
     },
-    identifiers#{external-namespaces@v1, label@v1, tag-line-text@v1},
+    identifiers#{external-namespaces@r1, label@r1, tag-line-text@r1},
     ontology#{
-        tree@v1, declared-item@v1, item-name@v1, revised-content@v1,
+        tree@r1, declared-item@r1, item-name@r1, revised-content@r1,
     },
     #{
-        file-readers@v1, item-file@v1, tree-containment@v1,
-        origin-position@v1, extent@v1, file-line@v1,
+        file-readers@r1, item-file@r1, tree-containment@r1,
+        origin-position@r1, extent@r1, file-line@r1,
     },
 }
 
@@ -1820,12 +1820,12 @@ program must withhold all declared items and extents
 
 ### Returning containment
 
-@req give-containment@v1
+@req give-containment@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    identifiers#external-namespaces@v1,
-    ontology#{tree@v1, declared-item@v1, containment@v1},
-    #{file-readers@v1, tree-containment@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    identifiers#external-namespaces@r1,
+    ontology#{tree@r1, declared-item@r1, containment@r1},
+    #{file-readers@r1, tree-containment@r1},
 }
 
 Given a `tree` and valid bindings of `file-readers` and
@@ -1840,12 +1840,12 @@ invalid, the conforming program must withhold all containment results
 
 ### Returning sites
 
-@req give-sites@v1
+@req give-sites@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    identifiers#external-namespaces@v1,
-    ontology#{tree@v1, site@v1},
-    #{file-readers@v1, read-file@v1, file-line@v1, tree-site@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    identifiers#external-namespaces@r1,
+    ontology#{tree@r1, site@r1},
+    #{file-readers@r1, read-file@r1, file-line@r1, tree-site@r1},
 }
 
 A conforming program (`conforming-program`) must return each site
@@ -1856,17 +1856,17 @@ a conforming program must withhold all sites (`reject-invalid-inputs`).
 
 ### Returning status-tag sources
 
-@req give-status-tag-items@v1
+@req give-status-tag-items@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
     identifiers#{
-        external-namespaces@v1, status-tag@v1, tag-line-text@v1,
+        external-namespaces@r1, status-tag@r1, tag-line-text@r1,
     },
-    ontology#{tree@v1, edge-source@v1},
+    ontology#{tree@r1, edge-source@r1},
     #{
-        file-readers@v1, read-file@v1, accepted-input@v1,
-        example-block@v1, origin-position@v1, item-part@v1,
-        tree-site@v1, file-test@v1,
+        file-readers@r1, read-file@r1, accepted-input@r1,
+        example-block@r1, origin-position@r1, item-part@r1,
+        tree-site@r1, file-test@r1,
     },
 }
 
@@ -1882,7 +1882,7 @@ invalid, a conforming program must withhold all status-tag results
 
 ## Canonical objects
 
-@spec canonical-objects@v1
+@spec canonical-objects@r1
 
 Each declared item and example block of a tree maps to a deterministic
 canonical JSON object with a content hash and content ID. Declared items
@@ -1894,17 +1894,17 @@ computed identity objects (`"pin"`, `"name"`, and `"ext"`).
 
 #### Normalized inline text
 
-@term normalized-inline-text@v1
+@term normalized-inline-text@r1
 @cites {
     commonmark/0.31.2,
     identifiers#{
-        external-namespaces@v1, link@v1, destination@v1,
-        inline-citation@v1, link-text@v1, plain-string-content@v1,
-        link-result@v1,
+        external-namespaces@r1, link@r1, destination@r1,
+        inline-citation@r1, link-text@r1, plain-string-content@r1,
+        link-result@r1,
     },
-    ontology#content-id@v1,
-    text#{character@v1, text@v1, algorithm@v1},
-    #{markdown-line@v1, accepted-input@v1},
+    ontology#content-id@r1,
+    text#{character@r1, text@r1, algorithm@r1},
+    #{markdown-line@r1, accepted-input@r1},
 }
 
 This term is for a valid binding of `external-namespaces`
@@ -2022,26 +2022,26 @@ target mapping *m* is the text that these steps return.
 
 #### Normalized lines
 
-@term normalized-line@v1
+@term normalized-line@r1
 @cites {
     commonmark/0.31.2,
     rfc/5234,
     identifiers#{
-        external-namespaces@v1, tag-line@v1, declaration@v1,
-        citation@v1, status-tag@v1, directive@v1, continuation-line@v1,
-        tag-line-text@v1, inline-description@v1, link-text@v1,
+        external-namespaces@r1, tag-line@r1, declaration@r1,
+        citation@r1, status-tag@r1, directive@r1, continuation-line@r1,
+        tag-line-text@r1, inline-description@r1, link-text@r1,
     },
-    ontology#{tree@v1, declared-item@v1},
+    ontology#{tree@r1, declared-item@r1},
     text#{
-        character@v1, text@v1, slice@v1, production@v1,
-        decimal-numeral@v1, algorithm@v1,
+        character@r1, text@r1, slice@r1, production@r1,
+        decimal-numeral@r1, algorithm@r1,
     },
     #{
-        file-readers@v1, read-file@v1, unreadable-file@v1,
-        comment-line@v1, markdown-line@v1, front-matter@v1,
-        markdown-section@v1, markdown-list-item@v1, paragraph-line@v1,
-        tag-text@v1, file-line@v1, accepted-input@v1, example-block@v1,
-        item-file@v1, hashed-line@v1, normalized-inline-text@v1,
+        file-readers@r1, read-file@r1, unreadable-file@r1,
+        comment-line@r1, markdown-line@r1, front-matter@r1,
+        markdown-section@r1, markdown-list-item@r1, paragraph-line@r1,
+        tag-text@r1, file-line@r1, accepted-input@r1, example-block@r1,
+        item-file@r1, hashed-line@r1, normalized-inline-text@r1,
     },
 }
 
@@ -2510,7 +2510,7 @@ under target mapping *m* is the text that these steps return.
     2. Append a line feed (U+000A) to *out*.
 12. Return *out*.
 
-@example Under a level-1 design heading (`# Q` and `@design qa@v1`), the
+@example Under a level-1 design heading (`# Q` and `@design qa@r1`), the
 two Markdown blocks
 
 ```markdown
@@ -2524,7 +2524,7 @@ two.
 ```
 
 produce the normalized text (using prefixes and
-[normalized inline text](sinter:#normalized-inline-text@v1) braced
+[normalized inline text](sinter:#normalized-inline-text@r1) braced
 forms):
 
 ```text
@@ -2535,20 +2535,20 @@ code json:
 
 #### Canonical targets
 
-@term canonical-target@v1
+@term canonical-target@r1
 @cites {
     identifiers#{
-        citation@v1, citation-entry@v1, inline-citation@v1,
-        external-id@v1, external-target@v1, label@v1,
-        canonical-entry@v1,
+        citation@r1, citation-entry@r1, inline-citation@r1,
+        external-id@r1, external-target@r1, label@r1,
+        canonical-entry@r1,
     },
     ontology#{
-        tree@v1, object-kind@v1, content-id@v1,
-        computed-identity@v1, declared-item@v1, item-name@v1,
+        tree@r1, object-kind@r1, content-id@r1,
+        computed-identity@r1, declared-item@r1, item-name@r1,
     },
     #{
-        accepted-input@v1, item-file@v1, home-container@v1,
-        normalized-inline-text@v1,
+        accepted-input@r1, item-file@r1, home-container@r1,
+        normalized-inline-text@r1,
     },
 }
 
@@ -2583,28 +2583,28 @@ accepted `inline-citation` with `home-container` *h* (or none):
 
 #### Canonical objects of a tree
 
-@term canonical-object@v1
+@term canonical-object@r1
 @cites {
-    conformance#encoding@v1,
+    conformance#encoding@r1,
     data-forms#{
-        line-object@v1, canonical-form@v1, canonical-byte-sequence@v1,
+        line-object@r1, canonical-form@r1, canonical-byte-sequence@r1,
     },
     identifiers#{
-        citation-entry@v1, inline-citation@v1, status-tag@v1,
-        external-namespaces@v1,
+        citation-entry@r1, inline-citation@r1, status-tag@r1,
+        external-namespaces@r1,
     },
     ontology#{
-        tree@v1, encoding@v1, object@v1, object-kind@v1,
-        content-hash@v1, content-id@v1, computed-identity@v1,
-        declared-item@v1, item-name@v1, revised-content@v1, edge@v1,
+        tree@r1, encoding@r1, object@r1, object-kind@r1,
+        content-hash@r1, content-id@r1, computed-identity@r1,
+        declared-item@r1, item-name@r1, revised-content@r1, edge@r1,
     },
-    text#code-point-order@v1,
+    text#code-point-order@r1,
     #{
-        file-readers@v1, read-file@v1, accepted-input@v1,
-        example-block@v1, item-file@v1, home-container@v1,
-        tree-containment@v1, hashed-line@v1, item-part@v1,
-        normalized-inline-text@v1, normalized-line@v1,
-        canonical-target@v1,
+        file-readers@r1, read-file@r1, accepted-input@r1,
+        example-block@r1, item-file@r1, home-container@r1,
+        tree-containment@r1, hashed-line@r1, item-part@r1,
+        normalized-inline-text@r1, normalized-line@r1,
+        canonical-target@r1,
     },
 }
 
@@ -2675,55 +2675,55 @@ The `content-hash` and `content-id` of every canonical object follow
 `canonical-byte-sequence`.
 
 @example For this Markdown design with a requirement and a trailing
-[example block](sinter:#example-block@v1):
+[example block](sinter:#example-block@r1):
 
 ```markdown
 # D
-@design d@v1
+@design d@r1
 
 ## R1
-@req r1@v1
+@req r1@r1
 Norm.
 
-@example Uses [r1](sinter:#r1@v1) and [missing](sinter:#nope@v1).
+@example Uses [r1](sinter:#r1@r1) and [missing](sinter:#nope@r1).
 ```
 
 The parent requirement `d#r1` excludes the `@example` block from its
-[hashed lines](sinter:#hashed-line@v1) and `edges`, producing
-`req:9859c32159a091e78fb70cc00a397214`:
+[hashed lines](sinter:#hashed-line@r1) and `edges`, producing
+`req:35cebe414f86a9701447e1818f52b009`:
 
 ```json
-{"edges":[{"kind":"about","to":"name:1e78c58765669d51857b196ddab3a206"}],"kind":"req","label":"v1","name":"d#r1","text":"paragraph: Norm.\n","v":1}
+{"edges":[{"kind":"about","to":"name:1e78c58765669d51857b196ddab3a206"}],"kind":"req","label":"r1","name":"d#r1","text":"paragraph: Norm.\n","v":1}
 ```
 
 Its 1-based `example` object
-(`example:b2fb26c46073e8fea2f02fa21faed8be`) has its own
-[normalized lines](sinter:#normalized-line@v1) and resolves both inline
+(`example:414b23ecdbfcf4ca9c1d086448fa12cc`) has its own
+[normalized lines](sinter:#normalized-line@r1) and resolves both inline
 citations locally through
-[canonical-target](sinter:#canonical-target@v1) (`#r1@v1` yields the
-`"pin"` object with `"target-kind":"req"`, while `#nope@v1` yields the
+[canonical-target](sinter:#canonical-target@r1) (`#r1@r1` yields the
+`"pin"` object with `"target-kind":"req"`, while `#nope@r1` yields the
 `"pin"` object without `"target-kind"`):
 
 ```json
-{"edges":[{"kind":"about","to":"name:1e78c58765669d51857b196ddab3a206"},{"kind":"cites","to":"pin:8bed936e642cb66bb5524946ee6de9f1"},{"kind":"cites","to":"pin:f4d2ccd399516b5e635b5d4fbef36c7b"}],"index":1,"kind":"example","text":"paragraph: Uses {link{r1}{sinter:pin:8bed936e642cb66bb5524946ee6de9f1}} and {link{missing}{sinter:pin:f4d2ccd399516b5e635b5d4fbef36c7b}}.\n","v":1}
+{"edges":[{"kind":"about","to":"name:1e78c58765669d51857b196ddab3a206"},{"kind":"cites","to":"pin:8b1b22067c884a86ccd145270c4e5c7f"},{"kind":"cites","to":"pin:cd235a8da07db0a510526113df731f65"}],"index":1,"kind":"example","text":"paragraph: Uses {link{r1}{sinter:pin:8b1b22067c884a86ccd145270c4e5c7f}} and {link{missing}{sinter:pin:cd235a8da07db0a510526113df731f65}}.\n","v":1}
 ```
 
 ### Returning canonical objects
 
-@req give-canonical-objects@v1
+@req give-canonical-objects@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        give-results-over-canonical-objects@v1,
-        read-defined-encodings@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        give-results-over-canonical-objects@r1,
+        read-defined-encodings@r1,
     },
-    identifiers#external-namespaces@v1,
+    identifiers#external-namespaces@r1,
     ontology#{
-        tree@v1, declared-item@v1, object@v1, content-hash@v1,
-        content-id@v1,
+        tree@r1, declared-item@r1, object@r1, content-hash@r1,
+        content-id@r1,
     },
     #{
-        file-readers@v1, example-block@v1, canonical-object@v1,
+        file-readers@r1, example-block@r1, canonical-object@r1,
     },
 }
 
@@ -2746,7 +2746,7 @@ program must return no canonical object, content hash, or content ID
 
 ## Edges, extern directives, and tree findings
 
-@spec edges-and-findings@v1
+@spec edges-and-findings@r1
 
 Citation edges link declared items, examples, tests, and sites across
 files, while `@extern` directives connect designs and top-level
@@ -2758,19 +2758,19 @@ declarations, and extern mismatches.
 
 #### Tree edges
 
-@term tree-edge@v1
+@term tree-edge@r1
 @cites {
     identifiers#{
-        citation@v1, citation-entry@v1, inline-citation@v1,
-        external-id@v1, external-namespaces@v1,
+        citation@r1, citation-entry@r1, inline-citation@r1,
+        external-id@r1, external-namespaces@r1,
     },
     ontology#{
-        edge@v1, edge-source@v1, tree@v1, declared-item@v1,
-        item-name@v1, computed-identity@v1, external-item@v1,
+        edge@r1, edge-source@r1, tree@r1, declared-item@r1,
+        item-name@r1, computed-identity@r1, external-item@r1,
     },
     #{
-        accepted-input@v1, example-block@v1, canonical-target@v1,
-        item-part@v1,
+        accepted-input@r1, example-block@r1, canonical-target@r1,
+        item-part@r1,
     },
 }
 
@@ -2805,16 +2805,16 @@ none when they produce no item):
 
 #### Extern directives
 
-@term extern-directive@v1
+@term extern-directive@r1
 @cites {
     identifiers#{
-        extern-line@v1, directive@v1, kind-word@v1, part-name@v1,
-        match@v1,
+        extern-line@r1, directive@r1, kind-word@r1, part-name@r1,
+        match@r1,
     },
-    ontology#{declared-item@v1, containment@v1, item-name@v1},
+    ontology#{declared-item@r1, containment@r1, item-name@r1},
     #{
-        accepted-input@v1, example-block@v1, tag-text@v1, item-file@v1,
-        slug-owner@v1, item-part@v1, tree-containment@v1,
+        accepted-input@r1, example-block@r1, tag-text@r1, item-file@r1,
+        slug-owner@r1, item-part@r1, tree-containment@r1,
     },
 }
 
@@ -2849,15 +2849,15 @@ file (`item-file`) is not the file of `S`.
 
 #### Edge finding subjects
 
-@term edge-finding-subject@v1
+@term edge-finding-subject@r1
 @cites {
-    findings#finding-subject@v1,
-    identifiers#{citation-entry@v1, inline-citation@v1},
-    ontology#{content-id@v1, edge@v1, declared-item@v1, object-kind@v1},
-    text#{character@v1, text@v1},
+    findings#finding-subject@r1,
+    identifiers#{citation-entry@r1, inline-citation@r1},
+    ontology#{content-id@r1, edge@r1, declared-item@r1, object-kind@r1},
+    text#{character@r1, text@r1},
     #{
-        origin@v1, slice-location@v1, canonical-target@v1,
-        canonical-object@v1,
+        origin@r1, slice-location@r1, canonical-target@r1,
+        canonical-object@r1,
     },
 }
 
@@ -2884,17 +2884,17 @@ The **object edge location** of that canonical edge in a tree is:
 
 #### Invalid-target findings
 
-@atom invalid-target-finding@v1
+@atom invalid-target-finding@r1
 @cites {
     identifiers#{
-        tag-line@v1, link@v1, citation@v1, citation-entry@v1,
-        inline-citation@v1, inline-destination@v1, part-name@v1,
-        tag-line-text@v1, line-result@v1, link-result@v1, match@v1,
+        tag-line@r1, link@r1, citation@r1, citation-entry@r1,
+        inline-citation@r1, inline-destination@r1, part-name@r1,
+        tag-line-text@r1, line-result@r1, link-result@r1, match@r1,
     },
     #{
-        accepted-input@v1, example-block@v1, origin@v1,
-        origin-position@v1, home-container@v1, position-subject@v1,
-        slice-location@v1, tree-finding@v1,
+        accepted-input@r1, example-block@r1, origin@r1,
+        origin-position@r1, home-container@r1, position-subject@r1,
+        slice-location@r1, tree-finding@r1,
     },
 }
 
@@ -2922,11 +2922,11 @@ citation). The subject of the finding is the `position-subject` of the
 
 #### Duplicate findings
 
-@atom duplicate-finding@v1
+@atom duplicate-finding@r1
 @cites {
-    ontology#{declared-item@v1, item-name@v1},
-    text#{character@v1, text@v1},
-    #{name-set@v1, slug-owner@v1, tree-finding@v1},
+    ontology#{declared-item@r1, item-name@r1},
+    text#{character@r1, text@r1},
+    #{name-set@r1, slug-owner@r1, tree-finding@r1},
 }
 
 The **ASCII lowercase folding** of a `text` replaces each ASCII
@@ -2946,14 +2946,14 @@ no location:
 
 #### Dangling findings
 
-@atom dangling-finding@v1
+@atom dangling-finding@r1
 @cites {
-    identifiers#{citation-entry@v1, inline-citation@v1, part-name@v1},
-    ontology#{edge@v1, declared-item@v1, object-kind@v1},
+    identifiers#{citation-entry@r1, inline-citation@r1, part-name@r1},
+    ontology#{edge@r1, declared-item@r1, object-kind@r1},
     #{
-        tree-edge@v1, canonical-object@v1, home-container@v1, origin@v1,
-        origin-position@v1, position-subject@v1,
-        edge-finding-subject@v1, slice-location@v1, tree-finding@v1,
+        tree-edge@r1, canonical-object@r1, home-container@r1, origin@r1,
+        origin-position@r1, position-subject@r1,
+        edge-finding-subject@r1, slice-location@r1, tree-finding@r1,
     },
 }
 
@@ -2974,21 +2974,21 @@ cases (a citation entry or inline citation whose entry name is `#` and a
 
 #### Invalid-edge findings
 
-@atom invalid-edge-finding@v1
+@atom invalid-edge-finding@r1
 @cites {
     identifiers#{
-        citation-entry@v1, inline-citation@v1, external-target@v1,
-        kind-word@v1,
+        citation-entry@r1, inline-citation@r1, external-target@r1,
+        kind-word@r1,
     },
     ontology#{
-        edge@v1, edge-source@v1, declared-item@v1, external-item@v1,
-        object-kind@v1, cites-edge@v1, satisfies-edge@v1,
-        verifies-edge@v1, refines-edge@v1, supersedes-edge@v1,
+        edge@r1, edge-source@r1, declared-item@r1, external-item@r1,
+        object-kind@r1, cites-edge@r1, satisfies-edge@r1,
+        verifies-edge@r1, refines-edge@r1, supersedes-edge@r1,
     },
     #{
-        tree-edge@v1, canonical-object@v1, origin@v1,
-        origin-position@v1, position-subject@v1,
-        edge-finding-subject@v1, slice-location@v1, tree-finding@v1,
+        tree-edge@r1, canonical-object@r1, origin@r1,
+        origin-position@r1, position-subject@r1,
+        edge-finding-subject@r1, slice-location@r1, tree-finding@r1,
     },
 }
 
@@ -3043,19 +3043,19 @@ A tree has these `tree-finding` values of the class `invalid-edge`:
 
 #### Misplaced-declaration findings
 
-@atom misplaced-declaration-finding@v1
+@atom misplaced-declaration-finding@r1
 @cites {
     identifiers#{
-        declaration@v1, extern-line@v1, target@v1, full-name@v1,
-        tag-line-text@v1,
+        declaration@r1, extern-line@r1, target@r1, full-name@r1,
+        tag-line-text@r1,
     },
-    ontology#{declared-item@v1, containment@v1, edge-source@v1},
+    ontology#{declared-item@r1, containment@r1, edge-source@r1},
     #{
-        read-file@v1, accepted-input@v1, example-block@v1,
-        item-file@v1, tag-text@v1, declaration-scope@v1, slug-owner@v1,
-        tree-containment@v1, item-part@v1, innermost-item@v1,
-        origin@v1, origin-position@v1, position-subject@v1,
-        slice-location@v1, tree-finding@v1,
+        read-file@r1, accepted-input@r1, example-block@r1,
+        item-file@r1, tag-text@r1, declaration-scope@r1, slug-owner@r1,
+        tree-containment@r1, item-part@r1, innermost-item@r1,
+        origin@r1, origin-position@r1, position-subject@r1,
+        slice-location@r1, tree-finding@r1,
     },
 }
 
@@ -3104,16 +3104,16 @@ the `origin` slice of that text in its file.
 
 #### Extern-mismatch findings
 
-@atom extern-mismatch-finding@v1
+@atom extern-mismatch-finding@r1
 @cites {
-    identifiers#{tag-line-text@v1, kind-word@v1, part-name@v1},
+    identifiers#{tag-line-text@r1, kind-word@r1, part-name@r1},
     ontology#{
-        containment@v1, item-name@v1, declared-item@v1, object-kind@v1,
+        containment@r1, item-name@r1, declared-item@r1, object-kind@r1,
     },
     #{
-        item-file@v1, slug-owner@v1, tree-containment@v1,
-        extern-directive@v1, origin@v1, origin-position@v1,
-        position-subject@v1, slice-location@v1, tree-finding@v1,
+        item-file@r1, slug-owner@r1, tree-containment@r1,
+        extern-directive@r1, origin@r1, origin-position@r1,
+        position-subject@r1, slice-location@r1, tree-finding@r1,
     },
 }
 
@@ -3148,14 +3148,14 @@ A tree has these `tree-finding` values of the class `extern-mismatch`:
 
 ### Returning edges
 
-@req give-edges@v1
+@req give-edges@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
     identifiers#{
-        external-namespaces@v1, citation-entry@v1, inline-citation@v1,
+        external-namespaces@r1, citation-entry@r1, inline-citation@r1,
     },
-    ontology#{edge@v1, edge-source@v1, tree@v1, content-id@v1},
-    #{file-readers@v1, tree-edge@v1, origin-position@v1},
+    ontology#{edge@r1, edge-source@r1, tree@r1, content-id@r1},
+    #{file-readers@r1, tree-edge@r1, origin-position@r1},
 }
 
 Given a `tree` and valid bindings of `file-readers` and
@@ -3175,12 +3175,12 @@ must return no edges (`reject-invalid-inputs`).
 
 ### Returning extern directives
 
-@req give-extern-directives@v1
+@req give-extern-directives@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    identifiers#{external-namespaces@v1, tag-line-text@v1},
-    ontology#{tree@v1, declared-item@v1},
-    #{file-readers@v1, extern-directive@v1, origin-position@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    identifiers#{external-namespaces@r1, tag-line-text@r1},
+    ontology#{tree@r1, declared-item@r1},
+    #{file-readers@r1, extern-directive@r1, origin-position@r1},
 }
 
 Given a `tree` and valid bindings of `file-readers` and
@@ -3195,19 +3195,19 @@ is invalid, the program must return no extern directives
 
 ### Returning tree findings
 
-@req give-tree-findings@v1
+@req give-tree-findings@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        give-results-over-canonical-objects@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        give-results-over-canonical-objects@r1,
     },
-    identifiers#external-namespaces@v1,
-    ontology#{finding-class@v1, tree@v1},
+    identifiers#external-namespaces@r1,
+    ontology#{finding-class@r1, tree@r1},
     #{
-        file-readers@v1, tree-finding@v1, invalid-target-finding@v1,
-        duplicate-finding@v1, dangling-finding@v1,
-        invalid-edge-finding@v1, misplaced-declaration-finding@v1,
-        extern-mismatch-finding@v1,
+        file-readers@r1, tree-finding@r1, invalid-target-finding@r1,
+        duplicate-finding@r1, dangling-finding@r1,
+        invalid-edge-finding@r1, misplaced-declaration-finding@r1,
+        extern-mismatch-finding@r1,
     },
 }
 
@@ -3228,36 +3228,36 @@ must return no finding of any of these six classes
 Test vectors for this design live in
 [`documents.test-vectors.jsonl`](documents.test-vectors.jsonl) as a
 test-vector set under
-[test-vectors](sinter:data-forms#test-vectors@v1). Two groups cover pure
+[test-vectors](sinter:data-forms#test-vectors@r1). Two groups cover pure
 Markdown trees (`markdown`) and trees with code files (`code`). Neither
 group uses `result` or `needs`.
 
 ### Shared vector encoding
 
-@schema vector-encoding@v1
+@schema vector-encoding@r1
 @cites {
     rfc/8259,
     text#{
-        text@v1, slice@v1, position@v1, byte-sequence@v1,
-        valid-utf-8@v1, utf-8-text@v1, code-point-order@v1,
+        text@r1, slice@r1, position@r1, byte-sequence@r1,
+        valid-utf-8@r1, utf-8-text@r1, code-point-order@r1,
     },
-    files#path@v1,
-    data-forms#{line-object@v1, index@v1, hex-text@v1},
+    files#path@r1,
+    data-forms#{line-object@r1, index@r1, hex-text@r1},
     identifiers#{
-        external-namespaces@v1, namespace-name@v1, external-id@v1,
-        status-tag@v1,
+        external-namespaces@r1, namespace-name@r1, external-id@r1,
+        status-tag@r1,
     },
     ontology#{
-        tree@v1, declared-item@v1, containment@v1, site@v1, test@v1,
-        edge@v1, edge-source@v1, external-item@v1, finding-class@v1,
-        content-id@v1, object-kind@v1,
+        tree@r1, declared-item@r1, containment@r1, site@r1, test@r1,
+        edge@r1, edge-source@r1, external-item@r1, finding-class@r1,
+        content-id@r1, object-kind@r1,
     },
-    findings#{location@v1, finding-subject@v1},
+    findings#{location@r1, finding-subject@r1},
     #{
-        file-readers@v1, read-file@v1, origin-position@v1,
-        position-order@v1, example-block@v1, extent@v1,
-        canonical-object@v1, tree-containment@v1, tree-site@v1,
-        tree-edge@v1, extern-directive@v1, tree-finding@v1,
+        file-readers@r1, read-file@r1, origin-position@r1,
+        position-order@r1, example-block@r1, extent@r1,
+        canonical-object@r1, tree-containment@r1, tree-site@r1,
+        tree-edge@r1, extern-directive@r1, tree-finding@r1,
     },
 }
 
@@ -3334,24 +3334,24 @@ no such value.
 
 ### Markdown vectors
 
-@schema markdown-vector@v1
+@schema markdown-vector@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
     },
-    files#{path@v1, path-set@v1},
+    files#{path@r1, path-set@r1},
     data-forms#{
-        test-vector-set@v1, vector-line@v1, group-schema@v1,
-        vector-meaning@v1,
+        test-vector-set@r1, vector-line@r1, group-schema@r1,
+        vector-meaning@r1,
     },
-    identifiers#external-namespaces@v1,
+    identifiers#external-namespaces@r1,
     #{
-        file-readers@v1, vector-encoding@v1,
-        give-read-files@v1, give-file-findings@v1,
-        give-declared-items@v1, give-sites@v1,
-        give-status-tag-items@v1, give-canonical-objects@v1,
-        give-containment@v1, give-edges@v1, give-extern-directives@v1,
-        give-tree-findings@v1,
+        file-readers@r1, vector-encoding@r1,
+        give-read-files@r1, give-file-findings@r1,
+        give-declared-items@r1, give-sites@r1,
+        give-status-tag-items@r1, give-canonical-objects@r1,
+        give-containment@r1, give-edges@r1, give-extern-directives@r1,
+        give-tree-findings@r1,
     },
 }
 
@@ -3377,47 +3377,47 @@ Invalid-input omission in `values`:
 - Otherwise, `values` has all eight shared members of `vector-encoding`.
 
 @example Sample lines testing
-[give-read-files](sinter:#give-read-files@v1),
-[give-file-findings](sinter:#give-file-findings@v1), and
-[reject-invalid-inputs](sinter:conformance#reject-invalid-inputs@v1)
-for invalid [file-readers](sinter:#file-readers@v1) and invalid
-[external-namespaces](sinter:identifiers#external-namespaces@v1)
-bindings ([vector-line](sinter:data-forms#vector-line@v1)):
+[give-read-files](sinter:#give-read-files@r1),
+[give-file-findings](sinter:#give-file-findings@r1), and
+[reject-invalid-inputs](sinter:conformance#reject-invalid-inputs@r1)
+for invalid [file-readers](sinter:#file-readers@r1) and invalid
+[external-namespaces](sinter:identifiers#external-namespaces@r1)
+bindings ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#markdown-vector@v1","group":"markdown","input":{"external-namespaces":["gh"],"file-readers":[["!docs/old/"]],"files":{"docs/a.md":"# A\n@design a@v1\n"}},"note":"a path set whose members are all ! members is not valid","values":{}}
-{"form":"#markdown-vector@v1","group":"markdown","input":{"external-namespaces":["gh-"],"file-readers":[["docs/"]],"files":{"docs/d.md":"# D\n@design d@v1\n"}},"note":"a namespace name ending with a hyphen makes the binding of external-namespaces invalid and gives no output","values":{}}
+{"form":"#markdown-vector@r1","group":"markdown","input":{"external-namespaces":["gh"],"file-readers":[["!docs/old/"]],"files":{"docs/a.md":"# A\n@design a@v1\n"}},"note":"a path set whose members are all ! members is not valid","values":{}}
+{"form":"#markdown-vector@r1","group":"markdown","input":{"external-namespaces":["gh-"],"file-readers":[["docs/"]],"files":{"docs/d.md":"# D\n@design d@v1\n"}},"note":"a namespace name ending with a hyphen makes the binding of external-namespaces invalid and gives no output","values":{}}
 ```
 
 ### Code vectors
 
-@schema code-vector@v1
+@schema code-vector@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
     },
-    text#{slice@v1, valid-utf-8@v1, code-point-order@v1},
-    files#{path@v1, path-set@v1},
+    text#{slice@r1, valid-utf-8@r1, code-point-order@r1},
+    files#{path@r1, path-set@r1},
     data-forms#{
-        test-vector-set@v1, vector-line@v1, group-schema@v1,
-        vector-meaning@v1,
+        test-vector-set@r1, vector-line@r1, group-schema@r1,
+        vector-meaning@r1,
     },
-    identifiers#external-namespaces@v1,
+    identifiers#external-namespaces@r1,
     packs#{
-        valid-pack@v1, comment-sigil@v1, foreign-tag-word@v1,
-        file-parse@v1, parse-result@v1, node-slice@v1,
-        parse-tree-order@v1, comment-node@v1, definition-node@v1,
-        decoration-node@v1, test-node@v1, test-name@v1,
+        valid-pack@r1, comment-sigil@r1, foreign-tag-word@r1,
+        file-parse@r1, parse-result@r1, node-slice@r1,
+        parse-tree-order@r1, comment-node@r1, definition-node@r1,
+        decoration-node@r1, test-node@r1, test-name@r1,
     },
     #{
-        file-readers@v1, comment-sequence@v1, attachment@v1,
-        file-test@v1, code-hash@v1, vector-encoding@v1,
-        give-read-files@v1, give-file-findings@v1,
-        give-tests@v1, compute-code-hashes@v1,
-        give-declared-items@v1, give-sites@v1,
-        give-status-tag-items@v1, give-canonical-objects@v1,
-        give-containment@v1, give-edges@v1, give-extern-directives@v1,
-        give-tree-findings@v1,
+        file-readers@r1, comment-sequence@r1, attachment@r1,
+        file-test@r1, code-hash@r1, vector-encoding@r1,
+        give-read-files@r1, give-file-findings@r1,
+        give-tests@r1, compute-code-hashes@r1,
+        give-declared-items@r1, give-sites@r1,
+        give-status-tag-items@r1, give-canonical-objects@r1,
+        give-containment@r1, give-edges@r1, give-extern-directives@r1,
+        give-tree-findings@r1,
     },
 }
 
@@ -3482,12 +3482,12 @@ Invalid-input omission in `values`:
   members of `vector-encoding`.
 
 @example Sample lines testing
-[give-file-findings](sinter:#give-file-findings@v1) on unreadable code
-files and [give-tests](sinter:#give-tests@v1) with an empty
-[test-name](sinter:packs#test-name@v1)
-([vector-line](sinter:data-forms#vector-line@v1)):
+[give-file-findings](sinter:#give-file-findings@r1) on unreadable code
+files and [give-tests](sinter:#give-tests@r1) with an empty
+[test-name](sinter:packs#test-name@r1)
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#code-vector@v1","group":"code","input":{"external-namespaces":["gh"],"file-readers":[{"paths":["lib/"],"reader":{"block":[],"foreign-tags":[],"inner":[],"line":["//"],"parses":{"lib/a.rs":{"result":"parse failure"},"lib/b.rs":{"result":"no grammar"}}}}],"files":{"lib/a.rs":"// @req a@v1\n","lib/b.rs":"// @req b@v1\n","lib/c.rs":{"bytes":"2f2f20ff0a"}}},"note":"a code file cannot be read when its parse has the result no grammar or parse failure, or when its content is not valid UTF-8","values":{"code-hashes":[],"edges":[],"examples":[],"extern-directives":[],"findings":[{"class":"parse-error","location":{"path":"lib/a.rs"},"subject":"lib/a.rs"},{"class":"parse-error","location":{"path":"lib/b.rs"},"subject":"lib/b.rs"},{"class":"parse-error","location":{"path":"lib/c.rs"},"subject":"lib/c.rs"}],"items":[],"read-files":{"lib/a.rs":1,"lib/b.rs":1,"lib/c.rs":1},"sites":[],"status-tags":[],"tests":[]}}
-{"form":"#code-vector@v1","group":"code","input":{"external-namespaces":["gh"],"file-readers":[{"paths":["tests/"],"reader":{"block":[],"foreign-tags":[],"inner":[],"line":["//"],"parses":{"tests/a.test.ts":{"nodes":[{"slice":{"from":0,"to":4},"test":[[]]}],"result":"parsed"}}}}],"files":{"tests/a.test.ts":"it()\n"}},"note":"a test node whose kept matches capture no node under name or placeholder has an own name with no piece (packs test-name), and that is the name of its test (file-test)","values":{"code-hashes":[],"edges":[],"examples":[],"extern-directives":[],"findings":[],"items":[],"read-files":{"tests/a.test.ts":1},"sites":[],"status-tags":[],"tests":[{"code":{"from":0,"to":4},"comments":[],"file":"tests/a.test.ts","name":[[]]}]}}
+{"form":"#code-vector@r1","group":"code","input":{"external-namespaces":["gh"],"file-readers":[{"paths":["lib/"],"reader":{"block":[],"foreign-tags":[],"inner":[],"line":["//"],"parses":{"lib/a.rs":{"result":"parse failure"},"lib/b.rs":{"result":"no grammar"}}}}],"files":{"lib/a.rs":"// @req a@v1\n","lib/b.rs":"// @req b@v1\n","lib/c.rs":{"bytes":"2f2f20ff0a"}}},"note":"a code file cannot be read when its parse has the result no grammar or parse failure, or when its content is not valid UTF-8","values":{"code-hashes":[],"edges":[],"examples":[],"extern-directives":[],"findings":[{"class":"parse-error","location":{"path":"lib/a.rs"},"subject":"lib/a.rs"},{"class":"parse-error","location":{"path":"lib/b.rs"},"subject":"lib/b.rs"},{"class":"parse-error","location":{"path":"lib/c.rs"},"subject":"lib/c.rs"}],"items":[],"read-files":{"lib/a.rs":1,"lib/b.rs":1,"lib/c.rs":1},"sites":[],"status-tags":[],"tests":[]}}
+{"form":"#code-vector@r1","group":"code","input":{"external-namespaces":["gh"],"file-readers":[{"paths":["tests/"],"reader":{"block":[],"foreign-tags":[],"inner":[],"line":["//"],"parses":{"tests/a.test.ts":{"nodes":[{"slice":{"from":0,"to":4},"test":[[]]}],"result":"parsed"}}}}],"files":{"tests/a.test.ts":"it()\n"}},"note":"a test node whose kept matches capture no node under name or placeholder has an own name with no piece (packs test-name), and that is the name of its test (file-test)","values":{"code-hashes":[],"edges":[],"examples":[],"extern-directives":[],"findings":[],"items":[],"read-files":{"tests/a.test.ts":1},"sites":[],"status-tags":[],"tests":[{"code":{"from":0,"to":4},"comments":[],"file":"tests/a.test.ts","name":[[]]}]}}
 ```
