@@ -2,10 +2,10 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Print findings in a full form, a brief form, and JSON
-@decision output-forms
+@decision output-forms v2
 @cites related-places
-@cites structured-fixes
-`check` prints its findings in the full form by default, in the brief form with `-o brief`, and as JSON with `-o json`; a summary, and only the warnings that change the result, go to standard error.
+@cites defer-auto-fixers
+`check` prints its findings in the full form by default, in the brief form with `-o brief`, and as JSON with `-o json`; a summary, and only the warnings that change the result, go to standard error; and v0.1 prints no structured fix edits.
 
 ## Context
 
@@ -32,16 +32,16 @@ form and a short form.
 - The full form follows the layout of rustc. The headline is
   `tier[class]: detail` at a gate, and `class: detail` without a gate.
   Under it come the location, the source lines, a mark under the part
-  of the tag at fault with its label, the related places with their
-  labels, and the fix as a help line and a diff of the edits.
+  of the tag at fault with its label, and the related places with their
+  labels. Under record `defer-auto-fixers`, v0.1 omits structured fix
+  diffs.
 - The brief form is one line for each finding,
-  `path:line:col: tier[class] detail`, and an indented second line
-  `  fix: <text>` for a finding with a fix. It shows no related places.
+  `path:line:col: tier[class] detail`. It shows no related places.
   It is for people, and it can change between versions.
 - The text forms do not show the subject id. The JSON form keeps it.
   A detail names the item it is about.
 - A summary goes to standard error, for example
-  `8 findings in 2 files: 7 block, 1 warn; 4 have a fix`. Without a
+  `8 findings in 2 files: 7 block, 1 warn`. Without a
   gate it gives no counts by tier. A run with no findings prints
   `no findings in N files`. `-q` removes the summary. The JSON form has
   no summary.
