@@ -36,7 +36,6 @@ binding.
 @term historical-file@r1
 @cites {
     files#{path@r1, path-set@r1, path-set-membership@r1},
-    object-store#store-file@r1,
     ontology#{parameter@r1, tree@r1},
     #historical-paths@r1,
 }
@@ -47,8 +46,8 @@ under `H` when both of these conditions hold:
 
 1. The valid `path` of that file is in the set of `H`
    (`path-set-membership`).
-2. That file is neither a store file nor a local file of that tree
-   (`store-file`).
+2. Its valid `path` does not start with `.sinter/` (it does not have two
+   or more path segments with path segment 1 equal to `.sinter`).
 
 ## Retirement and successors
 
@@ -736,78 +735,49 @@ When `file-readers`, `external-namespaces`, or (when bound)
 `historical-paths` is invalid, a conforming program must return no
 `deleted-decision` finding (`reject-invalid-inputs`).
 
-### Comparing a commit change for deleted decisions
+### Comparing against a base tree for deleted decisions
 
-@req compare-change-for-deleted-decisions@r1
-@cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
-    identifiers#external-namespaces@r1,
-    ontology#{finding-class@r1, tree@r1, parameter@r1},
-    changes#{
-        commit@r1, commit-file@r1, default-branch-name@r1,
-        commit-change@r1, change-base@r1, repository-read@r1,
-        undisturbed-read@r1,
-    },
-    documents#file-readers@r1,
-    #{historical-paths@r1, give-deleted-decision-findings@r1},
-}
-
-For a `commit` `h` of a git repository under valid bindings of the
-`parameter`s `default-branch-name`, `file-readers`, and
-`external-namespaces`, and `historical-paths` unbound or bound to a
-valid binding, when `h` has a `change-base` `b` and every
-`repository-read` from which a conforming program reads `b` and the
-`commit-file`s of the `tree` of `h` and of the `tree` of `b` is
-undisturbed (`undisturbed-read`), when the program returns the findings
-of the `finding-class` `deleted-decision` for `h` (`commit-change`), the
-program must return the findings that `give-deleted-decision-findings`
-obliges for the `tree` of `h` against the `tree` of `b`.
-
-When `default-branch-name`, `file-readers`, `external-namespaces`, or
-(when bound) `historical-paths` is invalid, a conforming program must
-return no `deleted-decision` finding for `h` (`reject-invalid-inputs`).
-
-### Reporting a commit change with no base
-
-@req report-change-missing-base@r1
+@req compare-for-deleted-decisions@r1
 @cites {
     conformance#{
         conforming-program@r1, report@r1, reject-invalid-inputs@r1,
         report-missing-parts@r1,
     },
     identifiers#external-namespaces@r1,
-    ontology#{finding-class@r1, parameter@r1},
+    ontology#{finding-class@r1, tree@r1, parameter@r1},
     changes#{
-        commit@r1, default-branch-name@r1, commit-change@r1,
-        change-base@r1, repository-read@r1, undisturbed-read@r1,
+        default-branch-name@r1, base-comparison@r1, commit-file@r1,
+        working-tree-file@r1, repository-read@r1, undisturbed-read@r1,
     },
     documents#file-readers@r1,
-    #{historical-paths@r1, deleted-decision-finding@r1},
+    #{historical-paths@r1, give-deleted-decision-findings@r1},
 }
 
-For a `commit` `h` of a git repository under valid bindings of the
+For a head `tree` `H` and base `tree` `B` determined by
+`base-comparison` in a git repository under valid bindings of the
 `parameter`s `default-branch-name`, `file-readers`, and
 `external-namespaces`, and `historical-paths` unbound or bound to a
 valid binding, when every `repository-read` from which a conforming
-program reads whether `h` has a `change-base` is undisturbed
+program resolves `base-comparison` and reads the files of `H` and `B`
+(`commit-file`, `working-tree-file`) is undisturbed
 (`undisturbed-read`):
 
-- **When `h` has no `change-base` (including when the default branch has
-  no commit):** When a conforming program returns the findings of the
-  `finding-class` `deleted-decision` (`deleted-decision-finding`) for
-  `h` (`commit-change`), the program must return a `conformance#report`
-  stating that `h` has no `change-base` (as the report for that missing
-  base under `report-missing-parts`) and must return no
-  `deleted-decision` finding.
-- **When `h` has a `change-base`:** When a conforming program returns
-  the findings of the `finding-class` `deleted-decision` for `h`, or
-  returns whether `h` has a `change-base`, the program must not return
-  that `h` has no `change-base`.
+- **When `B` is not a missing part:** When returning the findings of
+  the `finding-class` `deleted-decision` for that comparison, the
+  program must return the findings that `give-deleted-decision-findings`
+  obliges for `H` against `B`, and must not return a `report` stating
+  that the base tree is missing under `report-missing-parts`.
+- **When `B` is a missing part under `base-comparison`:** When
+  returning the findings of the `finding-class` `deleted-decision` for
+  that comparison, the program must return a `report` stating that the
+  base tree is missing (`report-missing-parts`), and must return no
+  finding of the class `deleted-decision`.
 
-When `default-branch-name`, `file-readers`, `external-namespaces`, or
-(when bound) `historical-paths` is invalid, a conforming program must
-return neither `deleted-decision` findings for `h` nor that `h` has no
-`change-base` (`reject-invalid-inputs`).
+When a provided base commit is invalid under `base-comparison`, or when
+`default-branch-name`, `file-readers`, `external-namespaces`, or (when
+bound) `historical-paths` is invalid, a conforming program must return
+neither `deleted-decision` findings nor a `report` stating that the base
+tree is missing for that comparison (`reject-invalid-inputs`).
 
 ### Test vectors
 
