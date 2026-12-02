@@ -26,7 +26,7 @@ Object store (`docs/designs/object-store.md`), Approval
 - **All seven declared-item tag words with top-level `@spec` scoping.**
   `@design`, `@spec`, `@schema`, `@req`, `@atom`, `@term`, and
   `@decision` stay with their existing `@refines` groups, and a
-  top-level `@spec <slug>@v1` scopes `#part` children symmetrically with
+  top-level `@spec <slug>@r1` scopes `#part` children symmetrically with
   `@design`.
 - **Canonical `example` objects.** `@example` blocks stay excluded from
   parent revision hashes, stay disallowed as `@satisfies` or `@verifies`

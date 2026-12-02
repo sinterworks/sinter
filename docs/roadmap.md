@@ -176,7 +176,7 @@
 - **Parameter bindings on cited designs** — a citing design binds
   parameters of a cited lower design directly in its `@cites` tag, with
   syntax of the form
-  `@cites other@vN with {param-1="foo", param-2=42}`. In v0.1,
+  `@cites other@rN with {param-1="foo", param-2=42}`. In v0.1,
   parameters remain unbound across designs until top-level
   configuration binds them globally. Not designed.
   - Binding parameters at the citation specializes `other` for the
@@ -184,8 +184,8 @@
     parameter schemas of `other`.
 - **Local aliases for cited designs and items** — a citing design binds
   a local name to a cited design or a cited item, with syntax of the
-  form `@cites third@vN as new-id` (or
-  `@cites third#item@vN as local-name`). References inside the citing
+  form `@cites third@rN as new-id` (or
+  `@cites third#item@rN as local-name`). References inside the citing
   design then use the local name instead of the target's global slug or
   item name. Not in v0.1. Not designed.
   - Local aliases shorten long slugs and decouple internal references
@@ -514,7 +514,7 @@
   test case for each vector, so that a test of an implementation cites
   the vector-group `@schema` item that it checks. Not designed.
   - A test cites its vector-group schema directly, such as
-    `@verifies data-forms#toml-document-vector@v1`. The adapter loads
+    `@verifies data-forms#toml-document-vector@r1`. The adapter loads
     the vectors whose `form` pin matches that schema from the bound
     vector file (`vectors`).
   - Each vector becomes one test case, so a failure names the vector by
