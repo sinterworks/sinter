@@ -10,11 +10,11 @@ Sinter traces items (declared items, tests, sites, and external items) and canon
 
 Declared items and trailing example blocks live in the text encoding of
 repository files, while durable core records and extension records live
-as canonical byte sequences in files of `.sinter/`. Transient computed
-identity objects stand for names, local pins, and external references.
-Typed, directed edges connect objects and items, and states such as
-approved, declined, deprecated, suspect, and retired depend only on
-canonical objects and state inputs without depending on record order.
+as canonical byte sequences in files of `.sinter/objects/`. Transient
+computed identity objects stand for names, local pins, and external
+references. Typed, directed edges connect objects and items, and states
+such as approved, declined, deprecated, suspect, and retired depend only
+on canonical objects and state inputs without depending on record order.
 
 ## Definitions
 
@@ -44,8 +44,10 @@ The **text of a file of a tree** is the UTF-8 text (`text#utf-8-text`)
 of the content of that file when that content is valid UTF-8
 (`text#valid-utf-8`). A **line of a file of a tree** is a line
 (`text#line`) of that text, numbered by its 1-based line number. A
-**file of `.sinter/` of a tree** is a file of that tree whose valid path
-starts with `.sinter/` and does not start with `.sinter/local/`.
+**file of `.sinter/objects/` of a tree** is a file of that tree whose
+valid path starts with `.sinter/objects/` (three or more path segments
+with path segment 1 equal to `.sinter` and path segment 2 equal to
+`objects`).
 
 ### Person
 
@@ -115,7 +117,8 @@ The namespace `sinter` is reserved and names no extension finding class.
 Sinter represents declared items, examples, computed identity objects,
 core records, and extension records as canonical JSON objects. Each
 canonical object has a SHA-256 content hash and a prefixed content ID. A
-counting `"void"` record can withdraw a durable record in `.sinter/`.
+counting `"void"` record can withdraw a durable record in
+`.sinter/objects/`.
 
 ### Definitions
 
@@ -186,7 +189,7 @@ In the schema table:
 - `(1: ...)` means exactly one edge of that kind, and an edge kind with
   no count occurs zero or more times.
 
-| kind | category | members (beyond `kind`, `v`, and optional `edges`) | `by` | allowed edges and target kinds | in `.sinter/` |
+| kind | category | members (beyond `kind`, `v`, and optional `edges`) | `by` | allowed edges and target kinds | in `.sinter/objects/` |
 |---|---|---|---|---|---|
 | `"design"` | declared item | `name` (string that is a `slug`, required), `label` (string that is a `label`, required), `text` (string, required), `status` (set of status words, optional; absent when empty) | no | `about` (1: `"name"`, matching member `name`); citation edges | no |
 | `"spec"` | declared item | `name` (string that is a `slug` or a `full-name`, required), `label` (string that is a `label`, required), `text` (string, required), `status` (set of status words, optional; absent when empty) | no | `about` (1: `"name"`, matching member `name`); `items` (`"name"`); citation edges | no |
@@ -206,8 +209,8 @@ In the schema table:
 The **extension-record rule** governs every object whose `kind` is an
 extension record kind (`<namespace>/<name>`, where `<namespace>` is not
 `sinter`). Every such object belongs to the category extension record,
-is allowed in `.sinter/`, is withdrawable by `"void"`, and satisfies all
-of these conditions:
+is allowed in `.sinter/objects/`, is withdrawable by `"void"`, and
+satisfies all of these conditions:
 
 - its canonical form is a `line-object` (`data-forms#line-object`)
   holding the required member `kind` (that extension record kind) and
@@ -387,9 +390,9 @@ content ID is `name:6b0304008f2b8f613ff8a27edbf38909`
     },
 }
 
-A `"void"` object that a valid file of `.sinter/` of a tree holds
-**counts** in that tree (is a **counting void** in that tree) when all
-three of these conditions hold, and does not count otherwise:
+A `"void"` object that a valid file of `.sinter/objects/` of a tree
+holds **counts** in that tree (is a **counting void** in that tree) when
+all three of these conditions hold, and does not count otherwise:
 
 - a design (`conformance#design`) defines an acceptance rule for
   `"void"` that holds for that `"void"` object in that tree;
@@ -409,13 +412,13 @@ three of these conditions hold, and does not count otherwise:
 A `"void"` object that does not count withdraws nothing.
 
 A withdrawable object (`object-kind`: `"approval"`, `"decline"`, or any
-extension record) that a valid file of `.sinter/` of a tree holds is
-**withdrawn** in that tree when a counting void in that tree names its
-content ID with a `withdraws` edge, and is not withdrawn otherwise. A
-counting void withdraws no declared item, no `"example"` object, no
-computed identity object, and no `"void"`.
+extension record) that a valid file of `.sinter/objects/` of a tree
+holds is **withdrawn** in that tree when a counting void in that tree
+names its content ID with a `withdraws` edge, and is not withdrawn
+otherwise. A counting void withdraws no declared item, no `"example"`
+object, no computed identity object, and no `"void"`.
 
-@example Suppose `.sinter/` of a [tree](sinter:#tree@r1) holds a
+@example Suppose `.sinter/objects/` of a [tree](sinter:#tree@r1) holds a
 `"decline"` judgment `A` and an `"approval"` judgment `B` for the same
 declared-item object, where `B` holds a `revises` edge naming `A`, and a
 counting `"void"` withdraws `B` (carrying `withdraws` naming `B` and a
@@ -432,8 +435,8 @@ Sinter traces declared items, tests, sites, and external items across
 the trees of a repository. Each declared item has a name, revisions, and
 its own subject of approval. Transient computed identity objects stand
 for names, local pins, and external references. The text encoding holds
-declared items and examples, and the `.sinter/` encoding holds durable
-records.
+declared items and examples, and the `.sinter/objects/` encoding holds
+durable records.
 
 ### Definitions
 
@@ -468,7 +471,7 @@ record project choices rather than program obligations). A **schema**,
 an **atom**, a **term**, or a **decision record** is a declared item of
 the corresponding kind in the table. Declared items exist only in the
 text encoding (`conformance#encoding`) and are never stored in
-`.sinter/`.
+`.sinter/objects/`.
 
 In the text encoding, a declared item is what a declaration declares,
 occupying a part of one file of a tree that holds that declaration. The
@@ -639,12 +642,12 @@ also an external item.
 
 A **computed identity object** is a transient canonical graph object of
 one of the three kinds `"name"`, `"pin"`, and `"ext"`. Computed identity
-objects are never stored in `.sinter/`. Each computed identity object
-holds only `kind`, `v` (the integer `1`), and its key members, with no
-`edges`, no `by`, and no `ts`. Any program computes a computed identity
-object deterministically from its key, so two computed identity objects
-with the same kind and key members have equal canonical byte sequences
-and one content ID:
+objects are never stored in `.sinter/objects/`. Each computed identity
+object holds only `kind`, `v` (the integer `1`), and its key members,
+with no `edges`, no `by`, and no `ts`. Any program computes a computed
+identity object deterministically from its key, so two computed identity
+objects with the same kind and key members have equal canonical byte
+sequences and one content ID:
 
 - **`"name"`** (`{"kind":"name","name":<name>,"v":1}`): stands for the
   identity of a declared item's name across revisions and across kinds.
@@ -808,14 +811,15 @@ rest in a tree:
   constitutes an input in the text encoding, when that input is valid,
   and which canonical objects it holds, including the value of the
   member `text` of each declared item and each `"example"` object.
-- **The `.sinter/` encoding:** fixed files of `.sinter/` of a tree
-  (`tree`), each holding the canonical byte sequence of one durable
-  record (`"approval"`, `"decline"`, `"void"`, or an extension record)
-  with no `id` and no final line feed. No declared item, `"example"`
-  object, or computed identity object uses the `.sinter/` encoding. A
-  design defines when a file of `.sinter/` is valid and which canonical
-  object it holds; every such object meets `object-kind` and has a kind
-  that `object-kind` marks as allowed in `.sinter/`.
+- **The `.sinter/objects/` encoding:** fixed files of `.sinter/objects/`
+  of a tree (`tree`), each holding the canonical byte sequence of one
+  durable record (`"approval"`, `"decline"`, `"void"`, or an extension
+  record) with no `id` and no final line feed. No declared item,
+  `"example"` object, or computed identity object uses the
+  `.sinter/objects/` encoding. A design defines when a file of
+  `.sinter/objects/` is valid and which canonical object it holds; every
+  such object meets `object-kind` and has a kind that `object-kind`
+  marks as allowed in `.sinter/objects/`.
 
 ## Edges and citations
 
@@ -993,7 +997,7 @@ The five structural and record kinds of edge have these meanings:
   `"approval"` or `"decline"` judgment of the same judged declared-item
   object; or copied on a `"void"` from the withdrawn object.
 - `withdraws`: from a `"void"` to the one withdrawable record in
-  `.sinter/` that the void withdraws.
+  `.sinter/objects/` that the void withdraws.
 
 @example In a [design](sinter:#declared-item@r1) `billing` that holds a
 term `billing#amount@r1` and a requirement `billing#limit-amount@r2`
@@ -1138,10 +1142,10 @@ is suspect. If no [declared item](sinter:#declared-item@r1) named
 @spec records@r1
 
 Persons write core statements (`"approval"`, `"decline"`, and `"void"`)
-as fixed object files of `.sinter/`, and extensions store extension
-records in `.sinter/` under namespaced object kinds. The latest counting
-judgments of each topic, and the conflicts between them, decide the
-approval states that a tree records.
+as fixed object files of `.sinter/objects/`, and extensions store
+extension records in `.sinter/objects/` under namespaced object kinds.
+The latest counting judgments of each topic, and the conflicts between
+them, decide the approval states that a tree records.
 
 ### Definitions
 
@@ -1153,9 +1157,9 @@ approval states that a tree records.
     agent@r1, tree@r1,
 }
 
-A **record** is a durable object stored in `.sinter/` of a tree: either
-one of the three **core record kinds** in `object-kind` (`"approval"`,
-`"decline"`, and `"void"`) or an **extension record**
+A **record** is a durable object stored in `.sinter/objects/` of a tree:
+either one of the three **core record kinds** in `object-kind`
+(`"approval"`, `"decline"`, and `"void"`) or an **extension record**
 (`<namespace>/<name>`). Every record has a content ID and holds its
 links in `edges` (when `v` is `1` for extension records). Every core
 record carries the member `by` (naming a person), can carry `ts` (a
@@ -1168,8 +1172,8 @@ timestamp), and carries no `agent`.
 
 A **statement** is a core record of one of the three core record kinds
 in `object-kind` (`"approval"`, `"decline"`, or `"void"`) held in a
-valid file of `.sinter/` of a tree. No statement uses the text encoding,
-and no statement carries `agent`.
+valid file of `.sinter/objects/` of a tree. No statement uses the text
+encoding, and no statement carries `agent`.
 
 #### Void statement
 
@@ -1185,7 +1189,7 @@ and no statement carries `agent`.
 
 A **void statement** (also called a **void**) is a statement of the kind
 `"void"` with which a person withdraws one withdrawable record in
-`.sinter/` (`object-kind`: an `"approval"`, a `"decline"`, or an
+`.sinter/objects/` (`object-kind`: an `"approval"`, a `"decline"`, or an
 extension record). No void withdraws a `"void"`, a declared item, an
 `"example"` object, or a computed identity object.
 
@@ -1199,11 +1203,11 @@ withdrawn object when the valid inputs of the check
 A counting void takes the place of the object that its `withdraws` edge
 names, and the withdrawn object decides nothing. Objects that a
 withdrawn judgment replaced stay replaced through the void's copied
-`revises` edges. When no file of `.sinter/` of a tree holds an object
-whose content ID a counting void in that tree names with `withdraws`,
-that counting void stands in `.sinter/` of that tree as the record of
-that content ID's withdrawal and holds those copied `revises` edges. A
-void has no topic.
+`revises` edges. When no file of `.sinter/objects/` of a tree holds an
+object whose content ID a counting void in that tree names with
+`withdraws`, that counting void stands in `.sinter/objects/` of that
+tree as the record of that content ID's withdrawal and holds those
+copied `revises` edges. A void has no topic.
 
 #### Judgment
 
