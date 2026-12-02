@@ -2,10 +2,10 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # JUnit test evidence
-@design junit@v1
+@design junit@r1
 @cites {
-    conformance@v1, text@v1, identifiers@v1, files@v1, data-forms@v1,
-    ontology@v1, object-store@v1, findings@v1, packs@v1, documents@v1,
+    conformance@r1, text@r1, identifiers@r1, files@r1, data-forms@r1,
+    ontology@r1, object-store@r1, findings@r1, packs@r1, documents@r1,
     w3c/rec-xml-20081126, rfc/5234, rfc/7405, ecma/262-2025,
 }
 Conforming programs read JUnit XML report files for a tree, evaluate test outcomes and outcome sources across imports, and return evidence findings for `verifies` edges and ambiguous test results.
@@ -27,13 +27,13 @@ that did not run, or ambiguous test results.
 
 ### Runner profiles
 
-@schema runner-profiles@v1
+@schema runner-profiles@r1
 @cites {
-    data-forms#toml-value@v1,
-    identifiers#segment@v1,
-    ontology#parameter@v1,
-    text#text@v1,
-    #runner-data@v1,
+    data-forms#toml-value@r1,
+    identifiers#segment@r1,
+    ontology#parameter@r1,
+    text#text@r1,
+    #runner-data@r1,
 }
 
 A binding of the `parameter` `runner-profiles` is a finite map from
@@ -53,11 +53,11 @@ invalid.
 
 ### Runner data
 
-@schema runner-data@v1
+@schema runner-data@r1
 @cites {
     ecma/262-2025,
-    data-forms#toml-value@v1,
-    text#text@v1,
+    data-forms#toml-value@r1,
+    text#text@r1,
 }
 
 **Runner data** is a finite map (such as a TOML table, `toml-value`)
@@ -120,10 +120,10 @@ recognize = ["testsuites@name=vitest tests"]
 
 ### Test evidence
 
-@term test-evidence@v1
+@term test-evidence@r1
 @cites {
-    ontology#{test@v1, tree@v1},
-    text#text@v1,
+    ontology#{test@r1, tree@r1},
+    text#text@r1,
 }
 
 **Test evidence** is the record of one execution of test runners on the
@@ -141,9 +141,9 @@ tree.
 
 ### Report file
 
-@term report-file@v1
+@term report-file@r1
 @cites {
-    text#{byte-sequence@v1, text@v1},
+    text#{byte-sequence@r1, text@r1},
 }
 
 A **report file** is a file written by a test runner about the tests
@@ -157,12 +157,12 @@ three parts:
 
 ### Import
 
-@term import@v1
+@term import@r1
 @cites {
-    conformance#input@v1,
-    object-store#store-file@v1,
-    ontology#{test@v1, tree@v1},
-    #{report-file@v1, test-evidence@v1},
+    conformance#input@r1,
+    object-store#store-file@r1,
+    ontology#{test@r1, tree@r1},
+    #{report-file@r1, test-evidence@r1},
 }
 
 An **import** is an `input` representing one execution of test runners
@@ -191,8 +191,8 @@ the import and is not derived from the report files or from the tree.
 
 ### Evidence for a tree
 
-@term tree-evidence@v1
-@cites {ontology#tree@v1, #import@v1}
+@term tree-evidence@r1
+@cites {ontology#tree@r1, #import@r1}
 
 The **evidence for a tree** is the multiset of all `import`s given for
 that `tree`, counting each import once for each time it is given for
@@ -202,10 +202,10 @@ least one import.
 
 ### Report path match
 
-@term report-path-match@v1
+@term report-path-match@r1
 @cites {
-    files#path@v1,
-    text#{character@v1, text@v1},
+    files#path@r1,
+    text#{character@r1, text@r1},
 }
 
 The **path parts** of a `text` are the sequence of texts produced by
@@ -230,7 +230,7 @@ those two sequences.
 
 ## Report reading
 
-@spec report-reading@v1
+@spec report-reading@r1
 
 Report reading turns a JUnit XML report file into test results and
 result links to test entries using the matching keys of a runner
@@ -240,11 +240,11 @@ profile.
 
 #### JUnit XML report
 
-@term junit-report@v1
+@term junit-report@r1
 @cites {
     w3c/rec-xml-20081126,
-    text#{byte-sequence@v1, text@v1},
-    #report-file@v1,
+    text#{byte-sequence@r1, text@r1},
+    #report-file@r1,
 }
 
 A `byte-sequence` (such as the report content of a `report-file`) is a
@@ -300,13 +300,13 @@ case elements:
 
 #### Case result
 
-@term case-result@v1
+@term case-result@r1
 @cites {
     rfc/5234,
-    text#{character@v1, production@v1, text@v1},
+    text#{character@r1, production@r1, text@r1},
     #{
-        junit-report@v1, report-path-match@v1, runner-data@v1,
-        test-evidence@v1,
+        junit-report@r1, report-path-match@r1, runner-data@r1,
+        test-evidence@r1,
     },
 }
 
@@ -367,12 +367,12 @@ duration-text  = 1*DIGIT [ "." 1*DIGIT ]
 
 #### Test entry
 
-@term test-entry@v1
+@term test-entry@r1
 @cites {
-    files#path@v1,
-    ontology#test@v1,
-    packs#{test-name@v1, test-node@v1},
-    text#text@v1,
+    files#path@r1,
+    ontology#test@r1,
+    packs#{test-name@r1, test-node@r1},
+    text#text@r1,
 }
 
 A **test entry** represents one `test` for JUnit report reading and
@@ -385,14 +385,14 @@ holds four parts:
 
 #### Name pattern
 
-@term name-pattern@v1
+@term name-pattern@r1
 @cites {
     ecma/262-2025,
-    data-forms#{index@v1, key-order@v1},
-    files#path@v1,
-    packs#test-name@v1,
-    text#{character@v1, slice@v1, text@v1},
-    #{case-result@v1, runner-data@v1, test-entry@v1},
+    data-forms#{index@r1, key-order@r1},
+    files#path@r1,
+    packs#test-name@r1,
+    text#{character@r1, slice@r1, text@r1},
+    #{case-result@r1, runner-data@r1, test-entry@r1},
 }
 
 For a `test-entry` and valid `runner-data`, each **pattern** is a
@@ -483,12 +483,12 @@ when, both of these conditions hold:
    the chosen texts in pattern part `index` equals the name part at that
    same `index`.
 
-@example With `vitest` [runner data](sinter:#runner-data@v1)
+@example With `vitest` [runner data](sinter:#runner-data@r1)
 (`path = ["name"]`, `suite-separator = " > "`, `test-separator = " > "`,
 `file = ["classname"]`, and `placeholders` holding `"%[sdifjoOc]"`),
-consider a [test entry](sinter:#test-entry@v1) for
+consider a [test entry](sinter:#test-entry@r1) for
 `it.each(...)("each %i + %i = %i", ...)` inside `describe("outer", ...)`
-in `src/math.test.ts` (whose [name path](sinter:packs#test-name@v1) is
+in `src/math.test.ts` (whose [name path](sinter:packs#test-name@r1) is
 `outer` then `each %i + %i = %i`) and this case element:
 
 ```xml
@@ -500,15 +500,15 @@ Each `%i` matches `^(?:%[sdifjoOc])$` with flag `u` under
 producing one pattern part (`outer > each <placeholder> + <placeholder>
 = <placeholder>`), where `lead`, `suite-suffixes`, and `name-suffixes`
 are empty so every affix slot takes only the empty text. That pattern
-matches the [case-result](sinter:#case-result@v1)'s single name part
+matches the [case-result](sinter:#case-result@r1)'s single name part
 `outer > each 1 + 2 = 3`.
 
 #### JUnit recognition
 
-@atom junit-recognition@v1
+@atom junit-recognition@r1
 @cites {
-    text#{byte-sequence@v1, character@v1, text@v1},
-    #{junit-report@v1, runner-data@v1},
+    text#{byte-sequence@r1, character@r1, text@r1},
+    #{junit-report@r1, runner-data@r1},
 }
 
 This atom applies to a report content (`byte-sequence`) and valid
@@ -534,14 +534,14 @@ rules:
 
 #### JUnit reader result
 
-@term junit-reader-result@v1
+@term junit-reader-result@r1
 @cites {
-    files#path@v1,
-    text#byte-sequence@v1,
+    files#path@r1,
+    text#byte-sequence@r1,
     #{
-        case-result@v1, junit-report@v1, name-pattern@v1,
-        report-path-match@v1, runner-data@v1, test-entry@v1,
-        test-evidence@v1,
+        case-result@r1, junit-report@r1, name-pattern@r1,
+        report-path-match@r1, runner-data@r1, test-entry@r1,
+        test-evidence@r1,
     },
 }
 
@@ -574,29 +574,29 @@ with name parts, its result links are determined in two steps:
    each remaining candidate that has at least one pattern
    (`name-pattern`) matched by the test result's name parts.
 
-@example Suppose a [case-result](sinter:#case-result@v1) has file
+@example Suppose a [case-result](sinter:#case-result@r1) has file
 `pkg/tests/test_utils.py` (three path parts under
-[report-path-match](sinter:#report-path-match@v1)) and name `test_load`,
-while the input [test entries](sinter:#test-entry@v1) are `test_save` in
+[report-path-match](sinter:#report-path-match@r1)) and name `test_load`,
+while the input [test entries](sinter:#test-entry@r1) are `test_save` in
 `pkg/tests/test_utils.py` (match length 3) and `test_load` in
 `tests/test_utils.py` (match length 2). Path filtering keeps only
 `pkg/tests/test_utils.py` before
-[name-pattern](sinter:#name-pattern@v1) matching runs, so the test
+[name-pattern](sinter:#name-pattern@r1) matching runs, so the test
 result produces no result link.
 
 #### Report test entry
 
-@term report-test-entry@v1
+@term report-test-entry@r1
 @cites {
-    data-forms#index@v1,
+    data-forms#index@r1,
     documents#{
-        file-readers@v1, file-test@v1, read-file@v1, unreadable-file@v1,
+        file-readers@r1, file-test@r1, read-file@r1, unreadable-file@r1,
     },
-    files#path@v1,
-    ontology#{parameter@v1, tree@v1},
-    packs#{file-parse@v1, parse-tree-order@v1, test-name@v1, test-node@v1},
-    text#{decimal-numeral@v1, text@v1},
-    #{import@v1, test-entry@v1},
+    files#path@r1,
+    ontology#{parameter@r1, tree@r1},
+    packs#{file-parse@r1, parse-tree-order@r1, test-name@r1, test-node@r1},
+    text#{decimal-numeral@r1, text@r1},
+    #{import@r1, test-entry@r1},
 }
 
 Under a valid binding of the `parameter` `file-readers`, for an
@@ -615,14 +615,14 @@ and name path equal to the `test-name` of that `test-node`.
 
 #### Report read result
 
-@atom report-read-result@v1
+@atom report-read-result@r1
 @cites {
-    documents#file-readers@v1,
-    ontology#parameter@v1,
+    documents#file-readers@r1,
+    ontology#parameter@r1,
     #{
-        import@v1, junit-reader-result@v1, report-file@v1,
-        report-test-entry@v1, runner-data@v1, runner-profiles@v1,
-        test-entry@v1, test-evidence@v1,
+        import@r1, junit-reader-result@r1, report-file@r1,
+        report-test-entry@r1, runner-data@r1, runner-profiles@r1,
+        test-entry@r1, test-evidence@r1,
     },
 }
 
@@ -647,11 +647,11 @@ result is `"bound"`.
 
 ### Recognizing JUnit reports
 
-@req recognize-junit-reports@v1
+@req recognize-junit-reports@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    text#byte-sequence@v1,
-    #{junit-recognition@v1, runner-data@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    text#byte-sequence@r1,
+    #{junit-recognition@r1, runner-data@r1},
 }
 
 When a conforming program recognizes a report content (`byte-sequence`)
@@ -665,17 +665,17 @@ under a candidate `runner-data` map:
 
 ### Reading report files
 
-@req read-report-file@v1
+@req read-report-file@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    documents#file-readers@v1,
-    identifiers#external-namespaces@v1,
-    ontology#parameter@v1,
-    text#byte-sequence@v1,
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    documents#file-readers@r1,
+    identifiers#external-namespaces@r1,
+    ontology#parameter@r1,
+    text#byte-sequence@r1,
     #{
-        import@v1, junit-reader-result@v1, report-file@v1,
-        report-read-result@v1, runner-data@v1, runner-profiles@v1,
-        test-entry@v1, test-evidence@v1,
+        import@r1, junit-reader-result@r1, report-file@r1,
+        report-read-result@r1, runner-data@r1, runner-profiles@r1,
+        test-entry@r1, test-evidence@r1,
     },
 }
 
@@ -719,12 +719,12 @@ distinct test entry ids under a candidate `runner-data` map:
 
 ### Reading only report content
 
-@req read-only-report-content@v1
+@req read-only-report-content@r1
 @cites {
     w3c/rec-xml-20081126,
-    conformance#{conforming-program@v1, safety-obligation@v1},
-    text#byte-sequence@v1,
-    #{junit-reader-result@v1, junit-recognition@v1},
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    text#byte-sequence@r1,
+    #{junit-reader-result@r1, junit-recognition@r1},
 }
 
 In any `junit-recognition` or JUnit reading (`junit-reader-result`) of a
@@ -734,12 +734,12 @@ read any external file or network resource named by that report content.
 
 ### Ending report readings
 
-@req end-report-readings@v1
+@req end-report-readings@r1
 @cites {
-    conformance#{conforming-program@v1, safety-obligation@v1},
+    conformance#{conforming-program@r1, safety-obligation@r1},
     #{
-        junit-reader-result@v1, junit-recognition@v1,
-        report-read-result@v1,
+        junit-reader-result@r1, junit-recognition@r1,
+        report-read-result@r1,
     },
 }
 
@@ -751,21 +751,21 @@ reading (`junit-reader-result`), and every reading of a report file
 
 Test vectors for `report-reading` live in
 [junit.test-vectors.jsonl](junit.test-vectors.jsonl) as a test-vector
-set under [test-vectors](sinter:data-forms#test-vectors@v1). Neither
+set under [test-vectors](sinter:data-forms#test-vectors@r1). Neither
 group uses `needs`.
 
 #### Recognition vectors
 
-@schema recognition-vector@v1
+@schema recognition-vector@r1
 @cites {
     data-forms#{
-        group-schema@v1, hex-text@v1, json-value@v1, toml-value@v1,
-        vector-line@v1, vector-meaning@v1,
+        group-schema@r1, hex-text@r1, json-value@r1, toml-value@r1,
+        vector-line@r1, vector-meaning@r1,
     },
-    text#{byte-sequence@v1, utf-8-text@v1, valid-utf-8@v1},
+    text#{byte-sequence@r1, utf-8-text@r1, valid-utf-8@r1},
     #{
-        junit-recognition@v1, recognize-junit-reports@v1,
-        runner-data@v1,
+        junit-recognition@r1, recognize-junit-reports@r1,
+        runner-data@r1,
     },
 }
 
@@ -783,33 +783,33 @@ boolean, integer, array, or object for a table).
 | `values` | object | always `{}`; when `result` is present, represents no additional output; when `result` is absent, represents reporting that the runner data is invalid and where, while returning neither `"recognized"` nor `"not recognized"` |
 
 @example Sample lines testing
-[recognize-junit-reports](sinter:#recognize-junit-reports@v1) with
-[junit-recognition](sinter:#junit-recognition@v1) and
-[runner-data](sinter:#runner-data@v1) on a recognized report and on
-invalid runner data ([vector-line](sinter:data-forms#vector-line@v1)):
+[recognize-junit-reports](sinter:#recognize-junit-reports@r1) with
+[junit-recognition](sinter:#junit-recognition@r1) and
+[runner-data](sinter:#runner-data@r1) on a recognized report and on
+invalid runner data ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#recognition-vector@v1","group":"recognitions","input":{"report":"<testsuites name=\"vitest tests\"><testsuite name=\"a\"/></testsuites>","runner":{"path":["name"],"recognize":["testsuites@name=vitest tests"]}},"note":"the attribute name of the root element has the value that the member gives","result":"recognized","values":{}}
-{"form":"#recognition-vector@v1","group":"recognitions","input":{"report":"<testsuite/>","runner":{"path":[]}},"note":"path is the empty array","values":{}}
+{"form":"#recognition-vector@r1","group":"recognitions","input":{"report":"<testsuites name=\"vitest tests\"><testsuite name=\"a\"/></testsuites>","runner":{"path":["name"],"recognize":["testsuites@name=vitest tests"]}},"note":"the attribute name of the root element has the value that the member gives","result":"recognized","values":{}}
+{"form":"#recognition-vector@r1","group":"recognitions","input":{"report":"<testsuite/>","runner":{"path":[]}},"note":"path is the empty array","values":{}}
 ```
 
 #### Reading vectors
 
-@schema reading-vector@v1
+@schema reading-vector@r1
 @cites {
     data-forms#{
-        group-schema@v1, hex-text@v1, index@v1, json-value@v1,
-        toml-value@v1, vector-line@v1, vector-meaning@v1,
+        group-schema@r1, hex-text@r1, index@r1, json-value@r1,
+        toml-value@r1, vector-line@r1, vector-meaning@r1,
     },
-    files#path@v1,
-    packs#test-name@v1,
+    files#path@r1,
+    packs#test-name@r1,
     text#{
-        byte-sequence@v1, code-point-order@v1, text@v1, utf-8-text@v1,
-        valid-utf-8@v1,
+        byte-sequence@r1, code-point-order@r1, text@r1, utf-8-text@r1,
+        valid-utf-8@r1,
     },
     #{
-        case-result@v1, junit-reader-result@v1, read-report-file@v1,
-        runner-data@v1, test-entry@v1, test-evidence@v1,
+        case-result@r1, junit-reader-result@r1, read-report-file@r1,
+        runner-data@r1, test-entry@r1, test-evidence@r1,
     },
 }
 
@@ -838,20 +838,20 @@ kind (string, boolean, integer, array, or object for a table).
 | `values.links[]` | array of `[integer, string]` pairs (optional) | result links `[n, id]` pairing the test result at 1-based `index` `n` in `values.results` with the `test-entry` whose test entry id is `id`, sorted by `n` ascending then `code-point-order` of `id`, when `result` is `"bound"`; absent (`values` is `{}`) when `result` is `"unreadable"` or absent |
 
 @example Sample lines testing
-[read-report-file](sinter:#read-report-file@v1) with
-[junit-reader-result](sinter:#junit-reader-result@v1),
-[case-result](sinter:#case-result@v1), and
-[runner-data](sinter:#runner-data@v1) on a bound report and on an
-unreadable report ([vector-line](sinter:data-forms#vector-line@v1)):
+[read-report-file](sinter:#read-report-file@r1) with
+[junit-reader-result](sinter:#junit-reader-result@r1),
+[case-result](sinter:#case-result@r1), and
+[runner-data](sinter:#runner-data@r1) on a bound report and on an
+unreadable report ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#reading-vector@v1","group":"readings","input":{"report":"<testsuites name=\"vitest tests\"><testsuite name=\"src/math.test.ts\"><testcase classname=\"src/math.test.ts\" name=\"outer &gt; each 1 + 2 = 3\" time=\"0.001\"/></testsuite></testsuites>","runner":{"file":["classname"],"path":["name"],"placeholders":["%[sdifjoOc]","[$][A-Za-z_][A-Za-z0-9_.]*"],"recognize":["testsuites@name=vitest tests"],"suite-separator":" > ","test-separator":" > "},"tests":[{"id":"src/math.test.ts#1","names":[[{"text":"outer"}]],"path":"src/math.test.ts","suite":true},{"id":"src/math.test.ts#2","names":[[{"text":"outer"}],[{"text":"each %i + %i = %i"}]],"path":"src/math.test.ts","suite":false}]},"note":"each %i becomes a placeholder, and the file matches the path","result":"bound","values":{"links":[[1,"src/math.test.ts#2"]],"results":[{"file":"src/math.test.ts","ms":1,"name":"outer > each 1 + 2 = 3","status":"pass"}]}}
-{"form":"#reading-vector@v1","group":"readings","input":{"report":"<testsuite><testcase name=\"a\"></testsuite>","runner":{"path":["name"]},"tests":[]},"note":"not well-formed","result":"unreadable","values":{}}
+{"form":"#reading-vector@r1","group":"readings","input":{"report":"<testsuites name=\"vitest tests\"><testsuite name=\"src/math.test.ts\"><testcase classname=\"src/math.test.ts\" name=\"outer &gt; each 1 + 2 = 3\" time=\"0.001\"/></testsuite></testsuites>","runner":{"file":["classname"],"path":["name"],"placeholders":["%[sdifjoOc]","[$][A-Za-z_][A-Za-z0-9_.]*"],"recognize":["testsuites@name=vitest tests"],"suite-separator":" > ","test-separator":" > "},"tests":[{"id":"src/math.test.ts#1","names":[[{"text":"outer"}]],"path":"src/math.test.ts","suite":true},{"id":"src/math.test.ts#2","names":[[{"text":"outer"}],[{"text":"each %i + %i = %i"}]],"path":"src/math.test.ts","suite":false}]},"note":"each %i becomes a placeholder, and the file matches the path","result":"bound","values":{"links":[[1,"src/math.test.ts#2"]],"results":[{"file":"src/math.test.ts","ms":1,"name":"outer > each 1 + 2 = 3","status":"pass"}]}}
+{"form":"#reading-vector@r1","group":"readings","input":{"report":"<testsuite><testcase name=\"a\"></testsuite>","runner":{"path":["name"]},"tests":[]},"note":"not well-formed","result":"unreadable","values":{}}
 ```
 
 ## Test outcomes and sources
 
-@spec outcomes@v1
+@spec outcomes@r1
 
 Outcome evaluation links test results from readings of report files to
 tests in a tree, filters those links with any caller-supplied narrowing,
@@ -862,11 +862,11 @@ import and across the tree's evidence.
 
 #### Enclosed tests
 
-@term enclosed-test@v1
+@term enclosed-test@r1
 @cites {
-    documents#file-test@v1,
-    ontology#{test@v1, tree@v1},
-    packs#{enclosed-node@v1, node-slice@v1, test-node@v1},
+    documents#file-test@r1,
+    ontology#{test@r1, tree@r1},
+    packs#{enclosed-node@r1, node-slice@r1, test-node@r1},
 }
 
 In a `tree`, a `test` `T` **encloses** a `test` `U` (and `U` is an
@@ -879,16 +879,16 @@ when, `T` encloses `U`.
 
 #### Linked tests
 
-@term linked-test@v1
+@term linked-test@r1
 @cites {
-    documents#{file-readers@v1, file-test@v1},
-    files#path@v1,
-    ontology#{test@v1, tree@v1},
-    packs#{test-name@v1, test-node@v1},
+    documents#{file-readers@r1, file-test@r1},
+    files#path@r1,
+    ontology#{test@r1, tree@r1},
+    packs#{test-name@r1, test-node@r1},
     #{
-        enclosed-test@v1, import@v1, report-file@v1,
-        report-path-match@v1, report-read-result@v1, runner-profiles@v1,
-        test-entry@v1, test-evidence@v1,
+        enclosed-test@r1, import@r1, report-file@r1,
+        report-path-match@r1, report-read-result@r1, runner-profiles@r1,
+        test-entry@r1, test-evidence@r1,
     },
 }
 
@@ -916,12 +916,12 @@ of the import when, and only when, all three of these conditions hold:
 
 #### Import narrowings
 
-@term import-narrowing@v1
+@term import-narrowing@r1
 @cites {
-    documents#file-test@v1,
-    ontology#{test@v1, tree@v1},
-    packs#{test-name@v1, test-node@v1},
-    #{import@v1, linked-test@v1, test-evidence@v1},
+    documents#file-test@r1,
+    ontology#{test@r1, tree@r1},
+    packs#{test-name@r1, test-node@r1},
+    #{import@r1, linked-test@r1, test-evidence@r1},
 }
 
 For an `import` whose test results are defined (`linked-test`), a triple
@@ -948,12 +948,12 @@ Otherwise, the narrowing is **invalid**.
 
 #### Named tests and ambiguous results
 
-@term named-test@v1
+@term named-test@r1
 @cites {
-    ontology#{test@v1, tree@v1},
+    ontology#{test@r1, tree@r1},
     #{
-        import@v1, import-narrowing@v1, linked-test@v1, report-file@v1,
-        report-read-result@v1, test-evidence@v1, tree-evidence@v1,
+        import@r1, import-narrowing@r1, linked-test@r1, report-file@r1,
+        report-read-result@r1, test-evidence@r1, tree-evidence@r1,
     },
 }
 
@@ -980,14 +980,14 @@ ambiguous result** when `T` has an ambiguous result in at least one
 
 #### Import outcomes
 
-@atom import-outcome@v1
+@atom import-outcome@r1
 @cites {
-    ontology#{test@v1, tree@v1},
-    packs#test-node@v1,
+    ontology#{test@r1, tree@r1},
+    packs#test-node@r1,
     #{
-        enclosed-test@v1, import@v1, import-narrowing@v1,
-        linked-test@v1, named-test@v1, report-file@v1,
-        report-read-result@v1, test-evidence@v1,
+        enclosed-test@r1, import@r1, import-narrowing@r1,
+        linked-test@r1, named-test@r1, report-file@r1,
+        report-read-result@r1, test-evidence@r1,
     },
 }
 
@@ -1029,25 +1029,25 @@ When the narrowing of an import is invalid or any `report-file` of the
 import lacks a report read result, a test has no outcome in that import.
 
 @example Suppose `describe("limits")`
-[encloses](sinter:#enclosed-test@v1) `it("small")` and `it("large")`. In
-an [import](sinter:#import@v1), `limits` has outcome `"passed"` when
+[encloses](sinter:#enclosed-test@r1) `it("small")` and `it("large")`. In
+an [import](sinter:#import@r1), `limits` has outcome `"passed"` when
 `small` and `large` each have a test result that
-[names](sinter:#named-test@v1) that test case with status `"pass"`, and
+[names](sinter:#named-test@r1) that test case with status `"pass"`, and
 no test result naming `limits`, `small`, or `large` has status `"fail"`
 or `"error"`. `limits` has outcome `"not run"` when no test result names
 `large` with status `"pass"` and no test result naming any of the three
 has status `"fail"` or `"error"`. `limits` has outcome `"failed"` when
 any test result naming `limits`, `small`, or `large` has status `"fail"`
-or `"error"`. A [test suite](sinter:packs#test-node@v1) that encloses no
+or `"error"`. A [test suite](sinter:packs#test-node@r1) that encloses no
 test case—such as a `describe` block enclosing only an empty `describe`
 block—never has outcome `"passed"`.
 
 #### Tree outcomes
 
-@atom tree-outcome@v1
+@atom tree-outcome@r1
 @cites {
-    ontology#{test@v1, tree@v1},
-    #{import@v1, import-outcome@v1, tree-evidence@v1},
+    ontology#{test@r1, tree@r1},
+    #{import@r1, import-outcome@r1, tree-evidence@r1},
 }
 
 The **outcome in the evidence for a tree** of a `test` of a `tree` is
@@ -1069,15 +1069,15 @@ in the `tree-evidence`.
 
 #### Outcome sources
 
-@term outcome-source@v1
+@term outcome-source@r1
 @cites {
-    data-forms#hash@v1,
-    ontology#{test@v1, tree@v1},
+    data-forms#hash@r1,
+    ontology#{test@r1, tree@r1},
     #{
-        enclosed-test@v1, import@v1, import-narrowing@v1,
-        import-outcome@v1, linked-test@v1, named-test@v1,
-        report-file@v1, report-read-result@v1, test-evidence@v1,
-        tree-evidence@v1, tree-outcome@v1,
+        enclosed-test@r1, import@r1, import-narrowing@r1,
+        import-outcome@r1, linked-test@r1, named-test@r1,
+        report-file@r1, report-read-result@r1, test-evidence@r1,
+        tree-evidence@r1, tree-outcome@r1,
     },
 }
 
@@ -1114,11 +1114,11 @@ status of the test result.
 
 ### Isolating tree evidence
 
-@req isolate-tree-evidence@v1
+@req isolate-tree-evidence@r1
 @cites {
-    conformance#conforming-program@v1,
-    ontology#tree@v1,
-    #{import@v1, tree-evidence@v1},
+    conformance#conforming-program@r1,
+    ontology#tree@r1,
+    #{import@r1, tree-evidence@r1},
 }
 
 A conforming program must count an `import` in the `tree-evidence` for a
@@ -1126,17 +1126,17 @@ A conforming program must count an `import` in the `tree-evidence` for a
 
 ### Returning test outcomes and sources
 
-@req give-test-outcomes@v1
+@req give-test-outcomes@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    documents#file-readers@v1,
-    identifiers#external-namespaces@v1,
-    ontology#{test@v1, tree@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    documents#file-readers@r1,
+    identifiers#external-namespaces@r1,
+    ontology#{test@r1, tree@r1},
     #{
-        import@v1, import-narrowing@v1, import-outcome@v1,
-        named-test@v1, outcome-source@v1, report-file@v1,
-        report-read-result@v1, runner-profiles@v1, tree-evidence@v1,
-        tree-outcome@v1,
+        import@r1, import-narrowing@r1, import-outcome@r1,
+        named-test@r1, outcome-source@r1, report-file@r1,
+        report-read-result@r1, runner-profiles@r1, tree-evidence@r1,
+        tree-outcome@r1,
     },
 }
 
@@ -1168,12 +1168,12 @@ Given a `tree`, its `tree-evidence`, and bindings of `file-readers`,
 
 ### Keeping no import after a read error
 
-@req write-no-import-after-read-error@v1
+@req write-no-import-after-read-error@r1
 @cites {
-    conformance#{conforming-program@v1, input@v1, safety-obligation@v1},
-    files#{directory@v1, directory-tree@v1},
-    ontology#tree@v1,
-    #import@v1,
+    conformance#{conforming-program@r1, input@r1, safety-obligation@r1},
+    files#{directory@r1, directory-tree@r1},
+    ontology#tree@r1,
+    #import@r1,
 }
 
 In a run in which content of a file or a `directory` is a part that an
@@ -1186,28 +1186,28 @@ working `tree` nor anywhere else.
 
 Test vectors for `outcomes` live in
 [junit.test-vectors.jsonl](junit.test-vectors.jsonl) as a test-vector
-set under [test-vectors](sinter:data-forms#test-vectors@v1). Group
+set under [test-vectors](sinter:data-forms#test-vectors@r1). Group
 `outcomes` uses no `needs`.
 
 #### Outcome vectors
 
-@schema outcome-vector@v1
+@schema outcome-vector@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
     data-forms#{
-        group-schema@v1, hash@v1, json-value@v1, vector-line@v1,
-        vector-meaning@v1,
+        group-schema@r1, hash@r1, json-value@r1, vector-line@r1,
+        vector-meaning@r1,
     },
-    documents#file-readers@v1,
-    files#path@v1,
-    ontology#{test@v1, tree@v1},
-    packs#{test-name@v1, test-node@v1},
+    documents#file-readers@r1,
+    files#path@r1,
+    ontology#{test@r1, tree@r1},
+    packs#{test-name@r1, test-node@r1},
     #{
-        enclosed-test@v1, give-test-outcomes@v1, import@v1,
-        import-narrowing@v1, import-outcome@v1, linked-test@v1,
-        named-test@v1, outcome-source@v1, report-file@v1,
-        report-read-result@v1, runner-profiles@v1, test-entry@v1,
-        test-evidence@v1, tree-evidence@v1, tree-outcome@v1,
+        enclosed-test@r1, give-test-outcomes@r1, import@r1,
+        import-narrowing@r1, import-outcome@r1, linked-test@r1,
+        named-test@r1, outcome-source@r1, report-file@r1,
+        report-read-result@r1, runner-profiles@r1, test-entry@r1,
+        test-evidence@r1, tree-evidence@r1, tree-outcome@r1,
     },
 }
 
@@ -1247,20 +1247,20 @@ valid bindings of `file-readers` and `runner-profiles` producing the
 | `values.sources[].results[]` | array of objects | contributing test results in report-number then result-number order, each with `report-number` (1-based integer), `report` (`data-forms#hash`), `n` (1-based test-result number), `name` (string), and `status` (`"pass"`, `"fail"`, `"error"`, or `"skip"`) |
 
 @example Sample lines testing
-[give-test-outcomes](sinter:#give-test-outcomes@v1) for a test with no
-imports ([tree-outcome](sinter:#tree-outcome@v1)) and for an invalid
-[import-narrowing](sinter:#import-narrowing@v1) governed by
-[reject-invalid-inputs](sinter:conformance#reject-invalid-inputs@v1)
-([vector-line](sinter:data-forms#vector-line@v1)):
+[give-test-outcomes](sinter:#give-test-outcomes@r1) for a test with no
+imports ([tree-outcome](sinter:#tree-outcome@r1)) and for an invalid
+[import-narrowing](sinter:#import-narrowing@r1) governed by
+[reject-invalid-inputs](sinter:conformance#reject-invalid-inputs@r1)
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#outcome-vector@v1","group":"outcomes","input":{"imports":[],"test":0,"tests":[{"name":["t"],"path":"t.ts","suite":false,"suites":[]}]},"note":"no import: no source","result":"not run","values":{"ambiguous":false,"sources":[]}}
-{"form":"#outcome-vector@v1","group":"outcomes","input":{"imports":[{"files":[{"hash":"0000000000000000000000000000000000000000000000000000000000000001","reading":"bound","results":[{"links":[0],"name":"a","status":"fail"}]}],"narrowing":[[1,1,0]]}],"test":0,"tests":[{"name":["a"],"path":"t.ts","suite":false,"suites":[]}]},"note":"a narrowing with one triple that removes the only linked test is not valid","values":{}}
+{"form":"#outcome-vector@r1","group":"outcomes","input":{"imports":[],"test":0,"tests":[{"name":["t"],"path":"t.ts","suite":false,"suites":[]}]},"note":"no import: no source","result":"not run","values":{"ambiguous":false,"sources":[]}}
+{"form":"#outcome-vector@r1","group":"outcomes","input":{"imports":[{"files":[{"hash":"0000000000000000000000000000000000000000000000000000000000000001","reading":"bound","results":[{"links":[0],"name":"a","status":"fail"}]}],"narrowing":[[1,1,0]]}],"test":0,"tests":[{"name":["a"],"path":"t.ts","suite":false,"suites":[]}]},"note":"a narrowing with one triple that removes the only linked test is not valid","values":{}}
 ```
 
 ## Evidence findings
 
-@spec findings@v1
+@spec findings@r1
 
 When a tree has evidence, the evidence findings report `verifies` edges
 whose tests did not pass and ambiguous test results.
@@ -1269,18 +1269,18 @@ whose tests did not pass and ambiguous test results.
 
 #### Never-ran findings
 
-@atom never-ran-finding@v1
+@atom never-ran-finding@r1
 @cites {
-    identifiers#citation-entry@v1,
+    identifiers#citation-entry@r1,
     ontology#{
-        edge@v1, edge-source@v1, verifies-edge@v1, declared-item@v1,
-        test@v1, tree@v1,
+        edge@r1, edge-source@r1, verifies-edge@r1, declared-item@r1,
+        test@r1, tree@r1,
     },
     documents#{
-        tree-edge@v1, origin@v1, origin-position@v1,
-        position-subject@v1, slice-location@v1, tree-finding@v1,
+        tree-edge@r1, origin@r1, origin-position@r1,
+        position-subject@r1, slice-location@r1, tree-finding@r1,
     },
-    #{tree-evidence@v1, tree-outcome@v1},
+    #{tree-evidence@r1, tree-outcome@r1},
 }
 
 A `tree` that has evidence (`tree-evidence`) has one `tree-finding` of
@@ -1300,18 +1300,18 @@ slice in the file's text (`origin`) of the slice of that
 
 #### Failed findings
 
-@atom failed-finding@v1
+@atom failed-finding@r1
 @cites {
-    identifiers#citation-entry@v1,
+    identifiers#citation-entry@r1,
     ontology#{
-        edge@v1, edge-source@v1, verifies-edge@v1, declared-item@v1,
-        test@v1, tree@v1,
+        edge@r1, edge-source@r1, verifies-edge@r1, declared-item@r1,
+        test@r1, tree@r1,
     },
     documents#{
-        tree-edge@v1, origin@v1, origin-position@v1,
-        position-subject@v1, slice-location@v1, tree-finding@v1,
+        tree-edge@r1, origin@r1, origin-position@r1,
+        position-subject@r1, slice-location@r1, tree-finding@r1,
     },
-    #{tree-evidence@v1, tree-outcome@v1},
+    #{tree-evidence@r1, tree-outcome@r1},
 }
 
 A `tree` that has evidence (`tree-evidence`) has one `tree-finding` of
@@ -1331,16 +1331,16 @@ slice in the file's text (`origin`) of the slice of that
 
 #### Ambiguous-result findings
 
-@atom ambiguous-result-finding@v1
+@atom ambiguous-result-finding@r1
 @cites {
-    packs#{test-node@v1, node-slice@v1},
+    packs#{test-node@r1, node-slice@r1},
     documents#{
-        file-test@v1, position-subject@v1, slice-location@v1,
-        tree-finding@v1,
+        file-test@r1, position-subject@r1, slice-location@r1,
+        tree-finding@r1,
     },
-    ontology#{test@v1, tree@v1},
-    text#{position@v1, slice@v1},
-    #{tree-evidence@v1, import@v1, named-test@v1},
+    ontology#{test@r1, tree@r1},
+    text#{position@r1, slice@r1},
+    #{tree-evidence@r1, import@r1, named-test@r1},
 }
 
 A `tree` that has evidence (`tree-evidence`) has one `tree-finding` of
@@ -1356,15 +1356,15 @@ the `slice-location` of that `slice` in the file of `T`.
 
 ### Returning evidence findings
 
-@req give-evidence-findings@v1
+@req give-evidence-findings@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
-    identifiers#external-namespaces@v1,
-    documents#{file-readers@v1, tree-finding@v1},
-    ontology#{finding-class@v1, tree@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    identifiers#external-namespaces@r1,
+    documents#{file-readers@r1, tree-finding@r1},
+    ontology#{finding-class@r1, tree@r1},
     #{
-        runner-profiles@v1, tree-evidence@v1, never-ran-finding@v1,
-        failed-finding@v1, ambiguous-result-finding@v1,
+        runner-profiles@r1, tree-evidence@r1, never-ran-finding@r1,
+        failed-finding@r1, ambiguous-result-finding@r1,
     },
 }
 
@@ -1387,33 +1387,33 @@ Given a `tree`, its `tree-evidence`, and bindings of `file-readers`,
 
 Test vectors for `findings` live in
 [junit.test-vectors.jsonl](junit.test-vectors.jsonl) as a test-vector
-set under [test-vectors](sinter:data-forms#test-vectors@v1). Group
+set under [test-vectors](sinter:data-forms#test-vectors@r1). Group
 `findings` uses no `needs`.
 
 #### Finding vectors
 
-@schema finding-vector@v1
+@schema finding-vector@r1
 @cites {
-    conformance#conforming-program@v1,
-    text#code-point-order@v1,
+    conformance#conforming-program@r1,
+    text#code-point-order@r1,
     data-forms#{
-        json-value@v1, vector-line@v1, group-schema@v1,
-        vector-meaning@v1,
+        json-value@r1, vector-line@r1, group-schema@r1,
+        vector-meaning@r1,
     },
-    identifiers#{external-namespaces@v1, citation-entry@v1},
+    identifiers#{external-namespaces@r1, citation-entry@r1},
     documents#{
-        file-readers@v1, tree-edge@v1, origin-position@v1,
-        position-subject@v1,
+        file-readers@r1, tree-edge@r1, origin-position@r1,
+        position-subject@r1,
     },
-    findings#finding-subject@v1,
+    findings#finding-subject@r1,
     ontology#{
-        tree@v1, test@v1, edge@v1, verifies-edge@v1, edge-source@v1,
-        declared-item@v1, finding-class@v1,
+        tree@r1, test@r1, edge@r1, verifies-edge@r1, edge-source@r1,
+        declared-item@r1, finding-class@r1,
     },
     #{
-        runner-profiles@v1, tree-evidence@v1, tree-outcome@v1,
-        never-ran-finding@v1, failed-finding@v1,
-        give-evidence-findings@v1,
+        runner-profiles@r1, tree-evidence@r1, tree-outcome@r1,
+        never-ran-finding@r1, failed-finding@r1,
+        give-evidence-findings@r1,
     },
 }
 
@@ -1444,13 +1444,13 @@ finding of that class with the subject of each matching entry in
 `values.findings`, and no other finding of that class.
 
 @example Sample lines testing
-[give-evidence-findings](sinter:#give-evidence-findings@v1) for a tree
-that has no [evidence](sinter:#tree-evidence@v1) and for a tree with
-both a [failed-finding](sinter:#failed-finding@v1) and a
-[never-ran-finding](sinter:#never-ran-finding@v1)
-([vector-line](sinter:data-forms#vector-line@v1)):
+[give-evidence-findings](sinter:#give-evidence-findings@r1) for a tree
+that has no [evidence](sinter:#tree-evidence@r1) and for a tree with
+both a [failed-finding](sinter:#failed-finding@r1) and a
+[never-ran-finding](sinter:#never-ran-finding@r1)
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#finding-vector@v1","group":"findings","input":{"edges":[{"cited":{"kind":"requirement"},"source":0,"subject":"t.py@L3C3"}],"evidence":false,"tests":[{"outcome":"not run"}]},"note":"a tree with no evidence has no finding of these classes","values":{"findings":[]}}
-{"form":"#finding-vector@v1","group":"findings","input":{"edges":[{"cited":{"kind":"requirement"},"source":0,"subject":"t.py@L3C3"},{"cited":{"kind":"requirement"},"source":1,"subject":"t.py@L9C3"},{"cited":{"kind":"requirement"},"source":2,"subject":"t.py@L15C3"},{"cited":{"kind":"requirement"},"source":1,"subject":"t.py@L10C3"}],"evidence":true,"tests":[{"outcome":"not run"},{"outcome":"failed"},{"outcome":"passed"}]},"note":"one finding for each verifies edge whose test did not run or failed","values":{"findings":[["failed","t.py@L10C3"],["failed","t.py@L9C3"],["never-ran","t.py@L3C3"]]}}
+{"form":"#finding-vector@r1","group":"findings","input":{"edges":[{"cited":{"kind":"requirement"},"source":0,"subject":"t.py@L3C3"}],"evidence":false,"tests":[{"outcome":"not run"}]},"note":"a tree with no evidence has no finding of these classes","values":{"findings":[]}}
+{"form":"#finding-vector@r1","group":"findings","input":{"edges":[{"cited":{"kind":"requirement"},"source":0,"subject":"t.py@L3C3"},{"cited":{"kind":"requirement"},"source":1,"subject":"t.py@L9C3"},{"cited":{"kind":"requirement"},"source":2,"subject":"t.py@L15C3"},{"cited":{"kind":"requirement"},"source":1,"subject":"t.py@L10C3"}],"evidence":true,"tests":[{"outcome":"not run"},{"outcome":"failed"},{"outcome":"passed"}]},"note":"one finding for each verifies edge whose test did not run or failed","values":{"findings":[["failed","t.py@L10C3"],["failed","t.py@L9C3"],["never-ran","t.py@L3C3"]]}}
 ```
