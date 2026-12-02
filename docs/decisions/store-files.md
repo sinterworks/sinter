@@ -6,6 +6,8 @@
 @supersedes ledger-layout v1
 @cites json-handling
 @cites two-tree-checks
+@cites core-tag-and-finding-set
+@cites uniform-item-approval
 Each object of `.sinter/` is one file that holds its canonical bytes at a path from its content id and never changes; `.sinter/` holds durable core records and namespaced extension records only, with no sequence numbers and no sidecar identity files; and any store file that is not a valid object file holds back every result over the objects of its tree.
 
 ## Context
@@ -48,17 +50,17 @@ Ontology (`ontology.md`).
 - **One bad file holds back the store.** When any store file is not a
   valid object file, or when a git commit holds a symbolic link, a
   submodule, or a non-UTF-8 name at `.sinter` or inside `.sinter/`
-  outside `.sinter/local/`, the class `invalid-store-file` reports it
-  (merging the former `invalid-object-file` and `invalid-store-entry`
-  classes), and the program gives no result over the objects of that
-  tree. An executable file mode is accepted.
-- **Append-only store changes and voids.** Object store holds the
-  two-tree store checks directly (replacing the retired Ledger design):
-  `altered-store-file` reports any store file removed or replaced in a
-  change without a counting void, and `withdrawn-store-file` reports a
-  store file added for a record that a counting void withdraws. When a
-  change check lacks a reachable base commit, Sinter reports the missing
-  base and skips those base-comparison store checks.
+  outside `.sinter/local/`, the class `invalid-store-file`
+  (`core-tag-and-finding-set`) reports it, and the program gives no
+  result over the objects of that tree. An executable file mode is
+  accepted.
+- **Store checks in Object store.** Object store holds all surviving
+  `.sinter/` checks directly (replacing the retired Ledger design):
+  `invalid-store-file`, `altered-store-file`, `withdrawn-store-file`,
+  `unaccepted-statement`, `statement-conflict`, and the report of
+  uncommitted store files. When a change check lacks a reachable base
+  commit, Sinter reports the missing base and skips the base-comparison
+  store checks (`altered-store-file` and `withdrawn-store-file`).
 - **Writes.** A write of bytes that are already in place succeeds and
   changes nothing. Other bytes, a link, a folder, or a special file in
   the way change nothing and give a report.
@@ -71,8 +73,9 @@ Ontology (`ontology.md`).
   no store file. After it reaches a limit of its own, it writes no
   further file in `.sinter/` (`.sinter/local/` included) and deletes no
   further store file in that run. A program deletes a store file only
-  when a counting void withdraws the file's object. No program writes an
-  approval, a decline, or a void on behalf of an agent.
+  when a counting void withdraws the file's object. Record
+  `uniform-item-approval` governs the write-time guard against agent
+  writes of core records.
 
 ## Alternatives considered
 
@@ -86,14 +89,6 @@ Ontology (`ontology.md`).
   1 or reject unknown extension kinds.** Not chosen: extensions must
   store durable records in `.sinter/` and evolve their own schema
   versions without breaking core `sinter check`.
-- **Keep `invalid-object-file` and `invalid-store-entry` as separate
-  finding classes.** Not chosen: both name a broken file or non-file
-  entry under `.sinter/` that invalidates the tree's object store, and
-  one class `invalid-store-file` covers both without losing the
-  diagnostic detail.
-- **Drop `withdrawn-store-file`.** Not chosen: keeping
-  `withdrawn-store-file` catches a branch that re-introduces a record
-  that a counting void already withdrew.
 - **A broken file holds back only the results that read statements, or
   only that file is skipped.** Not chosen: skipping a broken file could
   silently ignore a newer or mistyped `decline` or `void`.

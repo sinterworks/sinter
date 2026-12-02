@@ -8,6 +8,7 @@
 @cites local-pack-folders
 @cites two-tree-checks
 @cites builtin-streaming-plugins
+@cites reject-invalid-config
 Sinter is described by a stack of designs in layers, from "Conformance" at the bottom to the design "Sinter" at the top; v0.1 designs the core substrate, four built-in streaming core plugins (`approval`, `lifecycle`, `junit`, `vectors`), Interchange, Manifest, Checks, and v0.1 Security; other work waits until the designs are complete, apart from the early implementation of approved lower layers, and then the old texts move into the designs.
 
 ## Context
@@ -35,8 +36,9 @@ that it implements.
 - The design "Conformance" is at the bottom, below Layer 0. It states
   what a conforming program is, what inputs and results are, that every
   result is defined over canonical objects, that invalid configuration
-  bindings fail fast, and what a program does at a limit of its own. It
-  cites no other design.
+  bindings produce a report and withhold dependent outputs
+  (`reject-invalid-config`), and what a program does at a limit of its
+  own. It cites no other design.
 - The design "Text and notation" is Layer 0. It defines the terms that
   the other designs share, such as texts, bytes, UTF-8, lines,
   positions, and spans, and the notation of grammars and algorithms.
@@ -58,9 +60,11 @@ that it implements.
   Security. At the top, the design "Sinter" defines the tool in terms
   of the layers below it. A tool that uses only some lower layers is
   another top.
-- The designs are written bottom up, one layer at a time. When a design
-  shows a gap in a lower layer, the work goes back down and fills the
-  gap first. The map of the layers is:
+- The designs are written bottom up, one layer at a time. The designs of
+  one layer are written at the same time. When a design shows a gap in a
+  lower layer, the work goes back down and fills the gap first. The map
+  of the layers is a sketch, and it changes as the work shows more.
+  Today it is:
   - Below Layer 0: Conformance (`conformance.md`);
   - Layer 0: Text and notation (`text.md`);
   - Layer 1: Identifiers (`identifiers.md`), Data forms (`data-forms.md`),
@@ -172,6 +176,11 @@ that it implements.
   it and the Ledger cites Documents.** Not chosen: the Ontology would
   gain a file format, against its rule of nothing about how Sinter
   builds things.
+- **The Object store cites Changes and checks git entries itself.**
+  Revision 3 of this record rejected that layout. Replaced under record
+  `two-tree-checks`: once the Ledger design retired and Documents
+  dropped Object store, Object store took the two-tree store checks and
+  git-entry checks directly.
 - **Keep the Query algebra in v0.1.** Not chosen: no check of v0.1
   needs it.
 - **Write the Security design after v0.1.** Not chosen: v0.1 would ship

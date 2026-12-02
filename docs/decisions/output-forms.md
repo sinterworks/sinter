@@ -69,11 +69,12 @@ form and a short form.
   does. Not chosen for the brief form: that layout became the
   porcelain form, a separate contract, and the brief form keeps the
   location first so that editors read it with no setup.
-- **A `[*]` marker on the brief line in place of the fix line**, as
-  ruff does. Not chosen: the brief form would not show what the fix
-  is.
-- **The fix at the end of the brief line.** Not chosen: the lines get
-  long, and a fix with alternatives makes them longer.
+- **A `[*]` marker on the brief line in place of the fix line** (before
+  record `defer-auto-fixers`), as ruff does. Not chosen: the brief form
+  would not show what the fix is.
+- **The fix at the end of the brief line** (before record
+  `defer-auto-fixers`). Not chosen: the lines get long, and a fix with
+  alternatives makes them longer.
 - **The summary on standard output.** Not chosen: `grep` and `wc -l`
   would see it, and standard output would no longer hold only
   findings.

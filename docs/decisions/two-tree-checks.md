@@ -19,12 +19,12 @@ with commit delivery lines. That model coupled routine local and CI
 checks to a separate branch, a host pull-request adapter, and a walk
 over git history.
 
-In practice, routine checks of requirements, specifications, citations,
-revisions, approvals, and test evidence need only the checked commit's
-tree and, for a change, the base commit's tree. Holding work items,
-plans, and delivery tracking inside the core substrate also forced every
-repository to carry work-management rules, log-branch protection, and
-sidecar identity files in `.sinter/`.
+Routine checks of requirements, specifications, citations, revisions,
+approvals, and test evidence need only the checked commit's tree and,
+for a change, the base commit's tree. Holding work items, plans, and
+delivery tracking inside the core substrate forced every repository to
+carry work-management rules, log-branch protection, and sidecar identity
+files in `.sinter/`.
 
 The terms of this record come from the designs in `docs/designs/`,
 chiefly Conformance (`conformance.md`), Changes (`changes.md`), the
@@ -44,11 +44,13 @@ Ontology (`ontology.md`), Object store (`object-store.md`), Approval
   locally as deterministic `pin:` computed identity objects holding the
   cited name, the cited label, and (when `T` holds one declared item of
   that name) the cited item's resolved kind.
-- **No default-branch merge history in routine checks.** Approval drops
-  `merged-content`, `incomplete-first-parent-line`, and merge-history
-  lattices: a declared item whose kind falls outside `approval-kinds`
-  counts as approved directly in `T`. Changes drops `first-parent-line`,
-  `landing-commit`, and `parents-first-order`.
+- **No default-branch merge history or log-branch refs in routine
+  checks.** Approval drops `merged-content`,
+  `incomplete-first-parent-line`, and merge-history lattices: a declared
+  item whose kind falls outside `approval-kinds` counts as approved
+  directly in `T`. Changes drops `first-parent-line`, `landing-commit`,
+  `parents-first-order`, `reflog-commit`, `give-reflog-commits`,
+  `mapped-ref`, and `give-mapped-refs`.
 - **Full-history audits move to the roadmap.** Checking whether a change
   reuses an earlier revision label (`reused-label`) leaves routine
   `sinter check` and moves to the roadmap as a future history audit.
@@ -66,10 +68,11 @@ Ontology (`ontology.md`), Object store (`object-store.md`), Approval
   `own-store` and its locationless branches. Every semantic result stays
   defined over canonical objects read from repository files and
   Interchange streams.
-- **Folded store checks.** Surviving `.sinter/` store checks (valid
-  store files, append-only store changes, and withdrawn store files)
-  live in Object store (`object-store.md`), and the separate Ledger
-  design retires.
+- **Folded store checks.** Surviving `.sinter/` store checks
+  (`invalid-store-file`, `altered-store-file`, `withdrawn-store-file`,
+  `unaccepted-statement`, `statement-conflict`, and the report of
+  uncommitted store files) live in Object store (`object-store.md`), and
+  the separate Ledger design retires.
 - **Missing base on a shallow clone.** When a change check cannot reach
   its base commit, Sinter reports the missing base, skips only the
   surviving base-comparison checks (`needs-revision`,
@@ -83,9 +86,10 @@ Ontology (`ontology.md`), Object store (`object-store.md`), Approval
   host adapter before using core traceability checks.
 - **Keep `sinter-log` without `work.md` to resolve pinned revisions and
   `reused-label` across history.** Not chosen: local `pin:` keys
-  detect target re-edits and kind changes across two trees without a
-  separate branch or history walk, and `reused-label` fits an explicit
-  history audit better than a routine check.
+  detect kind changes and `needs-revision` on the cited item reports an
+  unbumped edit across two trees without a separate branch, while
+  `reused-label` fits an explicit history audit better than a routine
+  check.
 - **Keep `pin:` keys with `(name, label)` alone, without the cited
   item's resolved kind.** Not chosen: changing a cited item's kind while
   keeping its name and label would leave the citing item's hash
@@ -99,18 +103,27 @@ Ontology (`ontology.md`), Object store (`object-store.md`), Approval
   without a concrete v0.1 store outside repository files and JSONL
   streams.
 - **Keep `ledger.md` as a separate design for `.sinter/` store checks.**
-  Not chosen: after removing the log branch and observations, only three
-  `.sinter/` checks remained, and Object store already owns `.sinter/`
-  files.
+  Not chosen: after removing the log branch and observations, all
+  surviving store checks belong directly beside `.sinter/` file rules in
+  Object store.
 
 ## Consequences
 
 Every routine check of `sinter check` runs locally and in CI with no
 second branch, no post-merge job, and no host API token. A shallow clone
 still runs every single-tree check and skips only the four
-base-comparison checks with a report. Because local `pin:` keys carry
-the resolved kind from `T`, resolving a forward pin or creating or
-removing a duplicate target changes the pin's canonical hash and asks
-the citing item for a revision. Repositories that want task and plan
-tracking wait for the future `sinter-work` extension, which can store
-its own namespaced records in `.sinter/`.
+base-comparison checks with a report. The two-tree rule accepts three
+trade-offs: an unbumped edit of a cited item triggers `needs-revision`
+on the cited item without invalidating a citing item's hash or approval;
+routine checks do not detect reuse of older revision labels across
+history; and declared items whose kinds lie outside `approval-kinds`
+count as approved directly in `T` rather than waiting for a merge to the
+default branch. Because local `pin:` keys carry the resolved kind from
+`T`, resolving a forward pin or creating or removing a duplicate target
+changes the pin's canonical hash and asks the citing item for a
+revision. Repositories that want task and plan tracking wait for the
+future `sinter-work` extension, which can store its own namespaced
+records in `.sinter/`. The commit-trailer rules of `commit-messages`,
+`plans-span-branches`, `manifest-questions`, and `CONTRIBUTING.md` stay
+in force for this repository until the post-design migration updates the
+tool.

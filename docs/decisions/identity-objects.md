@@ -5,6 +5,8 @@
 @decision identity-objects
 @cites canonical-objects
 @cites two-tree-checks
+@cites builtin-streaming-plugins
+@cites uniform-item-approval
 Every link of every object is an edge `{"kind","to"}` in one member `edges`, every `to` is a content id, and a name, an external item, or a pinned citation is a small computed identity object; core defines 14 object kinds alongside `<namespace>/<name>` extension records; and uniform rules of regularity hold across all kinds.
 
 ## Context
@@ -33,7 +35,8 @@ tracking moves to the `vectors` plugin (`builtin-streaming-plugins`).
   holds exactly one declared item of that `name`—`target-kind` equal to
   that item's kind. No `void` withdraws an identity object, and
   `.sinter/` stores no sidecar identity files.
-- **Specifications hold `items` by `name`.** A `spec`'s `items` edges
+- **Specifications hold `items` by `name`.** As a consequence of
+  per-item approval (`uniform-item-approval`), a `spec`'s `items` edges
   target the `name` computed identity objects of its held declared
   items. Holding `name` identity objects preserves containment in the
   canonical object graph without changing the `spec`'s own content hash
@@ -51,14 +54,14 @@ tracking moves to the `vectors` plugin (`builtin-streaming-plugins`).
      records), used as the kind word of its content ids;
   2. every list is a set, sorted by the code point order of the
      canonical form of its elements, unless it is declared a sequence;
-  3. one schema table in the Ontology holds all 14 core kinds plus the
-     extension-record row, specifying which kinds live in `.sinter/`;
+  3. one schema table in the Ontology holds all 14 core kinds beside the
+     extension-record rule, specifying which kinds live in `.sinter/`;
   4. a fixed rule says which objects carry `by`: every durable record
      (`approval`, `decline`, `void`, and v1 extension records where
      present), and no declared item, `example`, or computed identity
      object;
-  5. core durable records (`approval`, `decline`, `void`) forbid `agent`
-     and carry no `about` edge.
+  5. core durable record schemas obey the `agent` and `about` rules of
+     `uniform-item-approval`.
 
 ## Alternatives considered
 
@@ -77,10 +80,6 @@ tracking moves to the `vectors` plugin (`builtin-streaming-plugins`).
   `pin` objects.** Not chosen under record `two-tree-checks`: local
   `pin` objects with `target-kind` work across two trees with no log
   branch, no `pin-cycle`, and no `ambiguous-pin`.
-- **Keep `spec` `items` targeting exact child content ids.** Not chosen
-  under record `uniform-item-approval`: targeting child content ids
-  forces a `spec`'s hash to change whenever a child changes, defeating
-  per-item approval without re-approving the enclosing `spec`.
 - **Keep `vector-set`, `vector-group`, `vector-group-def`, and work
   item kinds in the Ontology.** Not chosen under records
   `two-tree-checks` and `builtin-streaming-plugins`.

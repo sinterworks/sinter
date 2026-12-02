@@ -27,7 +27,7 @@ chiefly Findings (`findings.md`) and Lifecycle (`lifecycle.md`).
 - **No normative auto-fixers in v0.1.** Findings (`findings.md`) drops
   `@spec edits`, `@term fix`, `limit-fix-edit-sets`, and
   `apply-no-fixes-on-unreadable-files`. Lifecycle (`lifecycle.md`) drops
-  `limit-retired-fix-edit-sets` and its `retired-fix` vector group.
+  `limit-retired-fix-edit-sets` and `retired-fix-vector`.
 - **No structured `edits` or SARIF `fixes` in v0.1 outputs.** v0.1 JSON
   and SARIF outputs report each finding's class, subject, message,
   location, mark, related messages, and `ackable` flag without

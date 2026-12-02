@@ -31,24 +31,28 @@
     SinterScript exists, a repository gets most of the power of its own
     checks from a script that runs a query and fails when the result is
     not empty. Sinter does not report such a result as a finding.
-  - Sinter stays a function of the checked trees and `.sinter/`. So a
-    check always ends, it gives the same result for the same inputs, and
-    it reads and writes nothing else.
+  - Sinter stays a function of the checked trees. So a check always
+    ends, it gives the same result for the same inputs, and it reads and
+    writes nothing else.
   - It replaces rule files, the form of `spec/manifest.md` section 14
     and of the record `rule-files`: a rule or a finding class as a
     markdown file with its queries in the front matter. That form is
     withdrawn.
   - The work starts from a study of languages with the same aim, such
     as CodeQL, Rego, CEL, and Datalog.
-- **Custom tag vocabularies and `designs` as a core plugin (Model 3)** —
-  reify `designs` as a built-in core plugin rather than an always-on
-  substrate feature, and allow custom namespaced tag vocabularies
-  spelled `@ns/tag` (`builtin-streaming-plugins`). v0.1 keeps canonical
-  JSONL and `.sinter/` schemas forward-compatible with this extension.
-  Not designed.
+- **Custom tag vocabularies and `designs` as a core plugin** — reify
+  `designs` as a built-in core plugin rather than an always-on substrate
+  feature, and allow custom namespaced tag vocabularies spelled
+  `@ns/tag` (`builtin-streaming-plugins`). v0.1 keeps canonical JSONL
+  and `.sinter/` schemas forward-compatible with this extension. Not
+  designed.
 - **Streaming WebAssembly plugin adapter** — a sandboxed WebAssembly
   adapter in `bridge/` (`wasmtime`) over the streaming `PLUGIN`
   interface, running third-party plugins with bounded memory and fuel
+  (`builtin-streaming-plugins`). Not designed.
+- **External subprocess plugin adapter** — an optional adapter over the
+  streaming `PLUGIN` interface for external plugin binaries, considered
+  only if later designed together with the Security design
   (`builtin-streaming-plugins`). Not designed.
 - **Non-JUnit test-runner plugins** — plugins for test runners whose
   reports are not JUnit XML (such as Go, RSpec, Gradle, and non-JUnit
@@ -112,12 +116,12 @@
   (design notes section 6.4). How to show those changes so that the
   person actually reads what they approve is open. Not designed.
 - **Signed judgments** — a judgment or a void in `.sinter/` (an
-  approval, a decline, `done`, `abandoned`, or a void) carries a
-  signature that only the person who gives it can make. The list of
-  persons of Approval says whose judgments and voids count, but it does
-  not stop a forged `by`; a signature closes that gap. Today a program takes a judgment
-  only on a confirmation that its standard input, its arguments, and
-  its environment cannot give, such as an answer at the controlling
+  approval, a decline, or a void) carries a signature that only the
+  person who gives it can make. The list of persons of Approval says
+  whose judgments and voids count, but it does not stop a forged `by`; a
+  signature closes that gap. Today a program takes a judgment only on a
+  confirmation that its standard input, its arguments, and its
+  environment cannot give, such as an answer at the controlling
   terminal. An agent that runs the program on a pseudo-terminal can
   still give that answer; a signature closes that route. The record of
   decision R9 keeps signing as a later opt-in feature. Not designed.
@@ -127,7 +131,7 @@
   - Readers check the signature of each judgment against the keys that
     the repository trusts, and a judgment without a valid signature
     counts for nothing.
-  - It needs the designs of the Ledger and of Approval.
+  - It needs the designs Object store and Approval.
 - **A security design** — a layered design of its own that states what
   Sinter defends against, and the guarantees that follow from that.
   Today the layered design Changes, which reads git repositories, holds
@@ -163,8 +167,10 @@
   the rules of the Ontology.
 - **More detail in the JSON form of a claim from code** — such as a
   `verifies` edge from a test, added only by adding to the form.
-- **A text form for task and plan definitions** — in v0.1, definitions
-  live only in `.sinter/`.
+- **A text form for task and plan definitions** — task and plan
+  tracking moves out of v0.1 to the future `sinter-work` extension
+  (`two-tree-checks`), which can consider both `.sinter/` and text
+  representations. Not designed.
 - **A design names the path of its vectors** — in v0.1, the parameter
   `vector-files` of the built-in `vectors` plugin locates vector files.
 - **Parameter bindings on cited designs** — a citing design binds
@@ -187,30 +193,31 @@
   - Combined with parameter bindings on cited designs, local aliases
     let one design cite the same parameterized design multiple times
     under different parameter bindings, each with its own local name.
-- **A fix that adds an object file in `.sinter/`** — in v0.1, an offered
-  fix stays a set of edits in place.
+- **A fix that adds an object file in `.sinter/`** — v0.1 offers no
+  fixes (`defer-auto-fixers`); once `sinter patch` restores in-place
+  edits, adding `.sinter/` object files through fixes waits for a later
+  design. Not designed.
 - **Acknowledgments in `.sinter/`** — a kind of record for an
   acknowledgment of a finding. v0.1 has no acknowledgments there.
-- **Planned revisions of items in `.sinter/`** — a task definition names
-  the declared items that its work may revise or add in `.sinter/`, and
-  Sinter reports a new revision of a declared item in `.sinter/` that no
-  task plans. In v0.1, Work reports no such revision.
+- **Planned revisions of items in `.sinter/`** — a future extension of
+  `sinter-work` (`two-tree-checks`) in which a task definition names the
+  declared items that its work may revise or add. Not designed.
 - **Identity objects for tests, sites, persons, agents, findings, and
   commits** — in v0.1, none of these gets an identity object, and commit
   names stay values.
 - **Sinter's index as a cached database** — a cache, probably SQLite,
-  that Sinter reads in most operations instead of reading `.sinter/` and
-  the log branch again. Content ids are its primary keys, and edges are
-  rows that name two content ids. The index stays a cache: every result
-  equals the result of a fresh read of the snapshot and the log. It
-  adds `sinter tracker fetch`, the tracker keys, and `--no-cache`, which
-  v0.1 defers.
+  that Sinter reads in most operations instead of reading repository
+  trees and `.sinter/` again. Content ids are its primary keys, and
+  edges are rows that name two content ids. The index stays a cache:
+  every result equals the result of a fresh read of the checked trees.
+  It adds `sinter tracker fetch`, the tracker keys, and `--no-cache`,
+  which v0.1 defers.
 - **Readable views of changes to `.sinter/`** — tools, views, and
   automated comments on pull requests that show each new object of
   `.sinter/` with the keys of its identity objects (names, external ids,
-  vector selections) in place of their content ids. In v0.1, Interchange
-  gives the records of each object that a change adds to `.sinter/` and
-  of the identity objects that they name; the views themselves wait.
+  pins) in place of their content ids. In v0.1, Interchange gives the
+  records of each object that a change adds to `.sinter/` and of the
+  identity objects that they name; the views themselves wait.
 - **The Command line specification, Views, and Reports' forms for
   persons** — designs that v0.1 defers.
 - **Ideas from OpenSpec** — OpenSpec (openspec.dev) is a framework in
@@ -413,8 +420,7 @@
   item, show findings in place, show the state of a requirement or a
   task on hover, and name any object by its hash.
 - **CI templates** — a GitHub Action and a GitLab CI template that run
-  the checks at both gates and the job after a merge, and that set up
-  the protection of the log branch.
+  `sinter check` at both gates and import JUnit test reports.
 - **Skills for agents** — skills and prompts that teach an agent to
   write task and plan definitions, to write delivery lines, and to read
   and answer findings.
@@ -491,21 +497,14 @@
   library holds what a program in that language needs to work with
   Sinter's formats, in modules that a person can use one at a time. Not
   designed.
-  - One module is for the author of a language pack who writes a runner
-    adapter. A runner adapter is the WebAssembly module of a pack that
-    reads the report file of a test runner and links each test result to
-    a test. The libraries of the languages that compile to WebAssembly
-    have this module.
-  - The module holds the parts that every adapter repeats: it reads the
-    request, gives the report and the test entries as values of the
-    language, writes the response in the form that Sinter reads, and
-    exports the functions that Sinter calls. The author then writes
-    only the part that reads the reports of one language or one test
-    runner, when these are not JUnit XML already.
+  - One module supports authors writing streaming WebAssembly plugins
+    over the post-v0.1 WebAssembly plugin adapter (including non-JUnit
+    test-runner plugins, `builtin-streaming-plugins`).
+  - The module holds the boilerplate that every plugin repeats: reading
+    input streams, encoding canonical JSON objects, writing derived and
+    finding streams, and exporting the host interface.
   - Where a language has common bindings for WebAssembly, the module is
     written against them.
-  - Sinter's own packs use these modules for their adapters, so that
-    the libraries are tested on real work before others use them.
   - Another module is the test adapter for conformance vectors of that
     language's test frameworks (see the next item).
   - Which languages come first, and which other modules each library
@@ -513,31 +512,25 @@
 - **Test adapters for conformance vectors** — a library for each test
   framework that loads the conformance vectors of a design and runs one
   test case for each vector, so that a test of an implementation cites
-  the vectors that it checks. Not designed.
-  - A test names its vectors with a citation, such as
-    `data-forms#toml[offsets][*]=v2`. The adapter loads exactly those
-    vectors from the file `data-forms.toml.test-vectors.jsonl`.
+  the vector-group `@schema` item that it checks. Not designed.
+  - A test cites its vector-group schema directly, such as
+    `@verifies data-forms#toml-document-vector@v1`. The adapter loads
+    the vectors whose `form` pin matches that schema from the bound
+    vector file (`vectors`).
   - Each vector becomes one test case, so a failure names the vector by
-    its number and its group.
-  - The adapter fails a test whose pinned revision no longer matches
-    the revision of the vectors that it selects.
-  - Sinter traces each such test to the vectors that it cites, and
-    reports each vector that no test exercises. The language pack of the
-    test's language must read the citation, in a comment or in the call
-    of the adapter.
+    its line number and its group.
+  - The adapter fails a test whose pinned schema revision no longer
+    matches the schema's current revision.
+  - The built-in `vectors` plugin traces each such passing test to the
+    vector `@schema` it verifies and reports each in-force pinned schema
+    that lacks a passing verifying test when JUnit test evidence exists.
   - Each adapter is a module of the library for its language (see
     "Libraries for Sinter in several languages").
   - The first adapter is for Python and pytest, as a decorator. Others
     follow for the test frameworks of the language packs.
-  - In Python, the decorator takes the selection as an expression, not
-    as a string: `@verifies(data_forms.toml["offsets"][:] @ "v2")`.
-    Attributes name the design and its specification, a subscript
-    selects a group or one vector, `[:]` selects every vector, and the
-    operator `@` pins the revision. The language pack for Python can read
-    the call as the citation `data-forms#toml[offsets][*]=v2`, so the
-    test needs no separate comment.
-  - It needs citable conformance vectors and the format of their lines,
-    which the redesign of Sinter decides.
+  - In Python, the decorator can read the schema pin directly so the
+    language pack recognizes the `@verifies` edge without a separate
+    comment.
 - **A clean-room implementation as the acceptance test of the designs**
   — before the release of v0.1, a new implementation of the core
   features of Sinter, in another language, written from the designs

@@ -12,11 +12,13 @@ Every declared item is its own subject of approval; a `design` or `spec` counts 
 An earlier approval model pooled child items under their enclosing
 specification (`spec` as one shared subject of approval) while leaving
 top-level items as individual subjects. That split created asymmetric
-subject rules, required an `about` edge beside `judges` on every
-`approval` and `decline`, and forced `void` tombstones to copy domain
-edges and a `withdrawn-kind` field. Separately, keeping `agent`
-permitted on judgment files required a dedicated `agent-writer` finding
-class beside the write-time prohibition on agent-authored judgments.
+subject rules, left requirements inside a specification ungated when
+`approval-kinds` held `req` without `spec`, required an `about` edge
+beside `judges` on every `approval` and `decline`, and forced `void`
+tombstones to copy domain edges and a `withdrawn-kind` field.
+Separately, permitting `agent` on judgment files required a dedicated
+`agent-writer` finding class beside the write-time prohibition on
+agent-authored judgments.
 
 The terms of this record come from the designs in `docs/designs/`,
 chiefly the Ontology (`ontology.md`), Object store
@@ -35,12 +37,13 @@ chiefly the Ontology (`ontology.md`), Object store
   container itself and every declared item held inside it
   (`containment`) are `"approved"`.
 - **Container-checked `unapproved-req` and retired-child reporting.**
-  `unapproved-req` fires when a code `satisfies` edge cites a `req` or
-  `schema` such that either the cited item or its enclosing `spec` has
-  its own approval state not `"approved"`. `awaiting-approval` and
-  `declined` also fire on a retired item held inside an in-force `spec`
-  or `design` so deprecating a child cannot silently hold an in-force
-  container out of `"approved"` with no finding.
+  `unapproved-req` fires when a `satisfies` or `verifies` edge cites a
+  `req` or `schema` such that either the cited item or its enclosing
+  `spec` has its own approval state not `"approved"`.
+  `awaiting-approval` and `declined` also fire on a retired item held
+  inside an in-force `spec` or `design` so retiring a child cannot
+  silently hold an in-force container out of `"approved"` with no
+  finding.
 - **No `about` edge on judgments.** `approval` and `decline` drop the
   redundant `about` edge and carry exactly one `judges` edge to the
   exact content id of the judged declared item (plus an optional
@@ -60,15 +63,18 @@ chiefly the Ontology (`ontology.md`), Object store
 
 ## Alternatives considered
 
-- **Keep specification-pooled approval subjects.** Not chosen: pooled
-  subjects forced every edit of one requirement inside a specification
-  to re-approve every sibling item in that specification and needed a
+- **Keep specification-pooled approval subjects.** Not chosen: when
+  `approval-kinds` held `req` without `spec`, pooled subjects left every
+  `@req` inside a `@spec` ungated, forced every edit of one requirement
+  to re-approve every sibling item in that specification, and needed a
   separate `about` edge.
-- **Pure per-item approval without container conjunction on `design`
-  and `spec`.** Not chosen: approving a `design` or `spec` while a
-  child requirement remains unapproved or declined would misrepresent
-  the container's state.
-- **Keep `withdrawn-kind` and copied domain edges on `void`.** Not
+- **Check only the cited item in `unapproved-req`, without checking its
+  enclosing `spec`.** Not chosen: code could satisfy or verify a
+  requirement whose enclosing specification remained unapproved.
+- **Minimal `void` with `withdraws` alone and no copied `revises`
+  edges.** Not chosen: withdrawing an intermediate judgment would sever
+  the `revises` replacement chain and resurrect an older judgment.
+- **Keep `withdrawn-kind` and copied `about` edges on `void`.** Not
   chosen: once every judgment uses `judges` alone and work items leave
   v0.1, `void` needs only `withdraws` and copied `revises` edges to
   preserve replacement chains.

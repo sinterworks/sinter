@@ -38,7 +38,9 @@ plugin adapter.
   (`docs/designs/packs.md`). Any other predicate or directive stops the
   compilation.
 - The bridge parses the bytes that it gets. The code that reads files
-  for packs adds the final line feed when required.
+  for packs appends the trailing line feed that `packs#parse-tree`
+  ("parse text") specifies when the input text does not end with a line
+  feed (`U+000A`).
 - Each failure that a caller can act on has an error value of its own.
   One exception stays, for faults inside the bridge.
 - In v0.1, the bridge holds no second wasmtime engine for runner
@@ -62,8 +64,10 @@ plugin adapter.
   tests with no v0.1 caller.
 - **tree-sitter's match id.** Not chosen: it has gaps where a
   predicate rejects a match.
-- **The final line feed in the bridge.** Not chosen: the bridge parses
-  the bytes that its caller passes without altering offsets.
+- **The final line feed in the bridge.** Not chosen in revision 1: the
+  output of `sinter parse` and `sinter serve` would have changed (those
+  commands later leave at the migration under `layered-designs`, and the
+  bridge keeps raw-byte parsing).
 
 ## Consequences
 

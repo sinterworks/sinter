@@ -43,8 +43,8 @@ and Data forms (`docs/designs/data-forms.md`).
 
 ## Consequences
 
-Every layered design (`docs/designs/*.md`), every conformance vector
-file (`docs/designs/*.test-vectors.jsonl`), and the `-s3` checkers use
-`@` as the revision delimiter. Legacy `docs/decisions/` files keep the
-existing `spec/vocabulary.md` syntax until the migration updates the
-`sinter` binary and repository documents together.
+Every layered design (`docs/designs/*.md`) and every conformance vector
+file (`docs/designs/*.test-vectors.jsonl`) uses `@` as the revision
+delimiter. Legacy `docs/decisions/` files keep the existing
+`spec/vocabulary.md` syntax until the migration updates the `sinter`
+binary and repository documents together.
