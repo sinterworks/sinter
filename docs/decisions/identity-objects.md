@@ -34,7 +34,7 @@ tracking moves to the `vectors` plugin (`builtin-streaming-plugins`).
   holding the cited `name`, the cited `label`, and—when head tree `T`
   holds exactly one declared item of that `name`—`target-kind` equal to
   that item's kind. No `void` withdraws an identity object, and
-  `.sinter/` stores no sidecar identity files.
+  `.sinter/objects/` stores no sidecar identity files.
 - **Specifications hold `items` by `name`.** As a consequence of
   per-item approval (`uniform-item-approval`), a `spec`'s `items` edges
   target the `name` computed identity objects of its held declared
@@ -55,7 +55,8 @@ tracking moves to the `vectors` plugin (`builtin-streaming-plugins`).
   2. every list is a set, sorted by the code point order of the
      canonical form of its elements, unless it is declared a sequence;
   3. one schema table in the Ontology holds all 14 core kinds beside the
-     extension-record rule, specifying which kinds live in `.sinter/`;
+     extension-record rule, specifying which kinds live in
+     `.sinter/objects/`;
   4. a fixed rule says which objects carry `by`: every durable record
      (`approval`, `decline`, `void`, and v1 extension records where
      present), and no declared item, `example`, or computed identity
@@ -94,5 +95,5 @@ tracking moves to the `vectors` plugin (`builtin-streaming-plugins`).
 Generic graph code walks every core and extension object and checks its
 hashes through one uniform `edges` representation. The Ontology stays at
 14 core kinds plus `<namespace>/<name>` extensions with zero sidecar
-identity files in `.sinter/`. Tests, sites, persons, agents, findings,
-and commits get no identity objects in v0.1.
+identity files in `.sinter/objects/`. Tests, sites, persons, agents,
+findings, and commits get no identity objects in v0.1.

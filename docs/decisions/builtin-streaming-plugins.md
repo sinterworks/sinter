@@ -32,7 +32,7 @@ Conformance test vectors (`vectors.md`).
 ## Decision
 
 - **Core substrate and built-in core plugins.** v0.1 keeps the 7-kind
-  traceability tag grammar, tree-sitter parsing, `.sinter/` object store
+  traceability tag grammar, tree-sitter parsing, `.sinter/objects/` object store
   validation, canonical JSONL graph emission, and structural and
   revision checks in the always-on core substrate. Four optional
   built-in core plugins ship compiled inside the `sinter` binary and
@@ -50,16 +50,16 @@ Conformance test vectors (`vectors.md`).
   transport-independent streaming `PLUGIN` contract shaped for
   incremental execution so resident memory stays bounded over large
   repositories. Configuration objects, file-read intents, host-read file
-  contents, scanned items, derived states, findings, and `.sinter/`
-  store-write intents all flow as uniform named canonical streams on top
-  of convenient core vocabulary helpers. A clean selector, host-reader,
-  and checker split keeps the stream graph strictly acyclic, and Sinter
-  rejects any cycle at startup. Only the host executes `finding` and
-  `.sinter/` `store-write` sinks.
+  contents, scanned items, derived states, findings, and
+  `.sinter/objects/` store-write intents all flow as uniform named
+  canonical streams on top of convenient core vocabulary helpers. A
+  clean selector, host-reader, and checker split keeps the stream graph
+  strictly acyclic, and Sinter rejects any cycle at startup. Only the
+  host executes `finding` and `.sinter/objects/` `store-write` sinks.
 - **No external binary execution in v0.1.** In v0.1, `sinter` executes
   zero external binaries from `PATH` or `sinter.toml`. Standalone
   external tools (such as mutation checkers or visualizers) read
-  `sinter scan` JSONL output and `.sinter/` directly. Post-v0.1 roadmap
+  `sinter scan` JSONL output and `.sinter/objects/` directly. Post-v0.1 roadmap
   adapters over the same streaming `PLUGIN` interface add sandboxed
   WebAssembly plugins (`wasmtime` in `bridge/`), declarative
   `SinterScript` plugins, and—only if later designed with the Security
@@ -106,7 +106,7 @@ Conformance test vectors (`vectors.md`).
   repositories.
 - **Reify `designs` and custom `@ns/tag` vocabularies in v0.1.** Not
   chosen: keeping the 7-kind tag grammar fixed in v0.1 ships a focused
-  release while keeping JSONL and `.sinter/` forms forward-compatible
+  release while keeping JSONL and `.sinter/objects/` forms forward-compatible
   with custom vocabularies on the roadmap.
 - **Keep `.test-vectors.jsonl` graph tracking and `owner[group]` syntax
   in core.** Not chosen: `.test-vectors.jsonl` is Sinter's own

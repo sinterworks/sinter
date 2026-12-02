@@ -64,8 +64,9 @@ Object store (`docs/designs/object-store.md`), Approval
   report a citation edge that violates the ontology edge matrix, and the
   finding message states which endpoint failed.
 - **Keep `invalid-object-file` and `invalid-store-entry` separate.** Not
-  chosen: both report a malformed file or non-file git entry under
-  `.sinter/` that invalidates the tree's object store.
+  chosen: both report a malformed store file in `.sinter/objects/` or a
+  disallowed commit or working-tree entry at a guarded `.sinter/` path
+  that invalidates the tree's object store.
 - **Drop `withdrawn-store-file`.** Not chosen: keeping
   `withdrawn-store-file` catches a branch that re-introduces a record
   that a counting void already withdrew.

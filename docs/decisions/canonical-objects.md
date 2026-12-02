@@ -13,18 +13,18 @@ Declared items, example blocks, durable records, and computed identity objects e
 
 An earlier design hashed a declared item by the normalized text of its
 extent and treated a JSON line as a view derived from text. Putting
-durable records in `.sinter/` (record `store-files`) and passing scanned
-items between core components and plugins as canonical JSON lines needs
-one deterministic byte form and one content hash for every object,
-whether a program reads the object from text, from `.sinter/`, or from a
-stream.
+durable records in `.sinter/objects/` (record `store-files`) and passing
+scanned items between core components and plugins as canonical JSON
+lines needs one deterministic byte form and one content hash for every
+object, whether a program reads the object from text, from
+`.sinter/objects/`, or from a stream.
 
 In this record, an item is a thing that a design or a text declares,
 such as a requirement, a schema, a term, or a decision record; an
 example block is an `@example` block; and a record is a durable
-statement stored in `.sinter/`. The terms of this record come from the
-designs in `docs/designs/`, chiefly Conformance (`conformance.md`) and
-the Ontology (`ontology.md`).
+statement stored in `.sinter/objects/`. The terms of this record come
+from the designs in `docs/designs/`, chiefly Conformance
+(`conformance.md`) and the Ontology (`ontology.md`).
 
 ## Decision
 
@@ -34,8 +34,8 @@ the Ontology (`ontology.md`).
   `<namespace>/<name>` extension records), and every computed identity
   object (`name`, `ext`, `pin`) has one canonical byte sequence and one
   SHA-256 content hash. Text files encode declared items and example
-  blocks, `.sinter/` encodes durable records, and Interchange streams
-  wrap each object in the plain envelope `{"id","object"}`. In v0.1,
+  blocks, `.sinter/objects/` encodes durable records, and Interchange
+  streams wrap each object in the plain envelope `{"id","object"}`. In v0.1,
   findings are not objects: Sinter computes them from the objects and
   stores none of them. Tests, sites, persons, agents, and commits get no
   object in v0.1. A claim from code keeps its file and line beside the
@@ -76,8 +76,8 @@ the Ontology (`ontology.md`).
 - **The hash of whatever bytes are stored.** Not chosen in favor of one
   hash of the canonical form, so that serialization order and whitespace
   never change an object's identity.
-- **Findings as objects too.** Not chosen: `.sinter/` would then hold
-  derived check results alongside durable records.
+- **Findings as objects too.** Not chosen: `.sinter/objects/` would then
+  hold derived check results alongside durable records.
 - **Two hashes, one of normalized text and one of canonical bytes.**
   Not chosen: one canonical form needs one hash.
 - **Ids with a prefix such as `o-`.** Not chosen: the dash style does

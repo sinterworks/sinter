@@ -6,7 +6,7 @@
 @supersedes ledger-event-log v1
 @supersedes delivery-lines v1
 @cites layered-designs
-Each routine check of `sinter check` reads only the tree of the checked commit and, for a change, the tree of its base commit; declared items live only in human text files, `.sinter/` holds durable records, and work tracking leaves v0.1 for a future external extension.
+Each routine check of `sinter check` reads only the tree of the checked commit and, for a change or a default-branch commit, the tree of its base commit; declared items live only in human text files, `.sinter/objects/` holds durable records, and work tracking leaves v0.1 for a future external extension.
 
 ## Context
 
@@ -21,10 +21,10 @@ over git history.
 
 Routine checks of requirements, specifications, citations, revisions,
 approvals, and test evidence need only the checked commit's tree and,
-for a change, the base commit's tree. Holding work items, plans, and
-delivery tracking inside the core substrate forced every repository to
-carry work-management rules, log-branch protection, and sidecar identity
-files in `.sinter/`.
+for a change or a default-branch commit, the base commit's tree. Holding
+work items, plans, and delivery tracking inside the core substrate
+forced every repository to carry work-management rules, log-branch
+protection, and sidecar identity files in `.sinter/`.
 
 The terms of this record come from the designs in `docs/designs/`,
 chiefly Conformance (`conformance.md`), Changes (`changes.md`), the
@@ -34,8 +34,9 @@ Ontology (`ontology.md`), Object store (`object-store.md`), Approval
 ## Decision
 
 - **Two-tree routine checks.** Each routine check of `sinter check`
-  reads only the tree of the checked commit `T` and, for a change, the
-  tree of its base commit `B` (plus any supplied test reports and
+  reads only the tree of the checked commit `T` and, for a change or a
+  default-branch commit, the tree of its base commit `B` under
+  `changes#base-comparison` (plus any supplied test reports and
   configuration). Any check that needs a walk over git history or needs
   another branch leaves the routine check.
 - **No log branch and no post-merge job.** v0.1 drops the `sinter-log`
@@ -60,24 +61,27 @@ Ontology (`ontology.md`), Object store (`object-store.md`), Approval
   roadmap as a future external extension (`sinter-work`).
 - **Text-only declared items.** Declared items live only in human text
   files and compile transiently into canonical objects during scanning.
-  `.sinter/` holds durable records (`approval`, `decline`, `void`, and
-  namespaced extension records) only, with no declared-item object files
-  and no sidecar identity files (`needed-identity-file` and
+  `.sinter/objects/` holds durable records (`approval`, `decline`,
+  `void`, and namespaced extension records) only, with no declared-item
+  object files and no sidecar identity files (`needed-identity-file` and
   `missing-identity-file` leave v0.1).
 - **No program-owned store abstraction.** Conformance removes
   `own-store` and its locationless branches. Every semantic result stays
   defined over canonical objects read from repository files and
   Interchange streams.
-- **Folded store checks.** Surviving `.sinter/` store checks
+- **Folded store checks.** Surviving `.sinter/objects/` store checks
   (`invalid-store-file`, `altered-store-file`, `withdrawn-store-file`,
-  `unaccepted-statement`, `statement-conflict`, and the report of
-  uncommitted store files) live in Object store (`object-store.md`), and
-  the separate Ledger design retires.
-- **Missing base on a shallow clone.** When a change check cannot reach
-  its base commit, Sinter reports the missing base, skips only the
-  surviving base-comparison checks (`needs-revision`,
-  `altered-store-file`, `withdrawn-store-file`, and `deleted-decision`),
-  and returns every single-tree check normally.
+  `unaccepted-statement`, `statement-conflict`, and the notice of
+  uncommitted store changes) live in Object store (`object-store.md`),
+  and the separate Ledger design retires.
+- **Unified base comparison and missing base on a shallow clone.** All
+  four surviving base-comparison checks (`needs-revision`,
+  `altered-store-file`, `withdrawn-store-file`, and `deleted-decision`)
+  share `changes#base-comparison`. When `base-comparison` leaves the
+  base tree missing (for example, on a shallow clone or when an explicit
+  base commit object is absent from the repository), Sinter reports the
+  missing base, skips only those base-comparison checks, and returns
+  every single-tree check normally.
 
 ## Alternatives considered
 
@@ -123,7 +127,7 @@ default branch. Because local `pin:` keys carry the resolved kind from
 changes the pin's canonical hash and asks the citing item for a
 revision. Repositories that want task and plan tracking wait for the
 future `sinter-work` extension, which can store its own namespaced
-records in `.sinter/`. The commit-trailer rules of `commit-messages`,
+records in `.sinter/objects/`. The commit-trailer rules of `commit-messages`,
 `plans-span-branches`, `manifest-questions`, and `CONTRIBUTING.md` stay
 in force for this repository until the post-design migration updates the
 tool.

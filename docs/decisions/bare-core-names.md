@@ -9,7 +9,7 @@ Core object kinds and core finding classes keep bare single-segment names while 
 
 ## Context
 
-Opening Sinter's canonical object graph and `.sinter/` store to
+Opening Sinter's canonical object graph and `.sinter/objects/` store to
 third-party plugins requires a naming rule that separates built-in
 names from extension names without colliding with external identifiers
 such as `gh/42`. Separately, external identifier checking in

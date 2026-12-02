@@ -12,13 +12,13 @@ A new judgment names with `revises` the earlier judgments of the same object tha
 
 Record `last-judgment-wins` let the approval or decline with the greatest
 `seq` decide whether a subject was approved. Under record
-`two-tree-checks`, durable judgments live in `.sinter/` on ordinary
-branches and carry no `seq`, and no state depends on the order of
-records. Two persons on two branches can judge the same declared item,
-and neither saw the other's judgment. A judgment can also come from a
-writer whom the project does not trust to judge. The question stays
-which judgments of one object count, while the earlier choice, an order
-of judgments, has nothing left to read.
+`two-tree-checks`, durable judgments live in `.sinter/objects/` on
+ordinary branches and carry no `seq`, and no state depends on the order
+of records. Two persons on two branches can judge the same declared
+item, and neither saw the other's judgment. A judgment can also come
+from a writer whom the project does not trust to judge. The question
+stays which judgments of one object count, while the earlier choice, an
+order of judgments, has nothing left to read.
 
 ## Decision
 
@@ -78,6 +78,6 @@ of judgments, has nothing left to read.
 In a conflict of an approval and a decline, no `declined` finding shows
 the reason of the decline; the `statement-conflict` finding reports the
 conflict instead. Statements written by unlisted persons stay in
-`.sinter/` and do not count. The list of persons does not stop forgery
-of `by`, which v0.1 does not defend against; signed judgments stay on
-the roadmap.
+`.sinter/objects/` and do not count. The list of persons does not stop
+forgery of `by`, which v0.1 does not defend against; signed judgments
+stay on the roadmap.

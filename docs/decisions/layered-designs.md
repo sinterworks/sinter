@@ -50,10 +50,11 @@ that it implements.
 - The design "Ontology" defines the 14 core object kinds, namespaced
   extension records, and how objects relate, with nothing about how
   Sinter builds or computes them. The design "Object store" in Layer 2
-  defines `.sinter/` durable record files and the two-tree store checks
-  (replacing the retired Ledger design); it cites Findings and Changes
-  for git entry and two-tree store checks, while Documents in Layer 3
-  reads repository text files without citing Object store.
+  defines `.sinter/objects/` durable record files and the two-tree store
+  checks (replacing the retired Ledger design); it cites Findings and
+  Changes for commit/working-tree entry and two-tree store checks, while
+  Documents in Layer 3 reads repository text files without citing Object
+  store.
 - Higher layers define how Sinter reads documents, computes revision
   state, runs the four built-in core plugins (`approval`, `lifecycle`,
   `junit`, `vectors`), and exposes Interchange, Manifest, Checks, and
