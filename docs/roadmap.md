@@ -19,8 +19,9 @@
   before SinterScript. `spec/algebra.md` describes an earlier algebra;
   no layered design holds one yet.
 - **SinterScript** — a small language of its own in which a repository
-  writes its own checks, such as "every requirement cites an issue of
-  our tracker". Not designed.
+  writes its own declarative checks and plugins over the streaming
+  `PLUGIN` interface (`builtin-streaming-plugins`), such as "every
+  requirement cites an issue of our tracker". Not designed.
   - A check is code in a file of its own. Its declaration, its reason,
     and its citations stand in a comment above the code, as Sinter
     tags. So a check has a revision and a reason, as every other item
@@ -30,15 +31,38 @@
     SinterScript exists, a repository gets most of the power of its own
     checks from a script that runs a query and fails when the result is
     not empty. Sinter does not report such a result as a finding.
-  - Sinter stays a function of the snapshot and the ledger. So a check
-    always ends, it gives the same result for the same inputs, and it
-    reads and writes nothing else.
+  - Sinter stays a function of the checked trees and `.sinter/`. So a
+    check always ends, it gives the same result for the same inputs, and
+    it reads and writes nothing else.
   - It replaces rule files, the form of `spec/manifest.md` section 14
     and of the record `rule-files`: a rule or a finding class as a
     markdown file with its queries in the front matter. That form is
     withdrawn.
   - The work starts from a study of languages with the same aim, such
     as CodeQL, Rego, CEL, and Datalog.
+- **Custom tag vocabularies and `designs` as a core plugin (Model 3)** —
+  reify `designs` as a built-in core plugin rather than an always-on
+  substrate feature, and allow custom namespaced tag vocabularies
+  spelled `@ns/tag` (`builtin-streaming-plugins`). v0.1 keeps canonical
+  JSONL and `.sinter/` schemas forward-compatible with this extension.
+  Not designed.
+- **Streaming WebAssembly plugin adapter** — a sandboxed WebAssembly
+  adapter in `bridge/` (`wasmtime`) over the streaming `PLUGIN`
+  interface, running third-party plugins with bounded memory and fuel
+  (`builtin-streaming-plugins`). Not designed.
+- **Non-JUnit test-runner plugins** — plugins for test runners whose
+  reports are not JUnit XML (such as Go, RSpec, Gradle, and non-JUnit
+  `nextest` output), implemented over the streaming WebAssembly plugin
+  adapter or as standalone tools consuming `sinter scan` JSONL
+  (`builtin-streaming-plugins`). Not designed.
+- **Work tracking extension (`sinter-work`)** — a future external
+  extension for tasks, plans, scopes, commit delivery lines, and
+  post-merge delivery tracking, storing its own namespaced records in
+  `.sinter/` (`two-tree-checks`). Not designed.
+- **Revision-label reuse history audit (`reused-label`)** — an explicit
+  history-walking audit that detects when a change reuses an earlier
+  revision label of an item across git history (`two-tree-checks`). Not
+  designed.
 - **A dictionary of terms** — one definition for each term of a
   repository, in any file that Sinter reads. Every text, and every
   agent, then uses a term with one meaning. Not designed.
@@ -69,13 +93,15 @@
     working tree. It then reports each text that cites a term whose
     definition changed. That way does not find a text
     that uses a term with no citation. Undecided.
-- **`sinter patch`** — print the mechanical fixes of the findings as a
-  diff for `git apply`, design notes section 11.10. Sinter itself
-  writes no file.
+- **`sinter patch` and structured fixes** — restore normative edit sets
+  and optional `edits` and SARIF `fixes` output fields additively at
+  schema version 1 (`defer-auto-fixers`), and print the mechanical fixes
+  of findings as a diff for `git apply`, design notes section 11.10.
+  Sinter itself writes no file. Not designed.
   - Among its fixes: move a citation of a superseded item to its
     successor, and bump the revision of the citing declaration (record
     `cite-the-successor`).
-- **Ledger commands and evidence import**
+- **Store commands and JUnit report import**
 - **`sinter explain`** — design notes section 11.7. `sinter explain
   --short <class>` prints the sentence of the class that SARIF also
   writes (record `sarif-output`). Without `--short`, a paragraph of
@@ -140,11 +166,11 @@
 - **A text form for task and plan definitions** — in v0.1, definitions
   live only in `.sinter/`.
 - **A design names the path of its vectors** — in v0.1, the parameter
-  `vector-paths` locates vector files.
+  `vector-files` of the built-in `vectors` plugin locates vector files.
 - **Parameter bindings on cited designs** — a citing design binds
   parameters of a cited lower design directly in its `@cites` tag, with
   syntax of the form
-  `@cites other=vN with {param-1="foo", param-2=42}`. In v0.1,
+  `@cites other@vN with {param-1="foo", param-2=42}`. In v0.1,
   parameters remain unbound across designs until top-level
   configuration binds them globally. Not designed.
   - Binding parameters at the citation specializes `other` for the
@@ -152,8 +178,8 @@
     parameter schemas of `other`.
 - **Local aliases for cited designs and items** — a citing design binds
   a local name to a cited design or a cited item, with syntax of the
-  form `@cites third=vN as new-id` (or
-  `@cites third#item=vN as local-name`). References inside the citing
+  form `@cites third@vN as new-id` (or
+  `@cites third#item@vN as local-name`). References inside the citing
   design then use the local name instead of the target's global slug or
   item name. Not in v0.1. Not designed.
   - Local aliases shorten long slugs and decouple internal references
@@ -452,8 +478,8 @@
     need a freer voice. Undecided.
   - When to write it: after the method of work and the design of Sinter
     stop changing. Undecided.
-- **Test evidence for Sinter itself** — JUnit output from the test
-  suite, for `evidence import`.
+- **JUnit test evidence for Sinter itself** — JUnit XML output from the
+  test suite, for the built-in `junit` plugin.
 - **Tests with no name** — the OCaml tests of `ppx_expect` and
   `ppx_inline_test` are anonymous extension nodes, and the runner
   reports no name for them. The OCaml pack needs a way to bind their
