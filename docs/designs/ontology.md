@@ -1400,8 +1400,7 @@ of approval (each declared item as an individual unit):
 
 - For a declared item of a kind that needs approval by a person,
   consider the latest counting judgments whose `judges` edge names the
-  current declared-item object (revised content) of that declared item
-  in `T`:
+  canonical object (revised content) of that declared item in `T`:
   - its subject of approval is **approved** when at least one such
     latest counting judgment exists and every such latest counting
     judgment is an `"approval"` judgment;
