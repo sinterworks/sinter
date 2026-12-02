@@ -2,11 +2,13 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Design Sinter as a stack of layered designs before other work
-@decision layered-designs v3
+@decision layered-designs v4
 @cites branch-workflow
 @cites canonical-objects
 @cites local-pack-folders
-Sinter is described by a stack of designs in layers, from "Conformance" at the bottom to the design "Sinter" at the top; v0.1 designs only what the command line and continuous integration use; other work waits until the designs are complete, apart from the early implementation of approved lower layers, and then the old texts move into the designs.
+@cites two-tree-checks
+@cites builtin-streaming-plugins
+Sinter is described by a stack of designs in layers, from "Conformance" at the bottom to the design "Sinter" at the top; v0.1 designs the core substrate, four built-in streaming core plugins (`approval`, `lifecycle`, `junit`, `vectors`), Interchange, Manifest, Checks, and v0.1 Security; other work waits until the designs are complete, apart from the early implementation of approved lower layers, and then the old texts move into the designs.
 
 ## Context
 
@@ -32,8 +34,9 @@ that it implements.
   reasonable, a design cites only designs in lower layers.
 - The design "Conformance" is at the bottom, below Layer 0. It states
   what a conforming program is, what inputs and results are, that every
-  result is defined over canonical objects, and what a program does at a
-  limit of its own. It cites no other design.
+  result is defined over canonical objects, that invalid configuration
+  bindings fail fast, and what a program does at a limit of its own. It
+  cites no other design.
 - The design "Text and notation" is Layer 0. It defines the terms that
   the other designs share, such as texts, bytes, UTF-8, lines,
   positions, and spans, and the notation of grammars and algorithms.
@@ -42,47 +45,60 @@ that it implements.
   designs of Sinter, it cites only "Conformance" and "Text and
   notation", so a project can publish those three designs without the
   other designs.
-- The design "Ontology" defines the things of Sinter and how they
-  relate, with nothing about how Sinter builds or computes them. The
-  design "Object store" in Layer 2 defines how the store `.sinter/`
-  holds objects; Documents and the Ledger in Layer 3 cite it, and the
-  Object store cites Findings but not Changes. Documents cites the Ledger for the
-  rule that accepts a void, and takes the kept objects of the log branch
-  as an input from its caller, so that it never reads the log
-  branch. Work cites Approval for the list of
-  persons.
-- Higher layers define how Sinter reads documents, stores and computes
-  state, and checks the work. At the top, the design "Sinter" defines
-  the tool in terms of the layers below it. A tool that uses only some
-  lower layers is another top.
-- The designs are written bottom up, one layer at a time. The designs
-  of one layer are written at the same time. When a design
+- The design "Ontology" defines the 14 core object kinds, namespaced
+  extension records, and how objects relate, with nothing about how
+  Sinter builds or computes them. The design "Object store" in Layer 2
+  defines `.sinter/` durable record files and the two-tree store checks
+  (replacing the retired Ledger design); it cites Findings and Changes
+  for git entry and two-tree store checks, while Documents in Layer 3
+  reads repository text files without citing Object store.
+- Higher layers define how Sinter reads documents, computes revision
+  state, runs the four built-in core plugins (`approval`, `lifecycle`,
+  `junit`, `vectors`), and exposes Interchange, Manifest, Checks, and
+  Security. At the top, the design "Sinter" defines the tool in terms
+  of the layers below it. A tool that uses only some lower layers is
+  another top.
+- The designs are written bottom up, one layer at a time. When a design
   shows a gap in a lower layer, the work goes back down and fills the
-  gap first. The map of the layers is a sketch, and it changes as the
-  work shows more. Today it is: Conformance below Layer 0; Text and
-  notation in Layer 0; Identifiers, Data forms, and Files in Layer 1;
-  the Ontology, the Object store, Language packs, Findings, and Changes
-  in Layer 2; Documents and the Ledger in Layer 3; Revisions, Test
-  evidence, and Approval in Layer 4; Work and Standing in Layer 5; the
-  Query algebra in Layer 6, deferred; Checks in Layer 7; the Manifest,
-  Interchange, and Reports in Layer 8; and Security in Layer 9.
+  gap first. The map of the layers is:
+  - Below Layer 0: Conformance (`conformance.md`);
+  - Layer 0: Text and notation (`text.md`);
+  - Layer 1: Identifiers (`identifiers.md`), Data forms (`data-forms.md`),
+    and Files (`files.md`);
+  - Layer 2: Ontology (`ontology.md`), Findings (`findings.md`),
+    Language packs (`packs.md`), Changes (`changes.md`), and Object
+    store (`object-store.md`);
+  - Layer 3: Documents (`documents.md`);
+  - Layer 4: Revisions (`revisions.md`), plus built-in core plugins
+    Approval (`approval.md`) and JUnit test evidence (`junit.md`,
+    renamed from `evidence.md`);
+  - Layer 5: built-in core plugins Lifecycle (`lifecycle.md`, renamed
+    from `standing.md`) and Conformance test vectors (`vectors.md`);
+  - Layer 6 and above: the acyclic all-streams plugin and Interchange
+    layer, Manifest, Checks, and a narrowed Security design for the
+    surfaces of v0.1.
+  The Ledger (`ledger.md`) and Work (`work.md`) designs retire from
+  v0.1 (`two-tree-checks`); the Query algebra stays deferred to the
+  roadmap.
 - Each design goes through a critique by readers who did not write it:
   a critique of its requirements and a cold read, or, where a model of
   the design (a small program written from its text) runs its vectors,
-  a model beside the critique. A finding
-  counts when a real input gives a wrong result or the text cannot be
-  implemented; everything else is a note for a later revision. One
-  critique round, one fix round, and a re-check of the serious fixes
-  end the review; a further round is a decision of its own. A later
-  change to a finished design gets a critique of the changed parts.
+  a model beside the critique. A finding counts when a real input gives
+  a wrong result or the text cannot be implemented; everything else is
+  a note for a later revision. One critique round, one fix round, and a
+  re-check of the serious fixes end the review; a further round is a
+  decision of its own. A later change to a finished design gets a
+  critique of the changed parts.
 - v0.1 designs what the command line and continuous integration use.
-  The Command line specification, Views, Reports' forms for persons,
-  and the Query algebra go to the roadmap. Interchange with its SARIF
-  form, Checks with its eleven parts, and the Manifest with the keys of
-  the kept designs stay. A narrowed Security design for the surfaces of
-  v0.1 is written last. Language packs other than markdown come from
-  local pack folders (record `local-pack-folders`). A design narrowed for
-  v0.1 names nothing that v0.1 defers.
+  Work tracking (`sinter-work`), the Command line specification, Views,
+  Reports' forms for persons, normative auto-fixers (`sinter patch`),
+  the Query algebra, and external or WebAssembly plugin adapters go to
+  the roadmap. Interchange with its SARIF form, Checks, and the
+  Manifest with the keys of the kept designs and built-in plugins stay.
+  A narrowed Security design for the surfaces of v0.1 is written last.
+  Language packs other than markdown come from local pack folders
+  (record `local-pack-folders`). A design narrowed for v0.1 names
+  nothing that v0.1 defers.
 - The migration removes the serve loop, the porcelain form with its
   specification, and `sinter parse`, and their roadmap entry names the
   last commit that holds the code of each.
@@ -124,9 +140,9 @@ that it implements.
 - **Layers only where the work model changes them** — write now only
   "Identifiers", the "Ontology", and the designs that the work model
   adds to, and the rest of the layers later, when `spec/` is
-  rewritten. Rejected: gaps show in order only
-  when the layers are written bottom up, and the old texts and the
-  designs would describe the same things for a long time.
+  rewritten. Rejected: gaps show in order only when the layers are
+  written bottom up, and the old texts and the designs would describe
+  the same things for a long time.
 - **A migration that keeps the old forms working** — a transition
   document with the end conditions of the migration, and the steps as a
   plan. Rejected: other work waits, so nothing needs the old forms
@@ -144,19 +160,20 @@ that it implements.
   of this record chose that rule. Replaced: the rounds went on for many
   cycles, and the designs serve a working tool that the project revises
   over time.
+- **Keep Ledger, Work, runner adapters, and vector graph tracking in
+  core.** Revision 3 of this record kept those designs and features in
+  v0.1. Replaced under records `two-tree-checks` and
+  `builtin-streaming-plugins` to keep the core substrate lean and move
+  optional capabilities into built-in streaming core plugins or the
+  roadmap.
 - **Conformance with the rules for whole numbers and sequences too.**
   Put forward and not chosen; no reason was recorded.
 - **The Ontology defines the reading of `.sinter/`, or Documents reads
   it and the Ledger cites Documents.** Not chosen: the Ontology would
-  gain a file format, against its rule of nothing about how Sinter builds
-  things, and the Ledger would move above Documents and leave Layer 3.
-- **The Object store cites Changes and checks git entries itself.** Not
-  chosen: the Object store and Documents would then depend on Changes.
-- **Documents reads the kept objects from the Ledger.** Not chosen: the
-  kept objects stay an input from the caller, so that Documents never
-  reads the log branch.
-- **Keep the Query algebra in v0.1.** Not chosen: no check of v0.1 needs
-  it.
+  gain a file format, against its rule of nothing about how Sinter
+  builds things.
+- **Keep the Query algebra in v0.1.** Not chosen: no check of v0.1
+  needs it.
 - **Write the Security design after v0.1.** Not chosen: v0.1 would ship
   with the open cases of its security rules.
 - **Remove only the serve loop and the porcelain specification, or keep
@@ -171,12 +188,12 @@ until the designs are complete. The pull requests that were open when
 the design work started wait. Those pull requests can need rework when
 other work starts again. Until the migration, `spec/` stays the text
 that the code on `main` follows, and the designs, with the decision
-records written for them, describe Sinter as it will be. The two feature branches stay open until the designs are
-complete. Each pull request to `main` then takes its commits from
-those feature branches. A gap in a lower layer can send the work back
-down. Code written early follows the designs, and a later change that
-fills a gap in a lower design can need a change in that code. The
-lower designs can serve tools other than Sinter. Because every design
-kept its layer number when Conformance went below Layer 0, the earlier
-rulings, records, and the approval of Layers 0 to 3 for early
-implementation keep their meaning.
+records written for them, describe Sinter as it will be. The two
+feature branches stay open until the designs are complete. Each pull
+request to `main` then takes its commits from those feature branches. A
+gap in a lower layer can send the work back down. Code written early
+follows the designs, and a later change that fills a gap in a lower
+design can need a change in that code. The lower designs can serve
+tools other than Sinter. Because `work` and `packs#adapters` leave
+v0.1, early implementation stops work on those removed parts and aligns
+with the consolidated Layers 0 to 5 designs.
