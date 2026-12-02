@@ -2,11 +2,11 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Conformance test vectors
-@design vectors@v1
+@design vectors@r1
 @cites {
-    conformance@v1, text@v1, files@v1, data-forms@v1, identifiers@v1,
-    ontology@v1, object-store@v1, findings@v1, documents@v1,
-    approval@v1, lifecycle@v1, junit@v1,
+    conformance@r1, text@r1, files@r1, data-forms@r1, identifiers@r1,
+    ontology@r1, object-store@r1, findings@r1, documents@r1,
+    approval@r1, lifecycle@r1, junit@r1,
 }
 Conformance test-vector checks bind test-vector files to designs and specifications, validate vector files and their `form` pins against declared schemas, and report unverified vector schemas under JUnit test evidence.
 
@@ -25,12 +25,12 @@ evidence exists for the tree.
 
 ### Vector files
 
-@schema vector-files@v1
+@schema vector-files@r1
 @cites {
-    files#path@v1,
-    identifiers#{full-name@v1, slug@v1},
-    ontology#parameter@v1,
-    text#text@v1,
+    files#path@r1,
+    identifiers#{full-name@r1, slug@r1},
+    ontology#parameter@r1,
+    text#text@r1,
 }
 
 The `parameter` `vector-files` is optional. A binding of `vector-files`
@@ -57,7 +57,7 @@ the binding holds the pair `(k, p)`.
 
 ## Vector-file bindings
 
-@spec bindings@v1
+@spec bindings@r1
 
 Bindings connect uniquely named designs and specifications in a tree to
 their test-vector files. File checks flag binding pairs whose paths are
@@ -69,20 +69,20 @@ outside `.sinter/`.
 
 #### Vector file
 
-@term vector-file@v1
+@term vector-file@r1
 @cites {
-    data-forms#test-vector-set@v1,
+    data-forms#test-vector-set@r1,
     documents#{
-        file-readers@v1, item-file@v1, name-set@v1, slug-owner@v1,
-        tree-containment@v1,
+        file-readers@r1, item-file@r1, name-set@r1, slug-owner@r1,
+        tree-containment@r1,
     },
-    files#path@v1,
-    identifiers#external-namespaces@v1,
+    files#path@r1,
+    identifiers#external-namespaces@r1,
     ontology#{
-        declared-item@v1, encoding@v1, item-name@v1, parameter@v1,
-        tree@v1,
+        declared-item@r1, encoding@r1, item-name@r1, parameter@r1,
+        tree@r1,
     },
-    #vector-files@v1,
+    #vector-files@r1,
 }
 
 This term applies for a `tree` `T`, valid bindings of the `parameter`s
@@ -119,15 +119,15 @@ produces no vector file.
 
 #### Invalid-vector-file findings
 
-@atom invalid-vector-file-finding@v1
+@atom invalid-vector-file-finding@r1
 @cites {
-    data-forms#test-vector-set@v1,
-    documents#{file-readers@v1, tree-finding@v1},
-    files#path@v1,
-    findings#{location@v1, path-finding-subject@v1},
-    identifiers#external-namespaces@v1,
-    ontology#{declared-item@v1, item-name@v1, parameter@v1, tree@v1},
-    #{vector-files@v1, vector-file@v1},
+    data-forms#test-vector-set@r1,
+    documents#{file-readers@r1, tree-finding@r1},
+    files#path@r1,
+    findings#{location@r1, path-finding-subject@r1},
+    identifiers#external-namespaces@r1,
+    ontology#{declared-item@r1, item-name@r1, parameter@r1, tree@r1},
+    #{vector-files@r1, vector-file@r1},
 }
 
 This atom applies for a `tree` `T`, valid bindings of the `parameter`s
@@ -151,15 +151,15 @@ location.
 
 #### Orphan-vector-file findings
 
-@atom orphan-vector-file-finding@v1
+@atom orphan-vector-file-finding@r1
 @cites {
-    documents#tree-finding@v1,
-    files#path@v1,
-    findings#{location@v1, path-finding-subject@v1},
-    object-store#store-file@v1,
-    ontology#tree@v1,
-    text#text@v1,
-    #vector-files@v1,
+    documents#tree-finding@r1,
+    files#path@r1,
+    findings#{location@r1, path-finding-subject@r1},
+    object-store#store-file@r1,
+    ontology#tree@r1,
+    text#text@r1,
+    #vector-files@r1,
 }
 
 This atom applies for a `tree` `T` and `vector-files` unbound or bound
@@ -179,18 +179,18 @@ The `location` of that finding is `p` alone, with no span.
 
 ### Returning vector files
 
-@req give-vector-files@v1
+@req give-vector-files@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        read-defined-encodings@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        read-defined-encodings@r1,
     },
-    data-forms#test-vector-set@v1,
-    documents#file-readers@v1,
-    files#path@v1,
-    identifiers#external-namespaces@v1,
-    ontology#{declared-item@v1, parameter@v1, tree@v1},
-    #{vector-files@v1, vector-file@v1},
+    data-forms#test-vector-set@r1,
+    documents#file-readers@r1,
+    files#path@r1,
+    identifiers#external-namespaces@r1,
+    ontology#{declared-item@r1, parameter@r1, tree@r1},
+    #{vector-files@r1, vector-file@r1},
 }
 
 Given a `tree` `T`, valid bindings of the `parameter`s `file-readers`
@@ -209,18 +209,18 @@ file and no vector set (`reject-invalid-inputs`).
 
 ### Returning vector-file findings
 
-@req give-vector-file-findings@v1
+@req give-vector-file-findings@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        read-defined-encodings@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        read-defined-encodings@r1,
     },
-    documents#{file-readers@v1, tree-finding@v1},
-    identifiers#external-namespaces@v1,
-    ontology#{finding-class@v1, parameter@v1, tree@v1},
+    documents#{file-readers@r1, tree-finding@r1},
+    identifiers#external-namespaces@r1,
+    ontology#{finding-class@r1, parameter@r1, tree@r1},
     #{
-        vector-files@v1, invalid-vector-file-finding@v1,
-        orphan-vector-file-finding@v1,
+        vector-files@r1, invalid-vector-file-finding@r1,
+        orphan-vector-file-finding@r1,
     },
 }
 
@@ -239,26 +239,26 @@ of either class (`reject-invalid-inputs`).
 
 ### Test vectors
 
-@schema vector-files-vector@v1
+@schema vector-files-vector@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
     text#{
-        byte-sequence@v1, code-point-order@v1, text@v1, utf-8-text@v1,
-        valid-utf-8@v1,
+        byte-sequence@r1, code-point-order@r1, text@r1, utf-8-text@r1,
+        valid-utf-8@r1,
     },
-    files#{path@v1, path-set@v1},
+    files#{path@r1, path-set@r1},
     data-forms#{
-        group-schema@v1, hex-text@v1, json-value@v1, test-vector-set@v1,
-        vector-line@v1, vector-meaning@v1,
+        group-schema@r1, hex-text@r1, json-value@r1, test-vector-set@r1,
+        vector-line@r1, vector-meaning@r1,
     },
-    identifiers#external-namespaces@v1,
-    ontology#{finding-class@v1, item-name@v1, tree@v1},
-    findings#{finding-subject@v1, location@v1},
-    documents#{file-readers@v1, tree-finding@v1},
+    identifiers#external-namespaces@r1,
+    ontology#{finding-class@r1, item-name@r1, tree@r1},
+    findings#{finding-subject@r1, location@r1},
+    documents#{file-readers@r1, tree-finding@r1},
     #{
-        vector-files@v1, vector-file@v1, invalid-vector-file-finding@v1,
-        orphan-vector-file-finding@v1, give-vector-files@v1,
-        give-vector-file-findings@v1,
+        vector-files@r1, vector-file@r1, invalid-vector-file-finding@r1,
+        orphan-vector-file-finding@r1, give-vector-files@r1,
+        give-vector-file-findings@r1,
     },
 }
 
@@ -293,20 +293,20 @@ and `values.findings` holds each `invalid-vector-file-finding` and each
 `orphan-vector-file-finding` (`tree-finding`) of `input.files`.
 
 @example Sample lines testing
-[give-vector-files](sinter:#give-vector-files@v1) and
-[give-vector-file-findings](sinter:#give-vector-file-findings@v1) on a
+[give-vector-files](sinter:#give-vector-files@r1) and
+[give-vector-file-findings](sinter:#give-vector-file-findings@r1) on a
 valid design-level vector file and on an invalid
-[vector-files](sinter:#vector-files@v1) binding mapping two files to one
-target ([vector-line](sinter:data-forms#vector-line@v1)):
+[vector-files](sinter:#vector-files@r1) binding mapping two files to one
+target ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#vector-files-vector@v1","group":"files","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"d.md":"# D\n@design d@v1\n\n## Q\n@schema q@v1\nShape.\n","d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"y\",\"result\":\"valid\"}\n"},"vector-files":[["d","d.test-vectors.jsonl"]]},"note":"valid design-level vector file with two canonical vector lines","values":{"bound":[{"lines":2,"owner":"d","path":"d.test-vectors.jsonl","valid-set":true}],"findings":[]}}
-{"form":"#vector-files-vector@v1","group":"files","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"a.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n","b.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"y\",\"result\":\"valid\"}\n","d.md":"# D\n@design d@v1\n"},"vector-files":[["d","a.test-vectors.jsonl"],["d","b.test-vectors.jsonl"]]},"note":"duplicate target name in vector-files is an invalid binding and gives empty values","values":{}}
+{"form":"#vector-files-vector@r1","group":"files","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"d.md":"# D\n@design d@v1\n\n## Q\n@schema q@v1\nShape.\n","d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"y\",\"result\":\"valid\"}\n"},"vector-files":[["d","d.test-vectors.jsonl"]]},"note":"valid design-level vector file with two canonical vector lines","values":{"bound":[{"lines":2,"owner":"d","path":"d.test-vectors.jsonl","valid-set":true}],"findings":[]}}
+{"form":"#vector-files-vector@r1","group":"files","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"a.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n","b.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"y\",\"result\":\"valid\"}\n","d.md":"# D\n@design d@v1\n"},"vector-files":[["d","a.test-vectors.jsonl"],["d","b.test-vectors.jsonl"]]},"note":"duplicate target name in vector-files is an invalid binding and gives empty values","values":{}}
 ```
 
 ## Form-pin checks
 
-@spec form-pins@v1
+@spec form-pins@r1
 
 Each vector line of a valid vector file pins a schema in its owning
 design or specification through its `form` member. Form-pin checks
@@ -317,19 +317,19 @@ labels, and retired schemas outside historical files.
 
 #### Form-pin target
 
-@term form-pin-target@v1
+@term form-pin-target@r1
 @cites {
     data-forms#{
-        canonical-form@v1, form-pin@v1, vector-line@v1, vector-object@v1,
+        canonical-form@r1, form-pin@r1, vector-line@r1, vector-object@r1,
     },
     documents#{
-        file-readers@v1, item-file@v1, slug-owner@v1,
-        tree-containment@v1,
+        file-readers@r1, item-file@r1, slug-owner@r1,
+        tree-containment@r1,
     },
-    identifiers#{external-namespaces@v1, full-name@v1},
-    ontology#{declared-item@v1, item-name@v1, parameter@v1, tree@v1},
-    text#{line@v1, position@v1, slice@v1, utf-8-text@v1},
-    #{vector-files@v1, vector-file@v1},
+    identifiers#{external-namespaces@r1, full-name@r1},
+    ontology#{declared-item@r1, item-name@r1, parameter@r1, tree@r1},
+    text#{line@r1, position@r1, slice@r1, utf-8-text@r1},
+    #{vector-files@r1, vector-file@r1},
 }
 
 This term applies for a `tree` `T`, valid bindings of the `parameter`s
@@ -362,26 +362,26 @@ the `form-pin` of `L`, with schema part name `<part>` and schema label
   has no resolved item in `T`.
 
 @example Suppose design `d` holds specifications `d#s1` and `d#s2`, and
-`d#s1` holds `@schema q@v1` (`d#q`) under
-[tree containment](sinter:documents#tree-containment@v1). A
-[vector line](sinter:data-forms#vector-line@v1) with `"form":"#q@v1"`
-in the [vector file](sinter:#vector-file@v1) of `d` or of `d#s1` has
+`d#s1` holds `@schema q@r1` (`d#q`) under
+[tree containment](sinter:documents#tree-containment@r1). A
+[vector line](sinter:data-forms#vector-line@r1) with `"form":"#q@r1"`
+in the [vector file](sinter:#vector-file@r1) of `d` or of `d#s1` has
 resolved item `d#q`. The same line in the vector file of `d#s2` has no
 resolved item because `d#s2` does not hold `d#q`.
 
 #### Dangling form-pin findings
 
-@atom dangling-form-finding@v1
+@atom dangling-form-finding@r1
 @cites {
-    data-forms#vector-line@v1,
+    data-forms#vector-line@r1,
     documents#{
-        file-readers@v1, position-subject@v1, slice-location@v1,
-        tree-finding@v1,
+        file-readers@r1, position-subject@r1, slice-location@r1,
+        tree-finding@r1,
     },
-    findings#location@v1,
-    identifiers#external-namespaces@v1,
-    ontology#{parameter@v1, tree@v1},
-    #{vector-files@v1, vector-file@v1, form-pin-target@v1},
+    findings#location@r1,
+    identifiers#external-namespaces@r1,
+    ontology#{parameter@r1, tree@r1},
+    #{vector-files@r1, vector-file@r1, form-pin-target@r1},
 }
 
 This atom applies for a `tree` `T`, valid bindings of the `parameter`s
@@ -398,17 +398,17 @@ form slice of `L` in the text of `f`.
 
 #### Invalid form-pin findings
 
-@atom invalid-form-finding@v1
+@atom invalid-form-finding@r1
 @cites {
-    data-forms#vector-line@v1,
+    data-forms#vector-line@r1,
     documents#{
-        file-readers@v1, position-subject@v1, slice-location@v1,
-        tree-finding@v1,
+        file-readers@r1, position-subject@r1, slice-location@r1,
+        tree-finding@r1,
     },
-    findings#location@v1,
-    identifiers#external-namespaces@v1,
-    ontology#{declared-item@v1, parameter@v1, tree@v1},
-    #{vector-files@v1, vector-file@v1, form-pin-target@v1},
+    findings#location@r1,
+    identifiers#external-namespaces@r1,
+    ontology#{declared-item@r1, parameter@r1, tree@r1},
+    #{vector-files@r1, vector-file@r1, form-pin-target@r1},
 }
 
 This atom applies for a `tree` `T`, valid bindings of the `parameter`s
@@ -427,18 +427,18 @@ form slice of `L` in the text of `f`.
 
 #### Suspect form-pin findings
 
-@atom suspect-form-finding@v1
+@atom suspect-form-finding@r1
 @cites {
-    data-forms#{form-pin@v1, vector-line@v1},
+    data-forms#{form-pin@r1, vector-line@r1},
     documents#{
-        file-readers@v1, position-subject@v1, slice-location@v1,
-        tree-finding@v1,
+        file-readers@r1, position-subject@r1, slice-location@r1,
+        tree-finding@r1,
     },
-    findings#location@v1,
-    identifiers#external-namespaces@v1,
-    ontology#{declared-item@v1, item-revision@v1, parameter@v1, tree@v1},
-    text#text@v1,
-    #{vector-files@v1, vector-file@v1, form-pin-target@v1},
+    findings#location@r1,
+    identifiers#external-namespaces@r1,
+    ontology#{declared-item@r1, item-revision@r1, parameter@r1, tree@r1},
+    text#text@r1,
+    #{vector-files@r1, vector-file@r1, form-pin-target@r1},
 }
 
 This atom applies for a `tree` `T`, valid bindings of the `parameter`s
@@ -460,17 +460,17 @@ form slice of `L` in the text of `f`.
 
 #### Retired form-pin findings
 
-@atom retired-form-finding@v1
+@atom retired-form-finding@r1
 @cites {
-    approval#{approval-kinds@v1, in-force-item@v1, persons@v1},
-    data-forms#vector-line@v1,
-    documents#{file-readers@v1, position-subject@v1, slice-location@v1},
-    findings#{ackable-finding@v1, finding-part@v1, location@v1},
-    identifiers#external-namespaces@v1,
-    lifecycle#{historical-file@v1, historical-paths@v1, successor@v1},
-    object-store#tree-object-store@v1,
-    ontology#{declared-item@v1, parameter@v1, retired-item@v1, tree@v1},
-    #{vector-files@v1, vector-file@v1, form-pin-target@v1},
+    approval#{approval-kinds@r1, in-force-item@r1, persons@r1},
+    data-forms#vector-line@r1,
+    documents#{file-readers@r1, position-subject@r1, slice-location@r1},
+    findings#{ackable-finding@r1, finding-part@r1, location@r1},
+    identifiers#external-namespaces@r1,
+    lifecycle#{historical-file@r1, historical-paths@r1, successor@r1},
+    object-store#tree-object-store@r1,
+    ontology#{declared-item@r1, parameter@r1, retired-item@r1, tree@r1},
+    #{vector-files@r1, vector-file@r1, form-pin-target@r1},
 }
 
 This atom applies for a `tree` `T` whose `tree-object-store` is valid,
@@ -502,19 +502,19 @@ Otherwise, that finding is not ackable.
 
 ### Returning form-pin findings
 
-@req give-form-pin-findings@v1
+@req give-form-pin-findings@r1
 @cites {
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        give-results-over-canonical-objects@v1,
-        read-defined-encodings@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        give-results-over-canonical-objects@r1,
+        read-defined-encodings@r1,
     },
-    documents#{file-readers@v1, tree-finding@v1},
-    identifiers#external-namespaces@v1,
-    ontology#{finding-class@v1, parameter@v1, tree@v1},
+    documents#{file-readers@r1, tree-finding@r1},
+    identifiers#external-namespaces@r1,
+    ontology#{finding-class@r1, parameter@r1, tree@r1},
     #{
-        vector-files@v1, dangling-form-finding@v1,
-        invalid-form-finding@v1, suspect-form-finding@v1,
+        vector-files@r1, dangling-form-finding@r1,
+        invalid-form-finding@r1, suspect-form-finding@r1,
     },
 }
 
@@ -534,21 +534,21 @@ of any of those three classes (`reject-invalid-inputs`).
 
 ### Returning retired form-pin findings
 
-@req give-retired-form-findings@v1
+@req give-retired-form-findings@r1
 @cites {
-    approval#{approval-kinds@v1, persons@v1},
+    approval#{approval-kinds@r1, persons@r1},
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        give-results-over-canonical-objects@v1,
-        read-defined-encodings@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        give-results-over-canonical-objects@r1,
+        read-defined-encodings@r1,
     },
-    documents#file-readers@v1,
-    findings#finding-part@v1,
-    identifiers#external-namespaces@v1,
-    lifecycle#historical-paths@v1,
-    object-store#tree-object-store@v1,
-    ontology#{finding-class@v1, parameter@v1, tree@v1},
-    #{vector-files@v1, retired-form-finding@v1},
+    documents#file-readers@r1,
+    findings#finding-part@r1,
+    identifiers#external-namespaces@r1,
+    lifecycle#historical-paths@r1,
+    object-store#tree-object-store@r1,
+    ontology#{finding-class@r1, parameter@r1, tree@r1},
+    #{vector-files@r1, retired-form-finding@r1},
 }
 
 For a `tree` `T` whose `tree-object-store` is valid, valid bindings of
@@ -570,26 +570,26 @@ finding of the class `retired-form` (`reject-invalid-inputs`).
 
 #### Form-pin finding vectors
 
-@schema form-pins-vector@v1
+@schema form-pins-vector@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
     text#{
-        byte-sequence@v1, code-point-order@v1, slice@v1, span@v1,
-        text@v1, utf-8-text@v1, valid-utf-8@v1,
+        byte-sequence@r1, code-point-order@r1, slice@r1, span@r1,
+        text@r1, utf-8-text@r1, valid-utf-8@r1,
     },
-    files#{path@v1, path-set@v1},
+    files#{path@r1, path-set@r1},
     data-forms#{
-        group-schema@v1, hex-text@v1, json-value@v1, test-vector-set@v1,
-        vector-line@v1, vector-meaning@v1,
+        group-schema@r1, hex-text@r1, json-value@r1, test-vector-set@r1,
+        vector-line@r1, vector-meaning@r1,
     },
-    identifiers#external-namespaces@v1,
-    ontology#{finding-class@v1, tree@v1},
-    findings#{finding-subject@v1, location@v1},
-    documents#{file-readers@v1, tree-finding@v1},
+    identifiers#external-namespaces@r1,
+    ontology#{finding-class@r1, tree@r1},
+    findings#{finding-subject@r1, location@r1},
+    documents#{file-readers@r1, tree-finding@r1},
     #{
-        vector-files@v1, dangling-form-finding@v1,
-        invalid-form-finding@v1, suspect-form-finding@v1,
-        give-form-pin-findings@v1,
+        vector-files@r1, dangling-form-finding@r1,
+        invalid-form-finding@r1, suspect-form-finding@r1,
+        give-form-pin-findings@r1,
     },
 }
 
@@ -622,46 +622,46 @@ of these three classes (`reject-invalid-inputs`). Otherwise,
 `input.files`.
 
 @example Sample lines testing
-[give-form-pin-findings](sinter:#give-form-pin-findings@v1) across
-multiple lines ([dangling-form-finding](sinter:#dangling-form-finding@v1),
-[invalid-form-finding](sinter:#invalid-form-finding@v1),
-[suspect-form-finding](sinter:#suspect-form-finding@v1)) and with
+[give-form-pin-findings](sinter:#give-form-pin-findings@r1) across
+multiple lines ([dangling-form-finding](sinter:#dangling-form-finding@r1),
+[invalid-form-finding](sinter:#invalid-form-finding@r1),
+[suspect-form-finding](sinter:#suspect-form-finding@r1)) and with
 escaped `"` and `\` characters in a
-[form pin](sinter:data-forms#form-pin@v1) label
-([vector-line](sinter:data-forms#vector-line@v1)):
+[form pin](sinter:data-forms#form-pin@r1) label
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#form-pins-vector@v1","group":"form-pins","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"d.md":"# D\n@design d@v1\n\n## Ok\n@schema ok@v1\nOne.\n\n## Old\n@schema old@v2\nTwo.\n\n## R\n@req r@v1\nMust hold.\n","d.test-vectors.jsonl":"{\"form\":\"#ok@v1\",\"group\":\"g1\",\"input\":\"a\",\"result\":\"ok\"}\n{\"form\":\"#old@v1\",\"group\":\"g2\",\"input\":\"b\",\"result\":\"ok\"}\n{\"form\":\"#missing@v1\",\"group\":\"g3\",\"input\":\"c\",\"result\":\"ok\"}\n{\"form\":\"#r@v1\",\"group\":\"g4\",\"input\":\"d\",\"result\":\"ok\"}\n"},"vector-files":[["d","d.test-vectors.jsonl"]]},"note":"multi-line vector file reports suspect-form, dangling-form, and invalid-form with exact line spans","values":{"findings":[{"class":"dangling-form","location":{"path":"d.test-vectors.jsonl","span":{"from":124,"to":135}},"subject":"d.test-vectors.jsonl@L3C10"},{"class":"invalid-form","location":{"path":"d.test-vectors.jsonl","span":{"from":186,"to":191}},"subject":"d.test-vectors.jsonl@L4C10"},{"class":"suspect-form","location":{"path":"d.test-vectors.jsonl","span":{"from":66,"to":73}},"subject":"d.test-vectors.jsonl@L2C10"}]}}
-{"form":"#form-pins-vector@v1","group":"form-pins","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"d.md":"# D\n@design d@v1\n\n## Q\n@schema q@v\"1\\2\nShape.\n","d.test-vectors.jsonl":"{\"form\":\"#q@v\\\"1\\\\2\",\"group\":\"g1\",\"input\":\"a\",\"result\":\"ok\"}\n{\"form\":\"#q@v\\\"0\\\\0\",\"group\":\"g2\",\"input\":\"b\",\"result\":\"ok\"}\n"},"vector-files":[["d","d.test-vectors.jsonl"]]},"note":"form pin label with quote and backslash escapes matches exact label and reports suspect-form with escaped span length","values":{"findings":[{"class":"suspect-form","location":{"path":"d.test-vectors.jsonl","span":{"from":70,"to":80}},"subject":"d.test-vectors.jsonl@L2C10"}]}}
+{"form":"#form-pins-vector@r1","group":"form-pins","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"d.md":"# D\n@design d@v1\n\n## Ok\n@schema ok@v1\nOne.\n\n## Old\n@schema old@v2\nTwo.\n\n## R\n@req r@v1\nMust hold.\n","d.test-vectors.jsonl":"{\"form\":\"#ok@v1\",\"group\":\"g1\",\"input\":\"a\",\"result\":\"ok\"}\n{\"form\":\"#old@v1\",\"group\":\"g2\",\"input\":\"b\",\"result\":\"ok\"}\n{\"form\":\"#missing@v1\",\"group\":\"g3\",\"input\":\"c\",\"result\":\"ok\"}\n{\"form\":\"#r@v1\",\"group\":\"g4\",\"input\":\"d\",\"result\":\"ok\"}\n"},"vector-files":[["d","d.test-vectors.jsonl"]]},"note":"multi-line vector file reports suspect-form, dangling-form, and invalid-form with exact line spans","values":{"findings":[{"class":"dangling-form","location":{"path":"d.test-vectors.jsonl","span":{"from":124,"to":135}},"subject":"d.test-vectors.jsonl@L3C10"},{"class":"invalid-form","location":{"path":"d.test-vectors.jsonl","span":{"from":186,"to":191}},"subject":"d.test-vectors.jsonl@L4C10"},{"class":"suspect-form","location":{"path":"d.test-vectors.jsonl","span":{"from":66,"to":73}},"subject":"d.test-vectors.jsonl@L2C10"}]}}
+{"form":"#form-pins-vector@r1","group":"form-pins","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"d.md":"# D\n@design d@v1\n\n## Q\n@schema q@v\"1\\2\nShape.\n","d.test-vectors.jsonl":"{\"form\":\"#q@v\\\"1\\\\2\",\"group\":\"g1\",\"input\":\"a\",\"result\":\"ok\"}\n{\"form\":\"#q@v\\\"0\\\\0\",\"group\":\"g2\",\"input\":\"b\",\"result\":\"ok\"}\n"},"vector-files":[["d","d.test-vectors.jsonl"]]},"note":"form pin label with quote and backslash escapes matches exact label and reports suspect-form with escaped span length","values":{"findings":[{"class":"suspect-form","location":{"path":"d.test-vectors.jsonl","span":{"from":70,"to":80}},"subject":"d.test-vectors.jsonl@L2C10"}]}}
 ```
 
 #### Retired form-pin vectors
 
-@schema retired-forms-vector@v1
+@schema retired-forms-vector@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
     text#{
-        byte-sequence@v1, code-point-order@v1, slice@v1, span@v1,
-        text@v1, utf-8-text@v1, valid-utf-8@v1,
+        byte-sequence@r1, code-point-order@r1, slice@r1, span@r1,
+        text@r1, utf-8-text@r1, valid-utf-8@r1,
     },
-    files#{path@v1, path-set@v1},
+    files#{path@r1, path-set@r1},
     data-forms#{
-        group-schema@v1, hex-text@v1, json-value@v1, test-vector-set@v1,
-        vector-line@v1, vector-meaning@v1,
+        group-schema@r1, hex-text@r1, json-value@r1, test-vector-set@r1,
+        vector-line@r1, vector-meaning@r1,
     },
-    identifiers#external-namespaces@v1,
+    identifiers#external-namespaces@r1,
     ontology#{
-        containment@v1, declared-item@v1, finding-class@v1,
-        item-name@v1, retired-item@v1, tree@v1,
+        containment@r1, declared-item@r1, finding-class@r1,
+        item-name@r1, retired-item@r1, tree@r1,
     },
-    object-store#tree-object-store@v1,
-    findings#{ackable-finding@v1, finding-subject@v1, location@v1},
-    documents#{file-readers@v1, tree-containment@v1},
-    approval#{approval-kinds@v1, in-force-item@v1, persons@v1},
-    lifecycle#{historical-paths@v1, successor@v1},
+    object-store#tree-object-store@r1,
+    findings#{ackable-finding@r1, finding-subject@r1, location@r1},
+    documents#{file-readers@r1, tree-containment@r1},
+    approval#{approval-kinds@r1, in-force-item@r1, persons@r1},
+    lifecycle#{historical-paths@r1, successor@r1},
     #{
-        vector-files@v1, retired-form-finding@v1,
-        give-retired-form-findings@v1,
+        vector-files@r1, retired-form-finding@r1,
+        give-retired-form-findings@r1,
     },
 }
 
@@ -702,20 +702,20 @@ When `values` is `{}`, a `conforming-program` returns no finding of the
 `values.findings` holds each `retired-form-finding` of the tree.
 
 @example Sample lines testing
-[give-retired-form-findings](sinter:#give-retired-form-findings@v1) and
-[retired-form-finding](sinter:#retired-form-finding@v1) on a retired
-schema with no [successor](sinter:lifecycle#successor@v1) and on an
-invalid [historical-paths](sinter:lifecycle#historical-paths@v1) binding
-([vector-line](sinter:data-forms#vector-line@v1)):
+[give-retired-form-findings](sinter:#give-retired-form-findings@r1) and
+[retired-form-finding](sinter:#retired-form-finding@r1) on a retired
+schema with no [successor](sinter:lifecycle#successor@r1) and on an
+invalid [historical-paths](sinter:lifecycle#historical-paths@r1) binding
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#retired-forms-vector@v1","group":"retired-forms","input":{"files":{"docs/d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"items":[{"has-successor":false,"in-force":true,"kind":"design","name":"d"},{"design":"d","has-successor":false,"in-force":false,"kind":"schema","name":"d#q"}],"vector-files":[["d","docs/d.test-vectors.jsonl"]]},"note":"retired schema with no successor gives ackable retired-form finding when historical-paths is unbound","values":{"findings":[{"ackable":true,"location":{"path":"docs/d.test-vectors.jsonl","span":{"from":9,"to":14}},"subject":"docs/d.test-vectors.jsonl@L1C10"}]}}
-{"form":"#retired-forms-vector@v1","group":"retired-forms","input":{"files":{"docs/d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"historical-paths":["!archive/**"],"items":[{"has-successor":false,"in-force":true,"kind":"design","name":"d"},{"design":"d","has-successor":false,"in-force":false,"kind":"schema","name":"d#q"}],"vector-files":[["d","docs/d.test-vectors.jsonl"]]},"note":"invalid historical-paths binding gives empty values","values":{}}
+{"form":"#retired-forms-vector@r1","group":"retired-forms","input":{"files":{"docs/d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"items":[{"has-successor":false,"in-force":true,"kind":"design","name":"d"},{"design":"d","has-successor":false,"in-force":false,"kind":"schema","name":"d#q"}],"vector-files":[["d","docs/d.test-vectors.jsonl"]]},"note":"retired schema with no successor gives ackable retired-form finding when historical-paths is unbound","values":{"findings":[{"ackable":true,"location":{"path":"docs/d.test-vectors.jsonl","span":{"from":9,"to":14}},"subject":"docs/d.test-vectors.jsonl@L1C10"}]}}
+{"form":"#retired-forms-vector@r1","group":"retired-forms","input":{"files":{"docs/d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"historical-paths":["!archive/**"],"items":[{"has-successor":false,"in-force":true,"kind":"design","name":"d"},{"design":"d","has-successor":false,"in-force":false,"kind":"schema","name":"d#q"}],"vector-files":[["d","docs/d.test-vectors.jsonl"]]},"note":"invalid historical-paths binding gives empty values","values":{}}
 ```
 
 ## Verification coverage
 
-@spec coverage@v1
+@spec coverage@r1
 
 When a tree has JUnit test evidence, conformance vectors pinning an
 in-force schema expect a passing test carrying a `verifies` edge to that
@@ -726,21 +726,21 @@ vector file that lacks a passing verifying test.
 
 #### Unverified-vector findings
 
-@atom unverified-vector-finding@v1
+@atom unverified-vector-finding@r1
 @cites {
-    approval#{approval-kinds@v1, in-force-item@v1, persons@v1},
-    data-forms#vector-line@v1,
-    documents#{file-readers@v1, tree-edge@v1, tree-finding@v1},
-    files#path@v1,
-    findings#location@v1,
-    identifiers#external-namespaces@v1,
-    junit#{runner-profiles@v1, tree-evidence@v1, tree-outcome@v1},
-    object-store#tree-object-store@v1,
+    approval#{approval-kinds@r1, in-force-item@r1, persons@r1},
+    data-forms#vector-line@r1,
+    documents#{file-readers@r1, tree-edge@r1, tree-finding@r1},
+    files#path@r1,
+    findings#location@r1,
+    identifiers#external-namespaces@r1,
+    junit#{runner-profiles@r1, tree-evidence@r1, tree-outcome@r1},
+    object-store#tree-object-store@r1,
     ontology#{
-        declared-item@v1, edge@v1, edge-source@v1, item-name@v1,
-        parameter@v1, test@v1, tree@v1, verifies-edge@v1,
+        declared-item@r1, edge@r1, edge-source@r1, item-name@r1,
+        parameter@r1, test@r1, tree@r1, verifies-edge@r1,
     },
-    #{vector-files@v1, vector-file@v1, form-pin-target@v1},
+    #{vector-files@r1, vector-file@r1, form-pin-target@r1},
 }
 
 This atom applies for a `tree` `T` whose `tree-object-store` is valid,
@@ -780,20 +780,20 @@ A `tree` that has no evidence has no `tree-finding` of the class
 
 ### Returning unverified-vector findings
 
-@req give-unverified-vector-findings@v1
+@req give-unverified-vector-findings@r1
 @cites {
-    approval#{approval-kinds@v1, persons@v1},
+    approval#{approval-kinds@r1, persons@r1},
     conformance#{
-        conforming-program@v1, reject-invalid-inputs@v1,
-        give-results-over-canonical-objects@v1,
-        read-defined-encodings@v1,
+        conforming-program@r1, reject-invalid-inputs@r1,
+        give-results-over-canonical-objects@r1,
+        read-defined-encodings@r1,
     },
-    documents#{file-readers@v1, tree-finding@v1},
-    identifiers#external-namespaces@v1,
-    junit#{runner-profiles@v1, tree-evidence@v1},
-    object-store#tree-object-store@v1,
-    ontology#{finding-class@v1, parameter@v1, tree@v1},
-    #{vector-files@v1, unverified-vector-finding@v1},
+    documents#{file-readers@r1, tree-finding@r1},
+    identifiers#external-namespaces@r1,
+    junit#{runner-profiles@r1, tree-evidence@r1},
+    object-store#tree-object-store@r1,
+    ontology#{finding-class@r1, parameter@r1, tree@r1},
+    #{vector-files@r1, unverified-vector-finding@r1},
 }
 
 Given a `tree` `T` whose `tree-object-store` is valid, its
@@ -813,32 +813,32 @@ the class `unverified-vector` (`reject-invalid-inputs`).
 
 ### Test vectors
 
-@schema coverage-vector@v1
+@schema coverage-vector@r1
 @cites {
-    conformance#{conforming-program@v1, reject-invalid-inputs@v1},
+    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
     text#{
-        byte-sequence@v1, code-point-order@v1, text@v1, utf-8-text@v1,
-        valid-utf-8@v1,
+        byte-sequence@r1, code-point-order@r1, text@r1, utf-8-text@r1,
+        valid-utf-8@r1,
     },
-    files#path@v1,
+    files#path@r1,
     data-forms#{
-        group-schema@v1, hex-text@v1, json-value@v1, test-vector-set@v1,
-        vector-line@v1, vector-meaning@v1,
+        group-schema@r1, hex-text@r1, json-value@r1, test-vector-set@r1,
+        vector-line@r1, vector-meaning@r1,
     },
-    identifiers#external-namespaces@v1,
+    identifiers#external-namespaces@r1,
     ontology#{
-        containment@v1, declared-item@v1, edge@v1, edge-source@v1,
-        finding-class@v1, item-name@v1, retired-item@v1, test@v1,
-        tree@v1, verifies-edge@v1,
+        containment@r1, declared-item@r1, edge@r1, edge-source@r1,
+        finding-class@r1, item-name@r1, retired-item@r1, test@r1,
+        tree@r1, verifies-edge@r1,
     },
-    object-store#tree-object-store@v1,
-    findings#{finding-subject@v1, location@v1},
-    documents#{file-readers@v1, tree-containment@v1, tree-edge@v1},
-    approval#{approval-kinds@v1, in-force-item@v1, persons@v1},
-    junit#{runner-profiles@v1, tree-evidence@v1, tree-outcome@v1},
+    object-store#tree-object-store@r1,
+    findings#{finding-subject@r1, location@r1},
+    documents#{file-readers@r1, tree-containment@r1, tree-edge@r1},
+    approval#{approval-kinds@r1, in-force-item@r1, persons@r1},
+    junit#{runner-profiles@r1, tree-evidence@r1, tree-outcome@r1},
     #{
-        vector-files@v1, unverified-vector-finding@v1,
-        give-unverified-vector-findings@v1,
+        vector-files@r1, unverified-vector-finding@r1,
+        give-unverified-vector-findings@r1,
     },
 }
 
@@ -880,12 +880,12 @@ Otherwise, `values.findings` holds each `unverified-vector-finding` of
 the tree.
 
 @example Sample lines testing
-[give-unverified-vector-findings](sinter:#give-unverified-vector-findings@v1)
-and [unverified-vector-finding](sinter:#unverified-vector-finding@v1) on
+[give-unverified-vector-findings](sinter:#give-unverified-vector-findings@r1)
+and [unverified-vector-finding](sinter:#unverified-vector-finding@r1) on
 an unverified schema pinned by one vector file and on one pinned by two
-bound vector files ([vector-line](sinter:data-forms#vector-line@v1)):
+bound vector files ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#coverage-vector@v1","group":"coverage","input":{"evidence":true,"files":{"docs/d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"items":[{"in-force":true,"kind":"design","name":"d"},{"design":"d","in-force":true,"kind":"schema","name":"d#q"}],"tests":[],"vector-files":[["d","docs/d.test-vectors.jsonl"]],"verifies":[]},"note":"in-force pinned schema with no verifying test gives unverified-vector with vector file path","values":{"findings":[{"path":"docs/d.test-vectors.jsonl","subject":"d#q"}]}}
-{"form":"#coverage-vector@v1","group":"coverage","input":{"evidence":true,"files":{"docs/d.s.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"y\",\"result\":\"valid\"}\n","docs/d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"items":[{"in-force":true,"kind":"design","name":"d"},{"design":"d","in-force":true,"kind":"spec","name":"d#s"},{"design":"d","in-force":true,"kind":"schema","name":"d#q","spec":"d#s"}],"tests":[],"vector-files":[["d","docs/d.test-vectors.jsonl"],["d#s","docs/d.s.test-vectors.jsonl"]],"verifies":[]},"note":"two bound vector files pinning the same in-force schema produce one unverified-vector finding with no location","values":{"findings":[{"subject":"d#q"}]}}
+{"form":"#coverage-vector@r1","group":"coverage","input":{"evidence":true,"files":{"docs/d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"items":[{"in-force":true,"kind":"design","name":"d"},{"design":"d","in-force":true,"kind":"schema","name":"d#q"}],"tests":[],"vector-files":[["d","docs/d.test-vectors.jsonl"]],"verifies":[]},"note":"in-force pinned schema with no verifying test gives unverified-vector with vector file path","values":{"findings":[{"path":"docs/d.test-vectors.jsonl","subject":"d#q"}]}}
+{"form":"#coverage-vector@r1","group":"coverage","input":{"evidence":true,"files":{"docs/d.s.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"y\",\"result\":\"valid\"}\n","docs/d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"items":[{"in-force":true,"kind":"design","name":"d"},{"design":"d","in-force":true,"kind":"spec","name":"d#s"},{"design":"d","in-force":true,"kind":"schema","name":"d#q","spec":"d#s"}],"tests":[],"vector-files":[["d","docs/d.test-vectors.jsonl"],["d#s","docs/d.s.test-vectors.jsonl"]],"verifies":[]},"note":"two bound vector files pinning the same in-force schema produce one unverified-vector finding with no location","values":{"findings":[{"subject":"d#q"}]}}
 ```
