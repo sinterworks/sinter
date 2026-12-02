@@ -7,7 +7,7 @@
     conformance@r1, text@r1, identifiers@r1, files@r1, data-forms@r1,
     ontology@r1, changes@r1, findings@r1, documents@r1,
 }
-Revision checks compare declared items between a tree and a base tree to flag altered items with unchanged revision labels, compare commit changes against their change bases, and flag pinned citation edges that no longer match a current declared item.
+Revision checks compare declared items between a tree and a base tree to flag altered items with unchanged revision labels, apply base comparison across branch changes and default-branch commits, and flag pinned citation edges that no longer match a current declared item.
 
 A revision label names one revised content of a declared item. Against
 a base tree, `needs-revision` findings flag declared items that changed
@@ -259,47 +259,48 @@ tree has once, and must return no other finding of that class.
 When `file-readers` or `external-namespaces` is invalid, a conforming
 program must return no `suspect` finding (`reject-invalid-inputs`).
 
-### Comparing a commit change with its change base
+### Comparing against a base tree
 
-@req compare-with-change-base@r1
+@req compare-with-base@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#{
+        conforming-program@r1, report@r1, reject-invalid-inputs@r1,
+        report-missing-parts@r1,
+    },
     identifiers#external-namespaces@r1,
     ontology#{finding-class@r1, tree@r1, parameter@r1},
     changes#{
-        default-branch-name@r1, commit@r1, commit-file@r1,
-        commit-change@r1, change-base@r1, repository-read@r1,
-        undisturbed-read@r1,
+        default-branch-name@r1, base-comparison@r1, commit-file@r1,
+        working-tree-file@r1, repository-read@r1, undisturbed-read@r1,
     },
     documents#file-readers@r1,
     #give-needs-revision-findings@r1,
 }
 
-For a `commit` `h` of a git repository under valid bindings of the
+For a head `tree` `H` and base `tree` `B` determined by
+`base-comparison` in a git repository under valid bindings of the
 `parameter`s `default-branch-name`, `file-readers`, and
 `external-namespaces`, when every `repository-read` from which a
-conforming program reads whether `h` has a `change-base` (and, when `h`
-has one, its `change-base` and the `commit-file`s of the `tree` of `h`
-and of the `tree` of that change base) is undisturbed
+conforming program resolves `base-comparison` and reads the files of
+`H` and `B` (`commit-file`, `working-tree-file`) is undisturbed
 (`undisturbed-read`):
 
-- **When `h` has a `change-base` `b`:** When returning the findings of
-  the `finding-class` `needs-revision` of the `commit-change` of `h`,
-  the program must return the findings that
-  `give-needs-revision-findings` obliges for the `tree` of `h` against
-  the `tree` of `b`. When returning the `needs-revision` findings of
-  the `commit-change` of `h`, or returning whether `h` has a
-  `change-base`, the program must not return that `h` has no
-  `change-base`.
-- **When `h` has no `change-base`:** When returning the findings of the
-  `finding-class` `needs-revision` of the `commit-change` of `h`, the
-  program must return that `h` has no `change-base`, and must return no
+- **When `B` is not a missing part:** When returning the findings of
+  the `finding-class` `needs-revision` for that comparison, the program
+  must return the findings that `give-needs-revision-findings` obliges
+  for `H` against `B`, and must not return a `report` stating that the
+  base tree is missing under `report-missing-parts`.
+- **When `B` is a missing part under `base-comparison`:** When
+  returning the findings of the `finding-class` `needs-revision` for
+  that comparison, the program must return a `report` stating that the
+  base tree is missing (`report-missing-parts`), and must return no
   finding of the class `needs-revision`.
 
-When `default-branch-name`, `file-readers`, or `external-namespaces` is
+When a provided base commit is invalid under `base-comparison`, or when
+`default-branch-name`, `file-readers`, or `external-namespaces` is
 invalid, a conforming program must return neither `needs-revision`
-findings for the `commit-change` of `h` nor that `h` has no
-`change-base` (`reject-invalid-inputs`).
+findings nor a `report` stating that the base tree is missing for that
+comparison (`reject-invalid-inputs`).
 
 ## Test vectors
 
