@@ -2,14 +2,14 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Design Sinter as a stack of layered designs before other work
-@decision layered-designs v4
+@decision layered-designs v5
 @cites branch-workflow
 @cites canonical-objects
 @cites local-pack-folders
 @cites two-tree-checks
 @cites builtin-streaming-plugins
-@cites reject-invalid-config
-Sinter is described by a stack of designs in layers, from "Conformance" at the bottom to the design "Sinter" at the top; v0.1 designs the core substrate, four built-in streaming core plugins (`approval`, `lifecycle`, `junit`, `vectors`), Interchange, Manifest, Checks, and v0.1 Security; other work waits until the designs are complete, apart from the early implementation of approved lower layers, and then the old texts move into the designs.
+@cites fail-fast-runs
+Sinter is described by a stack of designs in layers, from "Conformance" at the bottom to the design "Sinter" at the top; v0.1 designs the core substrate (including the plugin-agnostic Layer 3 `dataflow` engine), four built-in streaming core plugins (`approval`, `lifecycle`, `junit`, `vectors`), Checks, Interchange, Manifest, and v0.1 Security; other work waits until the designs are complete, apart from the early implementation of approved lower layers, and then the old texts move into the designs.
 
 ## Context
 
@@ -35,10 +35,11 @@ that it implements.
   reasonable, a design cites only designs in lower layers.
 - The design "Conformance" is at the bottom, below Layer 0. It states
   what a conforming program is, what inputs and results are, that every
-  result is defined over canonical objects, that invalid configuration
-  bindings produce a report and withhold dependent outputs
-  (`reject-invalid-config`), and what a program does at a limit of its
-  own. It cites no other design.
+  result is defined over canonical objects, and that invalid inputs,
+  read errors on content that a result needs, missing required inputs,
+  and resource limits end the run (`fail-fast-runs`, except where an
+  owner design states a report that returns while the run continues). It
+  cites no other design.
 - The design "Text and notation" is Layer 0. It defines the terms that
   the other designs share, such as texts, bytes, UTF-8, lines,
   positions, and spans, and the notation of grammars and algorithms.
@@ -55,12 +56,12 @@ that it implements.
   Changes for commit/working-tree entry and two-tree store checks, while
   Documents in Layer 3 reads repository text files without citing Object
   store.
-- Higher layers define how Sinter reads documents, computes revision
-  state, runs the four built-in core plugins (`approval`, `lifecycle`,
-  `junit`, `vectors`), and exposes Interchange, Manifest, Checks, and
-  Security. At the top, the design "Sinter" defines the tool in terms
-  of the layers below it. A tool that uses only some lower layers is
-  another top.
+- Higher layers define how Sinter reads documents, runs the dataflow
+  engine, computes revision state, runs the four built-in core plugins
+  (`approval`, `lifecycle`, `junit`, `vectors`), and exposes Checks,
+  Interchange, Manifest, and Security. At the top, the design "Sinter"
+  defines the tool in terms of the layers below it. A tool that uses
+  only some lower layers is another top.
 - The designs are written bottom up, one layer at a time. The designs of
   one layer are written at the same time. When a design shows a gap in a
   lower layer, the work goes back down and fills the gap first. The map
@@ -73,15 +74,19 @@ that it implements.
   - Layer 2: Ontology (`ontology.md`), Findings (`findings.md`),
     Language packs (`packs.md`), Changes (`changes.md`), and Object
     store (`object-store.md`);
-  - Layer 3: Documents (`documents.md`);
+  - Layer 3: Documents (`documents.md`) and Dataflow (`dataflow.md`,
+    the plugin-agnostic acyclic streaming engine citing only Conformance
+    and Layers 0 to 2, and neither Changes nor Language packs);
   - Layer 4: Revisions (`revisions.md`), plus built-in core plugins
     Approval (`approval.md`) and JUnit test evidence (`junit.md`,
     renamed from `evidence.md`);
   - Layer 5: built-in core plugins Lifecycle (`lifecycle.md`, renamed
     from `standing.md`) and Conformance test vectors (`vectors.md`);
-  - Layer 6 and above: the acyclic all-streams plugin and Interchange
-    layer, Manifest, Checks, and a narrowed Security design for the
-    surfaces of v0.1.
+  - Layer 6: Checks (`checks.md`, wiring the v0.1 core checks and
+    built-in plugins onto `dataflow`, plus `@ack` evaluation);
+  - Layer 7 and above: Interchange (JSONL exports and SARIF 2.1.0),
+    Manifest, a narrowed Security design for the surfaces of v0.1, and
+    Sinter.
   The Ledger (`ledger.md`) and Work (`work.md`) designs retire from
   v0.1 (`two-tree-checks`); the Query algebra stays deferred to the
   roadmap.

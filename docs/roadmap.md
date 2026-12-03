@@ -44,8 +44,11 @@
   `designs` as a built-in core plugin rather than an always-on substrate
   feature, and allow custom namespaced tag vocabularies spelled
   `@ns/tag` (`builtin-streaming-plugins`). v0.1 keeps canonical JSONL
-  and `.sinter/` schemas forward-compatible with this extension. Not
-  designed.
+  and `.sinter/` schemas forward-compatible with this extension. As part
+  of that work, evaluate moving `@atom` out of the core `designs`
+  vocabulary into a Sinter-specific plugin vocabulary (such as
+  `@finding` for finding classes, with another form for the fixed sets
+  of state words and result words). Not designed.
 - **Streaming WebAssembly plugin adapter** — a sandboxed WebAssembly
   adapter in `bridge/` (`wasmtime`) over the streaming `PLUGIN`
   interface, running third-party plugins with bounded memory and fuel

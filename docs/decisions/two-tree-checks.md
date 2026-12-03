@@ -2,11 +2,12 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Limit routine checks to two trees, keep declared items in text, and defer work tracking
-@decision two-tree-checks
+@decision two-tree-checks v2
 @supersedes ledger-event-log v1
 @supersedes delivery-lines v1
 @cites layered-designs
-Each routine check of `sinter check` reads only the tree of the checked commit and, for a change or a default-branch commit, the tree of its base commit; declared items live only in human text files, `.sinter/objects/` holds durable records, and work tracking leaves v0.1 for a future external extension.
+@cites fail-fast-runs
+Each routine check of `sinter check` reads only the tree of the checked commit and, for a change or a default-branch commit, the tree of its base commit; declared items live only in human text files, `.sinter/objects/` holds durable records, missing base trees fail fast in two-tree mode with guidance toward explicit single-tree mode, and work tracking leaves v0.1 for a future external extension.
 
 ## Context
 
@@ -74,14 +75,20 @@ Ontology (`ontology.md`), Object store (`object-store.md`), Approval
   `unaccepted-statement`, `statement-conflict`, and the notice of
   uncommitted store changes) live in Object store (`object-store.md`),
   and the separate Ledger design retires.
-- **Unified base comparison and missing base on a shallow clone.** All
-  four surviving base-comparison checks (`needs-revision`,
+- **Unified base comparison and fail-fast missing base.** All four
+  surviving base-comparison checks (`needs-revision`,
   `altered-store-file`, `withdrawn-store-file`, and `deleted-decision`)
-  share `changes#base-comparison`. When `base-comparison` leaves the
-  base tree missing (for example, on a shallow clone or when an explicit
-  base commit object is absent from the repository), Sinter reports the
-  missing base, skips only those base-comparison checks, and returns
-  every single-tree check normally.
+  share `changes#base-comparison`. In two-tree mode (when the caller
+  passes no explicit single-tree mode CLI flag), when `base-comparison`
+  leaves the base tree missing (for example, on a shallow clone, a
+  commitless working tree, or an explicit base commit absent from the
+  repository), Sinter fails fast (`fail-fast-runs`): it reports the
+  missing base with a help message naming the explicit single-tree mode
+  CLI flag, ends the run, returns no other result, and writes nothing
+  durable. When the caller passes the explicit single-tree mode CLI
+  flag, Sinter runs single-tree checks without a base tree. (A
+  non-shallow root commit on the default branch already has the empty
+  tree as its base tree and runs normally in two-tree mode.)
 
 ## Alternatives considered
 
@@ -110,13 +117,19 @@ Ontology (`ontology.md`), Object store (`object-store.md`), Approval
   Not chosen: after removing the log branch and observations, all
   surviving store checks belong directly beside `.sinter/` file rules in
   Object store.
+- **Report a missing base tree and continue running single-tree checks
+  in two-tree mode.** Not chosen: partial execution requires per-fault
+  withholding rules across components and risks users acting on
+  incomplete check output when a shallow clone lacks history.
 
 ## Consequences
 
 Every routine check of `sinter check` runs locally and in CI with no
 second branch, no post-merge job, and no host API token. A shallow clone
-still runs every single-tree check and skips only the four
-base-comparison checks with a report. The two-tree rule accepts three
+or commitless working tree fails fast in two-tree mode with a help
+message pointing to the explicit single-tree mode flag, rather than
+skipping base-comparison checks and returning partial results. The
+two-tree rule accepts three
 trade-offs: an unbumped edit of a cited item triggers `needs-revision`
 on the cited item without invalidating a citing item's hash or approval;
 routine checks do not detect reuse of older revision labels across

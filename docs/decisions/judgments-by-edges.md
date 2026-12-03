@@ -2,11 +2,11 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Let `revises` edges decide which judgments count, and let a conflict decide nothing
-@decision judgments-by-edges
+@decision judgments-by-edges v2
 @supersedes last-judgment-wins v1
 @cites two-tree-checks
-@cites reject-invalid-config
-A new judgment names with `revises` the earlier judgments of the same object that it replaces; the latest counting judgments decide a state only when they agree; latest judgments that disagree decide neither state until a person settles them; and invalid `persons` bindings return no judgment-dependent result.
+@cites fail-fast-runs
+A new judgment names with `revises` the earlier judgments of the same object that it replaces; the latest counting judgments decide a state only when they agree; latest judgments that disagree decide neither state until a person settles them; and a program that takes an invalid `persons` binding reports the invalid binding and ends the run.
 
 ## Context
 
@@ -45,9 +45,9 @@ order of judgments, has nothing left to read.
 - **The list of persons.** The design Approval declares an optional list
   of `persons`. When the list is bound, a judgment or a void counts only
   when its `by` is exactly the text of an entry of the list. An empty
-  list counts no person. Under record `reject-invalid-config`, when the
-  binding of `persons` is invalid, the program reports the invalid
-  binding and returns no output or action that depends on it.
+  list counts no person. Under record `fail-fast-runs`, when the binding
+  of `persons` is invalid, the program reports the invalid binding and
+  ends the run.
 - **Judgments name exact objects.** Each `approval` and `decline` names
   one declared item by its exact content id (`judges`), so a judgment of
   another revision counts for nothing on the current revision.
