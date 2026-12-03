@@ -109,7 +109,7 @@ because path comparison is exact and requires `.sinter/local/` or
     text#byte-sequence@r1,
     identifiers#content-id@r1,
     data-forms#{
-        canonical-byte-sequence@r1, line-object@r1, json-value@r1,
+        canonical-byte-sequence@r1, json-value@r1,
         hash@r1,
     },
     ontology#object-kind@r1,
@@ -121,11 +121,11 @@ content `byte-sequence`) meets `store-object-file` (is a **store object
 file**) when all four of these conditions hold:
 
 1. Its valid path is an `object-path`.
-2. Its content is the `canonical-byte-sequence` of a `line-object`.
+2. Its content is the `canonical-byte-sequence` of a `json-value` object.
 3. The object path of the `hash` of its content equals its valid path.
-4. That `line-object` has no member `id`, has a string member `kind`
-   naming an object kind that `ontology#object-kind` marks as allowed
-   in `.sinter/objects/` (one of the three core record kinds
+4. That `json-value` object has no member `id`, has a string member
+   `kind` naming an object kind that `ontology#object-kind` marks as
+   allowed in `.sinter/objects/` (one of the three core record kinds
    `"approval"`, `"decline"`, and `"void"`, or an extension record kind
    matching `namespace-name "/" bare-kind-word` of
    `identifiers#content-id` with `namespace-name` not equal to
@@ -133,9 +133,9 @@ file**) when all four of these conditions hold:
    when `kind` is a core record kind or greater than or equal to `1`
    when `kind` is an extension record kind.
 
-The **line object** of a store object file is the unique `line-object`
-whose `canonical-byte-sequence` is the content of that store object
-file.
+The **stored object** of a store object file is the unique `json-value`
+object whose `canonical-byte-sequence` is the content of that store
+object file.
 
 #### Valid object file
 
@@ -146,7 +146,7 @@ file.
         content-id@r1,
     },
     data-forms#{
-        line-object@r1, json-value@r1, decoded-json@r1, hash@r1,
+        json-value@r1, decoded-json@r1, hash@r1,
     },
     #{object-path@r1, store-file@r1, store-object-file@r1},
 }
@@ -154,11 +154,11 @@ file.
 Every `store-file` belongs to one of three disjoint classes:
 
 - **Valid object file:** A `store-file` is a **valid object file** when
-  it meets `store-object-file` and its `line-object` meets
+  it meets `store-object-file` and its stored object meets
   `ontology#object-kind` (either its row of `ontology#object-kind` for
   a core record kind, or the extension-record rule of
   `ontology#object-kind` for an extension record kind). The **canonical
-  object** of a valid object file is its `line-object`, which is a
+  object** of a valid object file is its stored object, which is a
   canonical `object` of the kind named by its member `kind`. The
   `content-hash` of that canonical object is the `hash` of the content
   of that valid object file, and its `content-id` is its object kind
@@ -181,9 +181,10 @@ feed at `.sinter/objects/b6/b663d1683af4c9455df2932217a5b383.json` is a
 newer object file because it is not a valid object file, its hash
 matches its [object path](sinter:#object-path@r1), and its
 [decoded JSON](sinter:data-forms#decoded-json@r1) value is an object
-with integer `v` greater than `1`. By contrast, a canonical
-[line object](sinter:data-forms#line-object@r1) extension record such
+with integer `v` greater than `1`. By contrast, a canonical extension
+record (a [JSON value](sinter:data-forms#json-value@r1) object) such
 as `{"edges":[],"kind":"acme/review","summary":"v2 extension record","v":2}`
+or `{"data":{"hex":"fffe"},"kind":"acme/blob","v":1}`
 at its matching object path meets
 [store-object-file](sinter:#store-object-file@r1) and the
 extension-record rule of [object-kind](sinter:ontology#object-kind@r1),
@@ -464,7 +465,8 @@ When the `tree-object-store` of a `tree` is invalid, its
 git-tree-entry findings when that tree is the tree of a commit, or any
 working-tree-entry findings when that tree is the tree of a working
 tree) are the `report` of the invalid object store under
-`reject-invalid-inputs`.
+`reject-invalid-inputs`, and the run continues after returning that
+report.
 
 ### Test vectors
 
@@ -559,7 +561,7 @@ disallowed kind `example`
         code-point-order@r1,
     },
     data-forms#{
-        hex-text@r1, line-object@r1, vector-line@r1, group-schema@r1,
+        hex-text@r1, json-value@r1, vector-line@r1, group-schema@r1,
         vector-meaning@r1,
     },
     ontology#{tree@r1, object@r1, content-id@r1, finding-class@r1},
@@ -583,7 +585,7 @@ tests `give-store-objects` and `give-store-findings`. Each line is a
 | `values.findings[].subject` | string | `finding-subject` text |
 | `values.findings[].location.path` | string | valid `path` of the file (`location` with no span) |
 | `values.findings[].newer-form` | boolean | `true` for a newer object file (`valid-object-file`), `false` for a broken store file |
-| `values.objects` | object (optional) | present exactly when the `tree-object-store` is valid, mapping each canonical `object`'s `content-id` to that canonical object (`line-object`); absent when the store is invalid (no canonical object returned) |
+| `values.objects` | object (optional) | present exactly when the `tree-object-store` is valid, mapping each canonical `object`'s `content-id` to that canonical object (`json-value` object); absent when the store is invalid (no canonical object returned) |
 
 Each `input`, `values`, `values.findings[]`, and
 `values.findings[].location` object holds only the members listed for it
@@ -950,23 +952,24 @@ names once, and must return no other such finding:
   `unaccepted-statement-finding` that `T` has for a `"void"` statement
   (`void-statement`, `accepted-record`).
 
-When a check compares against a base tree `B` and `B` is a missing part
-under `base-comparison`, the program must return a `report` stating that
-the base tree is missing (`report-missing-parts`), must return no
-finding of **Altered store files** or **Withdrawn store files**, and for
-**Void acceptance** must return no finding for a `"void"` statement
-whose acceptance depends on `B` (namely when the object store of `T`
-does not hold an object whose `content-id` equals the target of the
-`"void"` statement's `withdraws` edge). When a check compares against a
-base under `base-comparison` and either the binding of the `parameter`
-`default-branch-name` is invalid or a provided base commit is invalid
-under `base-comparison`, the program must return no finding of **Altered
-store files** or **Withdrawn store files**, no **Void acceptance**
-finding for a `"void"` statement whose `withdraws` target is not held by
-the object store of `T`, and no `report` stating that the base tree is
-missing (`reject-invalid-inputs`). For any check that requires a valid
-`tree-object-store`, when that object store is invalid, the program must
-return no finding of that check (`reject-invalid-inputs`).
+When a check compares against a base tree `B` under `base-comparison`
+and `B` is a missing part, the program must end the run, return a
+`report` stating that the base tree is missing (`report-missing-parts`),
+return no finding of **Altered store files**, **Withdrawn store files**,
+or **Void acceptance**, return no other result of that run, and write
+nothing durable. When a check compares against a base under
+`base-comparison` and either the binding of the `parameter`
+`default-branch-name` is invalid or a provided base commit is invalid,
+the program must end the run, report the invalid input
+(`reject-invalid-inputs`), return no finding of **Altered store files**,
+**Withdrawn store files**, or **Void acceptance**, return no `report`
+stating that the base tree is missing, return no other result of that
+run, and write nothing durable. When a check of a `tree` `T` uses no
+`base-comparison`, the program runs only **Void acceptance** on `T`, and
+must return no finding of **Altered store files** or **Withdrawn store
+files**. For any check that requires a valid `tree-object-store`, when
+that object store is invalid, the program must return no finding of that
+check (`reject-invalid-inputs`).
 
 ### Reporting uncommitted store changes
 
@@ -1037,7 +1040,7 @@ optional base `tree` `B`, with no list of persons bound.
 
 | field | type | meaning |
 |---|---|---|
-| `input.base` | object (optional) | base `tree` `B`, mapping each valid `path` to its content `byte-sequence` (a JSON string representing its `utf-8-encoding` when `valid-utf-8`, or `{"bytes": <hex-text>}` otherwise); absent when `B` is a missing part under `base-comparison` |
+| `input.base` | object (optional) | base `tree` `B`, mapping each valid `path` to its content `byte-sequence` (a JSON string representing its `utf-8-encoding` when `valid-utf-8`, or `{"bytes": <hex-text>}` otherwise); absent for a single-tree check of `H` with no base comparison |
 | `input.head` | object | head `tree` `H`, in the same path-to-content map form as `input.base` |
 | `values.findings[]` | array of objects | all findings of the three checked classes (`altered-store-file-finding`, `withdrawn-store-file-finding`, and `unaccepted-statement-finding` for `"void"`), sorted in `code-point-order` of `class` then `subject` |
 | `values.findings[].class` | string | `finding-class`: `"altered-store-file"`, `"withdrawn-store-file"`, or `"unaccepted-statement"` |
@@ -1049,12 +1052,15 @@ Each `input`, `values`, `values.findings[]`, and
 in this table, and each `{"bytes": <hex-text>}` object holds only
 `bytes`. The file maps `B` and `H` carry no commit or working-tree
 entries, so neither has a git-tree-entry finding or a working-tree-entry
-finding under `tree-object-store`. When a `conforming-program` runs any
-of the three checks of `give-store-check-findings` on `(B, H)` (with `T`
-equal to `H` for **Void acceptance**, and with `B` a missing part under
-`base-comparison` when `input.base` is absent), it returns each finding
-of that check in `values.findings` once (each with no mark and not
-ackable under `finding-part`), and no other finding of that check.
+finding under `tree-object-store`. When `input.base` is present, a
+`conforming-program` running any of the three checks of
+`give-store-check-findings` on `(B, H)` (with `T` equal to `H` for
+**Void acceptance**) returns each finding of that check in
+`values.findings` once (each with no mark and not ackable under
+`finding-part`), and no other finding of that check. When `input.base`
+is absent, a `conforming-program` running single-tree **Void acceptance**
+on `T` equal to `H` (with no base comparison) returns each finding in
+`values.findings` once, and no other finding of that check.
 
 @example Sample lines testing
 [give-store-check-findings](sinter:#give-store-check-findings@r1) for
