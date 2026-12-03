@@ -96,8 +96,8 @@ kind-word  = %s"atom" / %s"decision" / %s"design" / %s"req"
 A label is a text that matches the production `label`:
 
 ```
-label     = 1*( %x21-22 / %x24-29 / %x2B / %x2D-2E / %x30-3C
-              / %x3E-3F / %x41-5A / %x5C / %x5E-7A / %x7C / %x7E )
+label     = 1*( %x21 / %x24-29 / %x2B / %x2D-2E / %x30-3C
+              / %x3E-3F / %x41-5A / %x5E-7A / %x7C / %x7E )
 ```
 
 @example Revision labels carry no required prefix or numbering format:
@@ -229,7 +229,7 @@ an external reference is a text that matches the production
 ```
 external-ref  = external-id [ "#" part-name ]
 external-id   = namespace-name "/" id-text
-id-text       = 1*( %x21-22 / %x24-2B / %x2D-2E / %x30-3C / %x3E-3F
+id-text       = 1*( %x21 / %x24-2B / %x2D-2E / %x30-3C / %x3E-3F
                     / %x41-5A / %x5F-7A / %x7C / %x7E )
 ```
 
