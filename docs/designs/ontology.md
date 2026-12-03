@@ -127,7 +127,7 @@ counting `"void"` record can withdraw a durable record in
 @term object-kind@r1
 @cites {
     conformance#input@r1,
-    data-forms#{json-value@r1, line-object@r1, canonical-form@r1},
+    data-forms#{json-value@r1, canonical-form@r1},
     text#{text@r1, hex-digit@r1, code-point-order@r1},
     identifiers#{
         slug@r1, full-name@r1, name@r1, label@r1, external-id@r1,
@@ -162,12 +162,11 @@ match otherwise.
 
 For any core kind whose row allows edges, the member `edges` is optional
 and is absent when empty (`"edges":[]` is not a valid canonical form).
-Each element of `edges` is a flat object (`data-forms#line-object`)
-holding exactly `kind` (a string naming an edge kind allowed by the row)
-and `to` (a string that matches the content-ID form for an object kind
-word among the target kinds allowed by the row for that edge kind). For
-any core kind whose row lists `none` for edges, the member `edges` is
-absent.
+Each element of `edges` is a `json-value` object holding exactly `kind`
+(a string naming an edge kind allowed by the row) and `to` (a string
+that matches the content-ID form for an object kind word among the
+target kinds allowed by the row for that edge kind). For any core kind
+whose row lists `none` for edges, the member `edges` is absent.
 
 In the schema table:
 
@@ -212,21 +211,21 @@ extension record kind (`<namespace>/<name>`, where `<namespace>` is not
 is allowed in `.sinter/objects/`, is withdrawable by `"void"`, and
 satisfies all of these conditions:
 
-- its canonical form is a `line-object` (`data-forms#line-object`)
+- its canonical form is a `json-value` object (`data-forms#json-value`)
   holding the required member `kind` (that extension record kind) and
   the required integer member `v >= 1`, and holding no member `id`;
-- it can hold any additional members permitted by `line-object` (unknown
-  extension members are allowed, and `by` is neither required nor
-  forbidden);
+- it can hold any additional members permitted by `json-value` (unknown
+  extension members, including nested objects and arrays, are allowed,
+  and `by` is neither required nor forbidden);
 - when `v` is `1`, the member `edges` is optional and absent when empty
   (`"edges":[]` is not a valid canonical form); when present, `edges` is
   a duplicate-free set sorted in `code-point-order` of the canonical
-  forms of its elements, and each element is a flat object holding
-  exactly `kind` (a string that matches `object-kind-word` of
+  forms of its elements, and each element is a `json-value` object
+  holding exactly `kind` (a string that matches `object-kind-word` of
   `identifiers#content-id`) and `to` (a string that is a content ID of
   `identifiers#content-id`);
 - when `v` is `2` or greater, `edges` is constrained only by
-  `line-object`.
+  `json-value`.
 
 These five **table rules** bind the fourteen core rows:
 
@@ -254,16 +253,18 @@ row otherwise:
   by that row that is present has its declared `json-value` type and
   value constraint;
 - it holds no member that its row does not list, unless its category is
-  record;
+  record (an object whose category is record may hold additional members
+  that its row does not list, and each such member can hold any
+  `json-value`, including nested objects and arrays);
 - when its category is record, it holds no member `agent`;
 - `by` is present when the row marks `by` as `yes`, and absent when the
   row marks `by` as `no`;
 - every array member that its row lists, and `edges`, stands in code
   point order of the canonical forms of its elements with no duplicates
   (`edges` and `status`);
-- `edges` is absent when empty, and otherwise holds only flat objects
-  each with exactly `kind` and `to` permitted by the row's allowed edges
-  and target kinds;
+- `edges` is absent when empty, and otherwise holds only `json-value`
+  objects each with exactly `kind` and `to` permitted by the row's
+  allowed edges and target kinds;
 - every agreement and cardinality rule of the row that reads only that
   object holds, and every part of the five table rules of this term that
   reads only that object holds.
@@ -290,7 +291,7 @@ the `"name"` object for `billing#amount` and the `"pin"` object for
 @term object@r1
 @cites {
     conformance#object@r1,
-    data-forms#line-object@r1,
+    data-forms#json-value@r1,
     identifiers#content-id@r1,
     #{finding-class@r1, person@r1, agent@r1, object-kind@r1},
 }
@@ -301,8 +302,8 @@ kind in `object-kind` are **objects** in the sense of
 agents (`agent`), and git commits are not objects (commit object names
 are scalar values).
 
-The **canonical form** of an object is a line object
-(`data-forms#line-object`) with no member `id` that meets `object-kind`
+The **canonical form** of an object is a `json-value` object
+(`data-forms#json-value`) with no member `id` that meets `object-kind`
 and obeys all five **rules of regularity**:
 
 1. **One word for each kind:** the member `kind` and the object kind
@@ -884,6 +885,7 @@ is its **edge source**):
         external-target@r1, content-id@r1,
     },
     conformance#{design@r1, conforming-program@r1},
+    data-forms#json-value@r1,
     text#text@r1,
     #{
         tree@r1, object@r1, object-kind@r1, content-id@r1,
@@ -906,8 +908,8 @@ Extension records can also hold extension edge kinds permitted by
 
 On every core object (and on every extension record with `v` equal to
 `1`), every edge lives in its member `edges` (absent when empty) as a
-flat object holding exactly `kind` and `to` (a content ID). The source
-of each edge in an object's `edges` is that object.
+`json-value` object holding exactly `kind` and `to` (a content ID). The
+source of each edge in an object's `edges` is that object.
 
 In the text encoding, a citation or an inline citation produces edges
 only when a conforming program of `identifiers` returns `"valid"` for
