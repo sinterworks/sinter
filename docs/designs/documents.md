@@ -2587,7 +2587,7 @@ accepted `inline-citation` with `home-container` *h* (or none):
 @cites {
     conformance#encoding@r1,
     data-forms#{
-        line-object@r1, canonical-form@r1, canonical-byte-sequence@r1,
+        json-value@r1, canonical-form@r1, canonical-byte-sequence@r1,
     },
     identifiers#{
         citation-entry@r1, inline-citation@r1, status-tag@r1,
@@ -2615,7 +2615,7 @@ encoding. That input is valid when the bindings of `file-readers` and
 
 Over a valid text encoding of a `tree`, the canonical objects of the
 tree, each with a `content-hash` and a `content-id`, are these canonical
-JSON `line-object`s (without `id`):
+`json-value` objects (without `id`):
 
 1. **Declared items (`declared-item`, `revised-content`).** For a
    declared item *d* (`item-file`), let *m* be the target mapping
@@ -2623,7 +2623,8 @@ JSON `line-object`s (without `id`):
    the `hashed-line`s of *d* to its `canonical-target` content ID (using
    the `home-container` of that inline citation when it is a link input
    of the file, or the `home-container` of *d*'s declaration otherwise).
-   The canonical object of *d* is the `line-object` with these members:
+   The canonical object of *d* is the `json-value` object with these
+   members:
    - `kind`: the short object kind word of *d* (`design`, `spec`,
      `schema`, `req`, `atom`, `term`, or `decision`);
    - `v`: the integer `1`;
@@ -2634,9 +2635,9 @@ JSON `line-object`s (without `id`):
    - `status`: the duplicate-free set of tag words without `@` of the
      accepted `status-tag`s standing in *d* (`item-part`), sorted in
      `code-point-order` of their `canonical-form`s, omitted when empty;
-   - `edges`: the duplicate-free set of `{"kind","to"}` flat objects,
-     sorted in `code-point-order` of their `canonical-form`s, containing
-     `{"kind":"about","to":a}` where *a* is the content ID of
+   - `edges`: the duplicate-free set of `{"kind","to"}` `json-value`
+     objects, sorted in `code-point-order` of their `canonical-form`s,
+     containing `{"kind":"about","to":a}` where *a* is the content ID of
      `{"kind":"name","name":d.name,"v":1}`, plus
      `{"kind":"items","to":h}` where *h* is the content ID of
      `{"kind":"name","name":x.name,"v":1}` for each declared item *x*
@@ -2651,15 +2652,16 @@ JSON `line-object`s (without `id`):
    *x* to its `canonical-target` content ID (using the `home-container`
    of that inline citation when it is a link input of the file, or the
    `home-container` of *d*'s declaration otherwise). The canonical
-   `example` object of *x* is the `line-object` with these members:
+   `example` object of *x* is the `json-value` object with these
+   members:
    - `kind`: `"example"`;
    - `v`: the integer `1`;
    - `index`: the integer *i*;
    - `text`: the normalized text of *x* (`normalized-line`) under *m*
      (the empty string `""` when *x* produces zero normalized lines);
-   - `edges`: the duplicate-free set of `{"kind","to"}` flat objects,
-     sorted in `code-point-order` of their `canonical-form`s, containing
-     `{"kind":"about","to":a}` where *a* is the content ID of
+   - `edges`: the duplicate-free set of `{"kind","to"}` `json-value`
+     objects, sorted in `code-point-order` of their `canonical-form`s,
+     containing `{"kind":"about","to":a}` where *a* is the content ID of
      `{"kind":"name","name":d.name,"v":1}`, plus
      `{"kind":"cites","to":t}` for the `canonical-target` *t* of each
      accepted `inline-citation` standing in *x* (`item-part`).
@@ -2668,7 +2670,7 @@ JSON `line-object`s (without `id`):
 3. **Computed identity objects (`computed-identity`).** Each transient
    `"name"`, `"pin"`, and `"ext"` object referenced by a declared item,
    an `example` object, or a citation edge has the canonical
-   `line-object` defined by `ontology#computed-identity`.
+   `json-value` object defined by `ontology#computed-identity`.
 
 The `content-hash` and `content-id` of every canonical object follow
 `ontology#content-hash` and `ontology#content-id` over its
@@ -3242,7 +3244,7 @@ group uses `result` or `needs`.
         valid-utf-8@r1, utf-8-text@r1, code-point-order@r1,
     },
     files#path@r1,
-    data-forms#{line-object@r1, index@r1, hex-text@r1},
+    data-forms#{json-value@r1, index@r1, hex-text@r1},
     identifiers#{
         external-namespaces@r1, namespace-name@r1, external-id@r1,
         status-tag@r1,
@@ -3293,14 +3295,14 @@ Shared `input` and `values` members across both groups:
 | `values.items[].at` | position | `origin-position` of the declaration |
 | `values.items[].extent` | array of slices | file lines of the item's `extent`, in order |
 | `values.items[].content-id` | string | `content-id` of the item's `canonical-object` |
-| `values.items[].object` | `line-object` | item's canonical object |
+| `values.items[].object` | `json-value` object | item's canonical object |
 | `values.items[].design` | integer (optional) | 1-based `index` in `items` of the containing `design` (`tree-containment`) |
 | `values.items[].specification` | integer (optional) | 1-based `index` in `items` of the containing `spec` (`tree-containment`) |
 | `values.examples[]` | array of objects (optional) | `example` objects of declared items, sorted by `(of, index)` |
 | `values.examples[].of` | integer | 1-based `index` in `items` of the parent declared item |
 | `values.examples[].index` | integer (`>= 1`) | 1-based index of the `example-block` on its parent |
 | `values.examples[].content-id` | string | `content-id` of the `example` object |
-| `values.examples[].object` | `line-object` | canonical `example` object |
+| `values.examples[].object` | `json-value` object | canonical `example` object |
 | `values.sites[]` | array of objects (optional) | `tree-site` values sorted by `code-point-order` of `file`, then start boundary of first line |
 | `values.sites[].file` | string | valid `path` of the site's file |
 | `values.sites[].lines` | array of slices | file lines of the site, in order |
