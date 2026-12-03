@@ -3,7 +3,7 @@
 
 # Conformance
 @design conformance@r1
-A Sinter design declares specifications, requirements, terms, schemas, and atoms, and a conforming program of a design meets the requirements of that design, ends a run at a resource limit, an invalid input, or a missing part, and returns the same results over canonical objects in every encoding.
+A Sinter design declares specifications, requirements, terms, schemas, and atoms, and a conforming program of a design meets the requirements of that design, ends a run at a resource limit, an invalid input, or a missing part that a result needs, and returns the same results over canonical objects in every encoding.
 
 Sinter designs specify what conforming programs return and what actions
 those programs avoid. During a run, a program can reach a bound on a
@@ -97,7 +97,9 @@ says so.
 
 An input can have **parts**, such as the commits of a history or the
 files of a directory tree. The owner design of an input defines which
-parts the input has and which parts a valid input can lack.
+parts the input has and which parts a valid input can lack. The owner
+design of an input `I` for a requirement `R`, or the design that
+declares `R`, states which parts of `I` a result of `R` needs.
 
 For every owner design, unless one of the exclusions of this term holds,
 content that a program could not read while the program reads an input
@@ -161,52 +163,14 @@ operating system refuses permission to read the file, reports a device
 error, or rejects as unsupported every operation that lets the program
 read the file while the program keeps every
 [safety obligation](sinter:#safety-obligation@r1). The directory tree
-remains valid and lacks that file's content. When a result
-[needs](sinter:#dependence@r1) that file, the program reports the
-missing file, ends the run, returns no other result of that run, and
-writes nothing durable
+remains valid and lacks that file's content. When a result of the run
+needs that file, the program reports the missing file, ends the run,
+returns no other result of that run, and writes nothing durable
 ([report-missing-parts](sinter:#report-missing-parts@r1)). By contrast,
 when the program stops a read of a 10 GB file because the file exceeds
 the program's memory bound or because the run hits the open-files bound,
 the program reaches a [resource limit](sinter:#resource-limit@r1) and
 ends the run ([end-runs-at-limits](sinter:#end-runs-at-limits@r1)).
-
-### Dependence
-
-@term dependence@r1
-@cites #{design@r1, input@r1}
-
-What a program returns or does includes any value, summary over several
-inputs, exit status, report, or action. A program returns a thing when
-the program produces that thing through any interface, such as a return
-value, standard output, a structured message, or an exit status.
-
-Let `X` be an input or a part of an input. A thing that a program returns
-or does **depends on** `X` when either condition holds:
-
-- a requirement defines that thing, and changing `X`, with every other
-  input and the rest of the input that holds `X` unchanged, can change
-  what that requirement obliges the program to return or do for that
-  thing; or
-- the program computes or chooses that thing from `X`.
-
-When an input `I` lacks a part `P`—including content that the program
-could not read—whether a thing that a program returns or does depends on
-`P` is judged as if `I` held `P` and the program read `P`.
-
-A thing that a program returns or does **depends on** a reading or
-computation when what a requirement obliges for that thing depends on an
-input or part that the reading reads or on the value that the
-computation computes, or when the program computes or chooses that thing
-from that reading or computation.
-
-For a valid input `I` and a requirement `R`, the owner design of `I` for
-`R` or the design that declares `R` defines which parts of `I` a thing
-obliged by `R` **needs**. When both designs state whether a thing
-obliged by `R` needs a part of `I`, the design that declares `R`
-governs. When neither design states which parts of `I` a thing obliged
-by `R` needs, that thing needs every part of `I` on which that thing
-depends.
 
 ### Resource limit
 
@@ -284,10 +248,10 @@ canonical objects a valid input in that encoding holds.
 
 @term conforming-program@r1
 @cites #{
-    design@r1, input@r1, dependence@r1, resource-limit@r1,
-    safety-obligation@r1, end-runs-at-limits@r1,
-    reject-invalid-inputs@r1, report-missing-parts@r1,
-    give-results-over-canonical-objects@r1, read-defined-encodings@r1,
+    design@r1, input@r1, resource-limit@r1, safety-obligation@r1,
+    end-runs-at-limits@r1, reject-invalid-inputs@r1,
+    report-missing-parts@r1, give-results-over-canonical-objects@r1,
+    read-defined-encodings@r1,
 }
 
 The **general requirements** are `end-runs-at-limits`,
@@ -310,15 +274,19 @@ that requirement also binds every conforming program of that
 specification. Each obligation of the general requirements binds every
 conforming program of every design and of every specification.
 
+What a program returns or does includes any value, summary over several
+inputs, exit status, report, or action. A program returns a thing when
+the program produces that thing through any interface, such as a return
+value, standard output, a structured message, or an exit status.
+
 For anything that an obligation of a requirement obliges a conforming
 program to return or do—including an obligation to return nothing, to do
 nothing, or to return no thing of a kind—that obligation binds the
 conforming program only in a run in which the program reaches no
 resource limit, no invalid input ends the run under
 `reject-invalid-inputs`, and no valid input lacks a part that a result
-of the run needs, and only when every input on which that thing depends
-is valid. These categories of obligation bind a conforming program
-beyond that scope:
+of the run needs. These categories of obligation bind a conforming
+program beyond that scope:
 
 - Every safety obligation binds a conforming program always: under an
   invalid input, under a valid input that lacks a part, and in a run in
@@ -357,66 +325,59 @@ program must report no resource-limit stop that did not occur.
 ### Rejecting invalid inputs
 
 @req reject-invalid-inputs@r1
-@cites #{
-    design@r1, input@r1, dependence@r1, resource-limit@r1, report@r1,
-}
+@cites #{design@r1, input@r1, report@r1, resource-limit@r1}
 
-When a program takes an invalid input `I` for a requirement `R`:
+When a program takes one or more invalid inputs for requirements of a
+run:
 
-- When a requirement of the owner design of `I` for `R` states a report
-  of `I` that the program returns while the run continues, the program
-  must return that report, and must return nothing and do nothing that
-  depends on `I`, other than reports of invalid inputs, reports of
-  resource-limit stops, and any output or action that a requirement of
-  the owner design of `I` for `R` states for `I` when `I` is invalid.
-- Otherwise, the program must:
+- For each invalid input `I` for a requirement `R`, when a requirement
+  of the owner design of `I` for `R` states a report of `I` that the
+  program returns while the run continues, and no other invalid input or
+  missing needed part ends the run, the program must return that report
+  in place of every result that `I` would give, and must not end the
+  run.
+- When at least one invalid input has no such continuing report, the
+  program must:
   - end the run (for a part of a program, that call);
-  - return a report identifying which input is invalid and where, once
-    for each invalid input unless a requirement of the owner design of
-    `I` for `R` states otherwise;
+  - unless the program ends the run with a report of a missing part that
+    a result of the run needs, return a report identifying at least one
+    such invalid input and where that input is invalid;
   - return no other result of that run, other than reports of invalid
-    inputs, reports of missing parts, and reports of resource-limit
-    stops; and
+    inputs, missing parts, or resource-limit stops (`resource-limit`);
+    and
   - write nothing durable.
 
-A program must report no input that is valid for `R` as invalid for `R`.
 When a requirement of the owner design of `I` for `R` states a report
 for `I` when `I` is invalid, that report is the report of `I` for `R`.
+A program must report no input that is valid for `R` as invalid for `R`.
 
 ### Reporting missing parts
 
 @req report-missing-parts@r1
-@cites #{
-    design@r1, input@r1, dependence@r1, resource-limit@r1, report@r1,
-}
+@cites #{design@r1, input@r1, report@r1, resource-limit@r1}
 
-When a program takes a valid input `I` for a requirement `R` and a thing
-that `R` obliges the program to return or do needs a part that `I` lacks,
-the program must:
+When a program takes one or more valid inputs for requirements of a run
+and a result of the run needs a part that one of those inputs lacks, the
+program must:
 
 - end the run (for a part of a program, that call);
-- return a report identifying which part is missing, once for each such
-  missing part unless a requirement of the owner design of `I` for `R`
-  or of the design that declares `R` states otherwise;
-- return no other result of that run, other than reports of missing
-  parts, reports of invalid inputs, and reports of resource-limit stops;
+- unless the program ends the run with a report of an invalid input that
+  has no continuing report, return a report identifying at least one such
+  missing part;
+- return no other result of that run, other than reports of invalid
+  inputs, missing parts, or resource-limit stops (`resource-limit`);
   and
 - write nothing durable.
 
-A program must report no part that `I` holds as missing.
-
-When a requirement of the owner design of `I` for `R` or of the design
-that declares `R` states a report for that missing part, that report is
-the report of that missing part for `R`. When both designs state a
-report for that missing part, the report that the design that declares
-`R` states governs for `R`. When two requirements of different designs
-both need the same missing part and those designs state different
-reports, the program must return each design's report for its requirement.
+When a requirement of the owner design of an input `I` for a requirement
+`R` or of the design that declares `R` states a report for a missing
+part of `I`, that report is the report of that missing part. A program
+must report no part that `I` holds as missing.
 
 ### Returning results over canonical objects
 
 @req give-results-over-canonical-objects@r1
-@cites #{design@r1, input@r1, dependence@r1, object@r1, encoding@r1}
+@cites #{design@r1, input@r1, object@r1, encoding@r1}
 
 When a requirement `R` defines what a program returns or does over
 objects, the program must return and do what `R` obliges for the set of
@@ -441,11 +402,11 @@ encoding that stores objects of the same kinds in a file of records. A
 person moves an object from the first encoding into the second encoding
 without changing the object's canonical form
 ([object](sinter:#object@r1)), while all [inputs](sinter:#input@r1) stay
-valid and hold every [needed](sinter:#dependence@r1) part, and the
-program reaches no [resource limit](sinter:#resource-limit@r1). Both
-input sets hold the same set of canonical objects, so results defined
-over those canonical objects stay identical, whereas results defined
-from a file path or a source line location can change.
+valid and hold every needed part, and the program reaches no
+[resource limit](sinter:#resource-limit@r1). Both input sets hold the
+same set of canonical objects, so results defined over those canonical
+objects stay identical, whereas results defined from a file path or a
+source line location can change.
 
 ### Reading defined encodings
 
