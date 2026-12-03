@@ -7,14 +7,13 @@
     conformance@r1, text@r1, rfc/3339, rfc/5234, rfc/7405, rfc/8259,
     rfc/2781, toml-lang/1.1.0, ieee/754-2019, fips/180-4,
 }
-Canonical JSON values, canonical lines, TOML documents with key and value spans, SHA-256 hashes, hash IDs, and test-vector sets represent structured records, configuration files, cryptographic digests, and conformance vectors with exact byte layouts and decoded values.
+Canonical JSON values, TOML documents with key and value spans, SHA-256 hashes, and test-vector sets represent structured records, configuration files, cryptographic digests, and conformance vectors with exact byte layouts and decoded values.
 
 Structured records serialize to canonical UTF-8 JSON byte sequences with
 fixed key ordering and escaping. Configuration files arrive as UTF-8 TOML
 documents that decode into typed tables with line-and-column spans for
-keys and values. SHA-256 hashes and prefixed hash IDs map byte sequences
-to fixed-length hex texts. Test-vector sets store grouped conformance
-vectors as vector lines.
+keys and values. SHA-256 hashes map byte sequences to fixed-length hex
+texts. Test-vector sets store grouped conformance vectors as vector lines.
 
 ## Definitions
 
@@ -150,8 +149,8 @@ A **form pin** is a text that matches the production `form-pin`:
 form-pin  = "#" segment "@" label
 segment   = 1*alnum *( ( "-" / "_" / "." ) 1*alnum )
 alnum     = ALPHA / DIGIT
-label     = 1*( %x21-22 / %x24-29 / %x2B / %x2D-2E / %x30-3C
-              / %x3E-3F / %x41-5A / %x5C / %x5E-7A / %x7C / %x7E )
+label     = 1*( %x21 / %x24-29 / %x2B / %x2D-2E / %x30-3C
+              / %x3E-3F / %x41-5A / %x5E-7A / %x7C / %x7E )
 ```
 
 The **schema part name** of a form pin is the text that `segment` matches
@@ -264,19 +263,19 @@ these five elements for `g`:
 5. **Needs:** the **need names** that group `g` uses, if any, and the
    **need** that each need name represents. Each need name is a
    `group-name`. A **need** is an environment condition under which a
-   conforming program of `T` operates that a program that checks vectors
-   can be unable to establish (such as a file-system capability); a
-   condition on what a conforming program returns is not a need. Within
-   scope `T`, a need name represents the same need in every group schema of
-   `T`. When `Q` names no needs for `g`, group `g` has no need names.
+   conforming program of `T` operates and that a program that checks
+   vectors can be unable to establish; a condition on what a conforming
+   program returns is not a need. Within scope `T`, a need name
+   represents the same need in every group schema of `T`. When `Q` names
+   no needs for `g`, group `g` has no need names.
 
 A **fixed form** is a structural shape of JSON values (their JSON kinds,
 object members, the texts of their strings, or integer ranges, or a union
 of such shapes across cases). Whether a JSON value has a fixed form depends
-on that value alone, not on other members of the vector object. Unless a group schema states that an object is open or maps arbitrary
-keys, each JSON object whose members that group schema lists, in its own
-table or through an item that it names for those members, holds only
-those members.
+on that value alone, not on other members of the vector object. Unless a
+group schema states that an object is open or maps arbitrary keys, each
+JSON object whose members that group schema lists, in its own table or
+through an item that it names for those members, holds only those members.
 
 #### Vector meaning
 
@@ -393,71 +392,14 @@ invalid [test-vector-set](sinter:#test-vector-set@r1) inputs encoded as
 {"form":"#read-set-vector@r1","group":"read-set","input":"7b22726576223a227631227d0a","note":"a vector object has no member `rev` and requires `form`, `group`, and `input`","result":"invalid","values":{}}
 ```
 
-## JSON lines
-@spec json-lines@r1
+## JSON
+@spec json@r1
 
-Canonical lines store structured JSON records as single-line UTF-8 objects
-with one fixed byte layout. Two programs that encode the same line objects
-in the same order produce the same bytes.
+Canonical JSON encodes structured JSON values as UTF-8 byte sequences with
+one fixed byte layout, and JSON text decoding reads UTF-8 JSON bytes into
+JSON values.
 
 ### Definitions
-
-#### Line object
-
-@term line-object@r1
-@cites #json-value@r1
-
-A **scalar** is a `json-value` string, integer, or boolean. A **flat
-object** is a `json-value` object in which every member value is a scalar.
-A **line object** is a `json-value` object in which every member value is
-one of these three forms:
-
-- a scalar;
-- a `json-value` array whose elements are all scalars; or
-- a `json-value` array whose elements are all flat objects.
-
-@example `{}`, `{"a":[]}`, and `{"a":[{}]}` are line objects
-([json-value](sinter:#json-value@r1)). These JSON objects are not line
-objects:
-
-| object | reason |
-|---|---|
-| `{"a":{"b":1}}` | member `a` holds an object |
-| `{"a":[[1]]}` | member `a` holds an array of arrays |
-| `{"a":[1,{"b":1}]}` | member `a` mixes a scalar and an object |
-| `{"a":[{"b":[1]}]}` | object `{"b":[1]}` is not a flat object |
-
-#### Canonical line
-
-@schema canonical-line@r1
-@cites {
-    text#byte-sequence@r1,
-    #{line-object@r1, canonical-byte-sequence@r1},
-}
-
-The **canonical line** of a `line-object` is the `byte-sequence` that
-holds the `canonical-byte-sequence` of that `line-object` followed by the
-single byte `0x0A`. A `byte-sequence` is a **canonical line** when that
-`byte-sequence` is the canonical line of a `line-object`.
-
-@example None of these [byte sequences](sinter:text#byte-sequence@r1) is a
-canonical line under
-[canonical-byte-sequence](sinter:#canonical-byte-sequence@r1),
-[canonical-form](sinter:#canonical-form@r1),
-[key-order](sinter:#key-order@r1), [json-value](sinter:#json-value@r1),
-and [line-object](sinter:#line-object@r1) (each row shows the ASCII bytes
-in code spans followed by any trailing bytes):
-
-| byte sequence | reason |
-|---|---|
-| `{"b":1,"a":2}`, `0x0A` | keys are not in key order |
-| `{"a": 2}`, `0x0A` | a space appears outside a string |
-| `{"a":2}` | the trailing `0x0A` byte is absent |
-| `{"a":2}`, `0x0D`, `0x0A` | `0x0D` appears before `0x0A` |
-| `{"a":1.0}`, `0x0A` | `1.0` is not the canonical form of an integer |
-| `{"a":null}`, `0x0A` | `null` is not a JSON value |
-| `{"a":"\u0041"}`, `0x0A` | the string form of `A` is `A` |
-| `[1]`, `0x0A` | the value is not a line object |
 
 #### Decoded JSON
 
@@ -514,34 +456,6 @@ no decoded JSON value.
 When a conforming program encodes a `json-value` as canonical JSON, the
 program must return the `canonical-byte-sequence` of that `json-value`.
 
-### Encoding canonical lines
-
-@req write-canonical-line@r1
-@cites {
-    conformance#conforming-program@r1,
-    #{json-value@r1, line-object@r1, canonical-line@r1},
-}
-
-When a conforming program encodes a `json-value` as a `canonical-line`
-and that `json-value` is a `line-object`, the program must return the
-`canonical-line` of that `line-object`. When that `json-value` is not a
-`line-object`, the program must return no `canonical-line`.
-
-### Decoding canonical lines
-
-@req read-canonical-line@r1
-@cites {
-    conformance#conforming-program@r1,
-    text#byte-sequence@r1,
-    #{line-object@r1, canonical-line@r1},
-}
-
-When a conforming program decodes a `byte-sequence` as a `canonical-line`
-and that `byte-sequence` is a `canonical-line`, the program must return
-`"valid"` and the `line-object` whose `canonical-line` that
-`byte-sequence` is. When that `byte-sequence` is not a `canonical-line`,
-the program must return `"invalid"` and no `line-object`.
-
 ### Decoding JSON text
 
 @req read-json-text@r1
@@ -560,9 +474,9 @@ When a conforming program decodes a `byte-sequence` as JSON text and that
 ### Test vectors
 
 The file
-[`data-forms.json-lines.test-vectors.jsonl`](data-forms.json-lines.test-vectors.jsonl)
-holds the test vectors of `json-lines`. No group uses `needs`. Every
-vector field that holds a byte sequence encodes that byte sequence as a
+[`data-forms.json.test-vectors.jsonl`](data-forms.json.test-vectors.jsonl)
+holds the test vectors of `json`. No group uses `needs`. Every vector
+field that holds a byte sequence encodes that byte sequence as a
 `hex-text` string (`""` for the empty byte sequence).
 
 #### Canonical JSON encoding vectors
@@ -578,8 +492,8 @@ vector field that holds a byte sequence encodes that byte sequence as a
 }
 
 `write-json-vector` is a group schema for group `write-json` of
-specification `json-lines` and tests `write-canonical-json`. Each line is
-a `vector-line` whose meaning follows `vector-meaning`.
+specification `json` and tests `write-canonical-json`. Each line is a
+`vector-line` whose meaning follows `vector-meaning`.
 
 | field | type | meaning |
 |---|---|---|
@@ -596,71 +510,6 @@ a `vector-line` whose meaning follows `vector-meaning`.
 {"form":"#write-json-vector@r1","group":"write-json","input":"{ \"\\ue000\": 1, \"\\ud83d\\ude00\": 2 }","values":{"canonical-byte-sequence":"7b22f09f9880223a322c22ee8080223a317d"}}
 ```
 
-#### Canonical line encoding vectors
-
-@schema write-line-vector@r1
-@cites {
-    text#utf-8-encoding@r1,
-    #{
-        write-canonical-line@r1, json-value@r1, decoded-json@r1,
-        line-object@r1, canonical-line@r1, hex-text@r1, vector-line@r1,
-        group-schema@r1, vector-meaning@r1,
-    },
-}
-
-`write-line-vector` is a group schema for group `write-line` of
-specification `json-lines` and tests `write-canonical-line`. Each line is
-a `vector-line` whose meaning follows `vector-meaning`.
-
-| field | type | meaning |
-|---|---|---|
-| `input` | string | JSON text whose `utf-8-encoding` has a `decoded-json` value; that value is the input `json-value` |
-| `values.canonical-line` | string (optional) | expected `canonical-line` of the input, encoded as `hex-text`, when the input is a `line-object`; absent (`values` is `{}` for no `canonical-line`) otherwise |
-
-@example Sample lines testing
-[write-canonical-line](sinter:#write-canonical-line@r1) with
-[line-object](sinter:#line-object@r1),
-[canonical-line](sinter:#canonical-line@r1), and
-[hex-text](sinter:#hex-text@r1):
-
-```json
-{"form":"#write-line-vector@r1","group":"write-line","input":"{}","values":{"canonical-line":"7b7d0a"}}
-{"form":"#write-line-vector@r1","group":"write-line","input":"{ \"a\": { \"b\": 1 } }","note":"the value of `a` is an object","values":{}}
-```
-
-#### Canonical line decoding vectors
-
-@schema read-line-vector@r1
-@cites {
-    text#byte-sequence@r1,
-    #{
-        read-canonical-line@r1, json-value@r1, line-object@r1,
-        canonical-line@r1, hex-text@r1, vector-line@r1, group-schema@r1,
-        vector-meaning@r1,
-    },
-}
-
-`read-line-vector` is a group schema for group `read-line` of specification
-`json-lines` and tests `read-canonical-line`. Each line is a `vector-line`
-whose meaning follows `vector-meaning`.
-
-| field | type | meaning |
-|---|---|---|
-| `input` | string | input `byte-sequence`, encoded as `hex-text` |
-| `result` | string | `"valid"` when `input` is a `canonical-line`, `"invalid"` otherwise |
-| `values.line-object` | object (optional) | decoded `line-object` when `result` is `"valid"`; absent (`values` is `{}` for no `line-object`) when `result` is `"invalid"` |
-
-@example Sample lines testing
-[read-canonical-line](sinter:#read-canonical-line@r1) with
-[canonical-line](sinter:#canonical-line@r1),
-[line-object](sinter:#line-object@r1), and
-[hex-text](sinter:#hex-text@r1):
-
-```json
-{"form":"#read-line-vector@r1","group":"read-line","input":"7b2261223a322c2262223a317d0a","result":"valid","values":{"line-object":{"a":2,"b":1}}}
-{"form":"#read-line-vector@r1","group":"read-line","input":"7b2261223a20327d0a","note":"a space stands outside a string","result":"invalid","values":{}}
-```
-
 #### JSON text decoding vectors
 
 @schema read-json-vector@r1
@@ -673,7 +522,7 @@ whose meaning follows `vector-meaning`.
 }
 
 `read-json-vector` is a group schema for group `read-json` of specification
-`json-lines` and tests `read-json-text`. Each line is a `vector-line` whose
+`json` and tests `read-json-text`. Each line is a `vector-line` whose
 meaning follows `vector-meaning`.
 
 | field | type | meaning |
@@ -1250,152 +1099,4 @@ against [hash-form](sinter:#hash-form@r1) on valid and invalid
 ```json
 {"form":"#validate-hash-vector@r1","group":"validate","input":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","result":"valid"}
 {"form":"#validate-hash-vector@r1","group":"validate","input":"BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD","note":"uppercase letters are not hex digits","result":"invalid"}
-```
-
-## Hash IDs
-@spec hash-ids@r1
-
-A hash ID combines an ID prefix ending in a colon with leading hex digits
-from the SHA-256 hash of a byte sequence. Prefixes such as `req:` and
-`task-def:` label distinct kinds of hash IDs.
-
-### Definitions
-
-#### ID prefix
-
-@term id-prefix@r1
-@cites text#{text@r1, production@r1}
-
-An **ID prefix** is a text that matches the production `id-prefix`:
-
-```abnf
-id-prefix  = 1*%x61-7A *( "-" 1*%x61-7A ) ":"
-```
-
-#### Hash ID
-
-@term hash-id@r1
-@cites {
-    text#{byte-sequence@r1, character@r1, text@r1, slice@r1},
-    #{id-prefix@r1, hash@r1},
-}
-
-For an ID prefix `p`, an integer `k` from 1 to 64, and a byte sequence
-`b`, the **hash ID** of `b` with `p` and `k` is the text that joins `p`
-and the text of the slice `(0, k)` of the hash of `b` (the first `k`
-characters of that hash).
-
-@example For the [byte sequence](sinter:text#byte-sequence@r1)
-`0x61, 0x62, 0x63` (`abc`), the [hash](sinter:#hash@r1) is
-`ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`. With
-the [ID prefix](sinter:#id-prefix@r1) `req:` and `k = 32`, the hash ID
-is `req:ba7816bf8f01cfea414140de5dae2223`
-([slice](sinter:text#slice@r1) `(0, 32)`). With the ID prefix
-`task-def:` and `k = 12`, the same byte sequence produces
-`task-def:ba7816bf8f01` from the same hash.
-
-#### Hash-id form
-
-@term hash-id-form@r1
-@cites {text#{text@r1, hex-digit@r1}, #id-prefix@r1}
-
-For an ID prefix `p` and an integer `k` from 1 to 64, a text `t`
-**matches the hash-id form** with `p` and `k` when `t` consists of `p`
-followed by exactly `k` hex digits.
-
-### Computing a hash ID
-
-@req compute-hash-id@r1
-@cites {
-    conformance#conforming-program@r1,
-    text#byte-sequence@r1,
-    #{id-prefix@r1, hash-id@r1},
-}
-
-When a conforming program computes the hash ID of a byte sequence `b`
-with an ID prefix `p` and an integer `k` from 1 to 64, the program must
-return the hash ID of `b` with `p` and `k`.
-
-### Validating a hash ID
-
-@req validate-hash-id@r1
-@cites {
-    conformance#conforming-program@r1,
-    text#text@r1,
-    #{id-prefix@r1, hash-id-form@r1},
-}
-
-When a conforming program validates whether a text `t` matches the
-hash-id form with an ID prefix `p` and an integer `k` from 1 to 64, the
-program must return `"valid"` when `t` matches the hash-id form with `p`
-and `k`, and must return `"invalid"` otherwise.
-
-### Test vectors
-
-The file
-[`data-forms.hash-ids.test-vectors.jsonl`](data-forms.hash-ids.test-vectors.jsonl)
-holds the test vectors of `hash-ids`. Neither group uses `needs`.
-
-#### Hash ID computation vectors
-
-@schema compute-hash-id-vector@r1
-@cites {
-    text#{byte-sequence@r1, hex-digit@r1},
-    #{
-        vector-line@r1, group-schema@r1, vector-meaning@r1, json-value@r1,
-        hex-text@r1, compute-hash-id@r1, id-prefix@r1, hash-id@r1,
-    },
-}
-
-`compute-hash-id-vector` is a group schema for group `compute` of
-specification `hash-ids` and tests `compute-hash-id`. Each line is a
-`vector-line` whose meaning follows `vector-meaning`.
-
-| field | type | meaning |
-|---|---|---|
-| `input.byte-sequence` | string | `byte-sequence` encoded as its `hex-text` (`""` for empty) |
-| `input.id-prefix` | string | `id-prefix` |
-| `input.number-of-hex-digits` | integer (`1` to `64`) | number of `hex-digit` characters `k` |
-| `values.hash-id` | string | expected `hash-id` of `input.byte-sequence` with `input.id-prefix` and `input.number-of-hex-digits` |
-
-@example Sample line testing
-[compute-hash-id](sinter:#compute-hash-id@r1) with
-[byte-sequence](sinter:text#byte-sequence@r1),
-[hex-text](sinter:#hex-text@r1), [id-prefix](sinter:#id-prefix@r1), and
-[hash-id](sinter:#hash-id@r1):
-
-```json
-{"form":"#compute-hash-id-vector@r1","group":"compute","input":{"byte-sequence":"616263","id-prefix":"req:","number-of-hex-digits":32},"values":{"hash-id":"req:ba7816bf8f01cfea414140de5dae2223"}}
-```
-
-#### Hash ID validation vectors
-
-@schema validate-hash-id-vector@r1
-@cites {
-    text#{text@r1, hex-digit@r1},
-    #{
-        vector-line@r1, group-schema@r1, vector-meaning@r1, json-value@r1,
-        validate-hash-id@r1, id-prefix@r1, hash-id-form@r1,
-    },
-}
-
-`validate-hash-id-vector` is a group schema for group `validate` of
-specification `hash-ids` and tests `validate-hash-id`. Each line is a
-`vector-line` whose meaning follows `vector-meaning`.
-
-| field | type | meaning |
-|---|---|---|
-| `input.id-prefix` | string | `id-prefix` |
-| `input.number-of-hex-digits` | integer (`1` to `64`) | number of `hex-digit` characters `k` |
-| `input.text` | string | `text` to validate |
-| `result` | string | `"valid"` when `input.text` matches the hash-id form with `input.id-prefix` and `input.number-of-hex-digits`; `"invalid"` otherwise |
-
-@example Sample lines testing
-[validate-hash-id](sinter:#validate-hash-id@r1) with
-[id-prefix](sinter:#id-prefix@r1) and
-[hash-id-form](sinter:#hash-id-form@r1):
-
-```json
-{"form":"#validate-hash-id-vector@r1","group":"validate","input":{"id-prefix":"req:","number-of-hex-digits":12,"text":"req:5b1c0a9d2e11"},"result":"valid"}
-{"form":"#validate-hash-id-vector@r1","group":"validate","input":{"id-prefix":"req:","number-of-hex-digits":12,"text":"req:5b1c0a9d2e1"},"note":"11 hex digits","result":"invalid"}
 ```
