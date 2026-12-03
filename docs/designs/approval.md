@@ -364,7 +364,7 @@ uses `needs`, and neither group uses `result`.
     conformance#conforming-program@r1,
     text#{text@r1, code-point-order@r1},
     data-forms#{
-        group-schema@r1, vector-meaning@r1, line-object@r1,
+        group-schema@r1, vector-meaning@r1, json-value@r1,
         vector-line@r1, canonical-byte-sequence@r1,
     },
     ontology#{
@@ -388,8 +388,8 @@ listed statements (with no duplicate canonical `object` across
 
 | field | type | meaning |
 |---|---|---|
-| `input.judgments` | array of objects | distinct canonical `"approval"` and `"decline"` `statement` objects (`line-object`s meeting their rows of `object-kind`, with no `id` member; each `object`'s `content-id` comes from its `canonical-byte-sequence`), in an order that aligns with `values.accepted` |
-| `input.voids` | array of objects (optional) | distinct canonical `"void"` `statement` objects (`void-statement`, `line-object`s meeting their row of `object-kind`, with no `id` member); when absent, the object store holds no `"void"` statement |
+| `input.judgments` | array of objects | distinct canonical `"approval"` and `"decline"` `statement` objects (`json-value` objects meeting their rows of `object-kind`, with no `id` member; each `object`'s `content-id` comes from its `canonical-byte-sequence`), in an order that aligns with `values.accepted` |
+| `input.voids` | array of objects (optional) | distinct canonical `"void"` `statement` objects (`void-statement`, `json-value` objects meeting their row of `object-kind`, with no `id` member); when absent, the object store holds no `"void"` statement |
 | `input.persons` | array of strings (optional) | distinct `text` strings in `code-point-order` forming a valid binding of `persons`; absent when `persons` is unbound |
 | `values.accepted` | array of booleans | one boolean per element of `input.judgments` in the same order: `true` when `judgment-acceptance-rule` holds in that tree, `false` otherwise |
 
@@ -420,7 +420,7 @@ accepted `"approval"` and on an unaccepted `"approval"` whose `revises`
     conformance#conforming-program@r1,
     text#{text@r1, code-point-order@r1},
     data-forms#{
-        group-schema@r1, vector-meaning@r1, line-object@r1,
+        group-schema@r1, vector-meaning@r1, json-value@r1,
         vector-line@r1, canonical-byte-sequence@r1,
     },
     ontology#{
@@ -447,8 +447,8 @@ holds the listed statements (with no duplicate canonical `object` across
 
 | field | type | meaning |
 |---|---|---|
-| `input.judgments` | array of objects | distinct canonical `"approval"` and `"decline"` `statement` objects (`line-object`s meeting their rows of `object-kind`, with no `id` member; each `object`'s `content-id` comes from its `canonical-byte-sequence`) |
-| `input.voids` | array of objects (optional) | distinct canonical `"void"` `statement` objects (`void-statement`, `line-object`s meeting their row of `object-kind`, with no `id` member); when absent, the object store holds no `"void"` statement |
+| `input.judgments` | array of objects | distinct canonical `"approval"` and `"decline"` `statement` objects (`json-value` objects meeting their rows of `object-kind`, with no `id` member; each `object`'s `content-id` comes from its `canonical-byte-sequence`) |
+| `input.voids` | array of objects (optional) | distinct canonical `"void"` `statement` objects (`void-statement`, `json-value` objects meeting their row of `object-kind`, with no `id` member); when absent, the object store holds no `"void"` statement |
 | `input.persons` | array of strings (optional) | distinct `text` strings in `code-point-order` forming a valid binding of `persons`; absent when `persons` is unbound |
 | `values.unaccepted` | array of strings | `content-id` values of the `"approval"` and `"decline"` statements in `input.judgments` for which `judgment-acceptance-rule` does not hold in that tree, each once in `code-point-order` |
 | `values.conflicts` | array of strings | `declared-item` `content-id` values for which `judgment-conflict` holds in that tree, each once in `code-point-order` |
@@ -672,7 +672,7 @@ conforming program must return no approval state for `S`
 @cites {
     conformance#conforming-program@r1,
     data-forms#{
-        line-object@r1, canonical-byte-sequence@r1, hash-form@r1,
+        json-value@r1, canonical-byte-sequence@r1, hash-form@r1,
         vector-line@r1, test-vector-set@r1, group-schema@r1,
         vector-meaning@r1,
     },
@@ -702,8 +702,8 @@ entries whose meaning follows `vector-meaning`. Group `states` uses no
 | `input.binding` | array of strings | valid binding of `approval-kinds`, holding the kind word (`subject-text`) of each kind of subject of approval in the binding, each once, in `code-point-order` |
 | `input.subject` | string | `subject-text` of the queried `declared-item` `S` of `tree` `T` |
 | `input.hash` | string | `text` matching `hash-form`: the `content-hash` of the canonical object of `S` in `T` (so its `content-id` is the kind word of `S`, `:`, and the first 32 characters of `input.hash`) |
-| `input.judgments` | array of objects | distinct canonical `"approval"` and `"decline"` `statement` objects (`line-object`s meeting their rows of `object-kind`, with no `id` member) in the valid object store of `T`; each object's `content-id` derives from its `canonical-byte-sequence` |
-| `input.voids` | array of objects (optional) | distinct canonical `"void"` `void-statement` objects (`line-object`s meeting their row of `object-kind`, with no `id` member) in the valid object store of `T`; when absent, the object store holds no `"void"` statement |
+| `input.judgments` | array of objects | distinct canonical `"approval"` and `"decline"` `statement` objects (`json-value` objects meeting their rows of `object-kind`, with no `id` member) in the valid object store of `T`; each object's `content-id` derives from its `canonical-byte-sequence` |
+| `input.voids` | array of objects (optional) | distinct canonical `"void"` `void-statement` objects (`json-value` objects meeting their row of `object-kind`, with no `id` member) in the valid object store of `T`; when absent, the object store holds no `"void"` statement |
 | `input.persons` | array of strings (optional) | distinct strings in `code-point-order` representing a valid binding of `persons`; when absent, `persons` is unbound |
 | `input.held` | array of objects (optional) | non-empty array of distinct `(subject, hash)` entries listing every declared item that `S` holds in `T` under `containment`, present when `S` is a `spec` or `design` that holds one or more declared items and absent otherwise |
 | `input.held[].subject` | string | `subject-text` of a declared item held by `S` in `T` |
