@@ -685,9 +685,10 @@ bindings of the `parameter`s `file-readers`, `external-namespaces`, and
 
 - When `file-readers` is invalid, `external-namespaces` is invalid,
   `runner-profiles` is invalid, or the report file's profile name is
-  not a key in `runner-profiles`, the program must return no reading
-  result, no test results, and no result links
-  (`reject-invalid-inputs`).
+  not a key in `runner-profiles`, the program must end the run, report
+  the invalid input (`reject-invalid-inputs`), return no reading result,
+  no test results, no result links, and no other result of that run, and
+  write nothing durable.
 - Otherwise, when returning the reading result of that reading of the
   report file, the program must return the `report-read-result` reading
   result (`"bound"` or `"unreadable"`).
@@ -1053,19 +1054,20 @@ block—never has outcome `"passed"`.
 The **outcome in the evidence for a tree** of a `test` of a `tree` is
 one of three values:
 
-- `"passed"` when the test has `import-outcome` `"passed"` in at least
+- `"passed"` when the test has an `import-outcome` in every `import` of
+  the `tree-evidence` and has `import-outcome` `"passed"` in at least
   one `import` of the `tree-evidence`;
-- `"failed"` when the test does not have `import-outcome` `"passed"` in
-  any `import` of the `tree-evidence`, has an `import-outcome` in every
+- `"failed"` when the test has an `import-outcome` in every `import` of
+  the `tree-evidence`, does not have `import-outcome` `"passed"` in any
   `import` of the `tree-evidence`, and has `import-outcome` `"failed"`
   in at least one `import` of the `tree-evidence`; and
 - `"not run"` when the test has `import-outcome` `"not run"` in every
   `import` of the `tree-evidence` (including when the `tree-evidence`
   contains zero imports).
 
-Otherwise—when the test has `import-outcome` `"passed"` in no import and
-lacks an `import-outcome` in at least one import—the test has no outcome
-in the `tree-evidence`.
+Otherwise—when the test lacks an `import-outcome` in at least one
+`import` of the `tree-evidence`—the test has no outcome in the
+`tree-evidence`.
 
 #### Outcome sources
 
@@ -1144,27 +1146,29 @@ Given a `tree`, its `tree-evidence`, and bindings of `file-readers`,
 `external-namespaces`, and `runner-profiles`:
 
 - When `file-readers`, `external-namespaces`, or `runner-profiles` is
-  invalid, a conforming program must return no import outcome, no tree
-  outcome, no source, and no ambiguous-result status
-  (`reject-invalid-inputs`).
+  invalid, when any `import` of the `tree-evidence` has an invalid
+  narrowing (`import-narrowing`), or when any `report-file` of any
+  `import` of the `tree-evidence` lacks a report read result
+  (`report-read-result`), a conforming program must end the run, report
+  the invalid input (`reject-invalid-inputs`), return no import outcome,
+  no tree outcome, no source, no ambiguous-result status, and no other
+  result of that run, and write nothing durable.
 - Under valid bindings of `file-readers`, `external-namespaces`, and
-  `runner-profiles`, when returning the outcome of a `test` `T` of a
+  `runner-profiles`, when every `import` of the `tree-evidence` has a
+  valid narrowing and a `report-read-result` for each of its
+  `report-file`s, when returning the outcome of a `test` `T` of a
   `tree` in an `import` of that tree, a conforming program must return
   `T`'s `import-outcome` (`"passed"`, `"failed"`, or `"not run"`), and
-  no other outcome, when `T` has an `import-outcome` in that import.
-  When that import's narrowing is invalid (`import-narrowing`) or any
-  `report-file` of that import lacks a report read result
-  (`report-read-result`), the program must return no outcome for `T` in
-  that import (`reject-invalid-inputs`).
+  no other outcome.
 - Under valid bindings of `file-readers`, `external-namespaces`, and
-  `runner-profiles`, when returning the outcome of a `test` `T` of a
+  `runner-profiles`, when every `import` of the `tree-evidence` has a
+  valid narrowing and a `report-read-result` for each of its
+  `report-file`s, when returning the outcome of a `test` `T` of a
   `tree` in the `tree-evidence` for that tree, a conforming program must
   return `T`'s `tree-outcome` (`"passed"`, `"failed"`, or `"not run"`),
   and no other outcome, together with each `outcome-source` of that
   outcome once and no other source, and whether `T` has an ambiguous
-  result (`named-test`) in the `tree-evidence`, when `T` has a
-  `tree-outcome`. When `T` has no `tree-outcome`, the program must
-  return no tree outcome, no source, and no ambiguous-result status.
+  result (`named-test`) in the `tree-evidence`.
 
 ### Keeping no import after a read error
 
@@ -1238,7 +1242,7 @@ valid bindings of `file-readers` and `runner-profiles` producing the
 | `input.imports[].files[].results[].links` | array of integers | distinct 0-based indices (no duplicates) in `input.tests` of every test whose path, name, and kind equal those of the `test-entry` of a result link |
 | `input.imports[].narrowing` | array of 3-integer arrays (optional) | distinct `[report-number, result-number, test-index]` triples (no duplicates) (`import-narrowing`), with 1-based `report-number` in `input.imports[].files`, 1-based `result-number`, and 0-based `test-index` in `input.tests`; absent when empty |
 | `input.test` | integer | 0-based index in `input.tests` of the target test |
-| `result` | string (optional) | `"passed"`, `"failed"`, or `"not run"` (`tree-outcome`) of `input.tests[input.test]` when it has a `tree-outcome`; absent when it has no `tree-outcome` |
+| `result` | string (optional) | `"passed"`, `"failed"`, or `"not run"` (`tree-outcome`) of `input.tests[input.test]` when it has a `tree-outcome`; absent when it has no `tree-outcome` (representing the end of the run with a report that the narrowing is invalid, under `give-test-outcomes`) |
 | `values.ambiguous` | boolean (optional) | `true` when `input.tests[input.test]` has an ambiguous result in the `tree-evidence` (`named-test`), `false` otherwise; absent (`values` is `{}`) when `result` is absent |
 | `values.sources[]` | array of objects (optional) | `outcome-source` records for `input.tests[input.test]`, in `input.imports` order in the vector file (order among sources is not part of the obligation); absent (`values` is `{}`) when `result` is absent |
 | `values.sources[].files[]` | array of objects | `{"hash": string, "reading": "bound" \| "unreadable"}` for each `report-file` of the import, in import order |
@@ -1363,8 +1367,10 @@ the `slice-location` of that `slice` in the file of `T`.
     documents#{file-readers@r1, tree-finding@r1},
     ontology#{finding-class@r1, tree@r1},
     #{
-        runner-profiles@r1, tree-evidence@r1, never-ran-finding@r1,
-        failed-finding@r1, ambiguous-result-finding@r1,
+        import@r1, import-narrowing@r1, report-file@r1,
+        report-read-result@r1, runner-profiles@r1, tree-evidence@r1,
+        never-ran-finding@r1, failed-finding@r1,
+        ambiguous-result-finding@r1,
     },
 }
 
@@ -1372,12 +1378,19 @@ Given a `tree`, its `tree-evidence`, and bindings of `file-readers`,
 `runner-profiles`, and `external-namespaces`:
 
 - When `file-readers`, `runner-profiles`, or `external-namespaces` is
-  invalid, a conforming program must return no finding of any of the
-  three `finding-class` values `ambiguous-result`, `never-ran`, or
-  `failed` (`reject-invalid-inputs`).
+  invalid, when any `import` of the `tree-evidence` has an invalid
+  narrowing (`import-narrowing`), or when any `report-file` of any
+  `import` of the `tree-evidence` lacks a report read result
+  (`report-read-result`), a conforming program must end the run, report
+  the invalid input (`reject-invalid-inputs`), return no finding of any
+  of the three `finding-class` values `ambiguous-result`, `never-ran`,
+  or `failed`, return no other result of that run, and write nothing
+  durable.
 - Under valid bindings of `file-readers`, `runner-profiles`, and
-  `external-namespaces`, when a conforming program returns the findings
-  of the tree of one of the `finding-class` values `ambiguous-result`,
+  `external-namespaces`, when every `import` of the `tree-evidence` has
+  a valid narrowing and a `report-read-result` for each of its
+  `report-file`s, when a conforming program returns the findings of the
+  tree of one of the `finding-class` values `ambiguous-result`,
   `never-ran`, or `failed`, the program must return each `tree-finding`
   of that class that the tree has (`ambiguous-result-finding`,
   `never-ran-finding`, `failed-finding`) once, and no other finding of
