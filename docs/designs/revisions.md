@@ -290,17 +290,20 @@ conforming program resolves `base-comparison` and reads the files of
   must return the findings that `give-needs-revision-findings` obliges
   for `H` against `B`, and must not return a `report` stating that the
   base tree is missing under `report-missing-parts`.
-- **When `B` is a missing part under `base-comparison`:** When
-  returning the findings of the `finding-class` `needs-revision` for
-  that comparison, the program must return a `report` stating that the
-  base tree is missing (`report-missing-parts`), and must return no
-  finding of the class `needs-revision`.
+- **When `B` is a missing part under `base-comparison`:** When the
+  program would return the findings of the `finding-class`
+  `needs-revision` for that comparison, the program must end the run,
+  return a `report` stating that the base tree is missing
+  (`report-missing-parts`), return no finding of the class
+  `needs-revision`, return no other result of that run, and write
+  nothing durable.
 
 When a provided base commit is invalid under `base-comparison`, or when
 `default-branch-name`, `file-readers`, or `external-namespaces` is
-invalid, a conforming program must return neither `needs-revision`
-findings nor a `report` stating that the base tree is missing for that
-comparison (`reject-invalid-inputs`).
+invalid, a conforming program must end the run, report the invalid
+input (`reject-invalid-inputs`), return no `needs-revision` findings,
+return no `report` stating that the base tree is missing, return no
+other result of that run, and write nothing durable.
 
 ## Test vectors
 
