@@ -767,17 +767,21 @@ program resolves `base-comparison` and reads the files of `H` and `B`
   program must return the findings that `give-deleted-decision-findings`
   obliges for `H` against `B`, and must not return a `report` stating
   that the base tree is missing under `report-missing-parts`.
-- **When `B` is a missing part under `base-comparison`:** When
-  returning the findings of the `finding-class` `deleted-decision` for
-  that comparison, the program must return a `report` stating that the
-  base tree is missing (`report-missing-parts`), and must return no
-  finding of the class `deleted-decision`.
+- **When `B` is a missing part under `base-comparison`:** When the
+  program would return the findings of the `finding-class`
+  `deleted-decision` for that comparison, the program must end the run,
+  return a `report` stating that the base tree is missing
+  (`report-missing-parts`), return no finding of the class
+  `deleted-decision`, return no other result of that run, and write
+  nothing durable.
 
 When a provided base commit is invalid under `base-comparison`, or when
 `default-branch-name`, `file-readers`, `external-namespaces`, or (when
-bound) `historical-paths` is invalid, a conforming program must return
-neither `deleted-decision` findings nor a `report` stating that the base
-tree is missing for that comparison (`reject-invalid-inputs`).
+bound) `historical-paths` is invalid, a conforming program must end the
+run, report the invalid input (`reject-invalid-inputs`), return no
+`deleted-decision` findings, return no `report` stating that the base
+tree is missing, return no other result of that run, and write nothing
+durable.
 
 ### Test vectors
 
