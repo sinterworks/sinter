@@ -27,16 +27,18 @@ tree as a sequence of path segments joined by `/`.
 #### Valid path
 
 @term path@r1
-@cites text#{text@r1, production@r1}
-
-A **valid path** is a `text` that matches the `production` `path`:
+@cites text#{character@r1, text@r1, production@r1}
 
 ```
 path          = path-segment *( "/" path-segment )
 path-segment  = *"." non-dot *name-char / 3*"."
-name-char     = %x1-2E / %x30-D7FF / %xE000-10FFFF
-non-dot       = %x1-2D / %x30-D7FF / %xE000-10FFFF
+name-char     = %x1-9 / %xB-2E / %x30-D7FF / %xE000-10FFFF
+non-dot       = %x1-9 / %xB-2D / %x30-D7FF / %xE000-10FFFF
 ```
+
+A **valid path** is a `text` that matches the `production` `path` and
+that neither starts nor ends with a space (U+0020) or a horizontal tab
+(U+0009).
 
 A valid path consists of a sequence of **path segments**: the `text`
 values that its `path-segment` elements match, in order. Each path
@@ -53,12 +55,14 @@ definition:
 | `.github/workflows/ci.yml` | yes | a path segment can start with `.` |
 | `...` | yes | three or more dots form a valid path segment |
 | `..a` | yes | dots followed by a non-dot character form a valid path segment |
-| `a b/c\d.md` | yes | space and `\` are ordinary characters; `/` is the only separator |
+| `a b/c\d.md` | yes | interior space and `\` are ordinary characters; `/` is the only separator |
 | `a/a` | yes | two path segments can hold the same text (`a` at 1 and `a` at 2) |
 | empty text | no | a valid path holds at least one path segment |
 | `/a.md`, `docs/`, `docs//a.md` | no | a leading, trailing, or doubled `/` leaves an empty text where a path segment stands |
 | `.`, `./a.md`, `docs/../a.md` | no | `.` and `..` are not path segments |
 | the text of `a`, U+0000, and `.md` | no | a path segment holds no U+0000 |
+| the text of `a`, U+000A, and `.md` | no | a path segment holds no line feed (U+000A) |
+| `a.md` with a leading or trailing space (U+0020) or horizontal tab (U+0009) | no | a valid path neither starts nor ends with a space or a horizontal tab |
 
 Because a valid path is a [text](sinter:text#text@r1), `Docs/A.MD` and
 `docs/a.md` are distinct valid paths. For the same reason, a path that
@@ -118,15 +122,16 @@ glob           = glob-segment *( "/" glob-segment ) [ "/" ]
 glob-segment   = "**" / star-segment / plain-segment
 star-segment   = *glob-char "*" *( 1*glob-char "*" ) *glob-char
 plain-segment  = *"." glob-non-dot *glob-char / 3*"."
-glob-char      = %x0-29 / %x2B-2E / %x30-3E / %x40-5A / %x5E-7A / %x7C
+glob-char      = %x1-29 / %x2B-2E / %x30-3E / %x40-5A / %x5E-7A / %x7C
                / %x7E-D7FF / %xE000-10FFFF
-glob-non-dot   = %x0-29 / %x2B-2D / %x30-3E / %x40-5A / %x5E-7A / %x7C
+glob-non-dot   = %x1-29 / %x2B-2D / %x30-3E / %x40-5A / %x5E-7A / %x7C
                / %x7E-D7FF / %xE000-10FFFF
 ```
 
-The production `glob-char` matches every character except `*`, `/`, `?`,
-`[`, `\`, `]`, `{`, and `}`. Both U+0000 and `!` match `glob-char`. The
-production `glob-non-dot` matches every `glob-char` except `.`.
+The production `glob-char` matches every character except U+0000, `*`,
+`/`, `?`, `[`, `\`, `]`, `{`, and `}`. The character `!` matches
+`glob-char`. The production `glob-non-dot` matches every `glob-char`
+except `.`.
 
 The **glob segments** of a valid glob are the texts that its `glob-segment`
 elements match, in order, with one additional glob segment `**` at the end
@@ -138,10 +143,10 @@ glob segments.
 
 - Valid: `docs/**/*.md` (glob segments 1: `docs`, 2: `**`, 3: `*.md`);
   `docs/` (glob segments 1: `docs`, 2: `**`); `**/` (glob segments 1:
-  `**`, 2: `**`); `a*b*c`; `...`; `!x`; and the text of `a`, U+0000,
-  and `.md` (the JSON string `"a\u0000.md"`).
+  `**`, 2: `**`); `a*b*c`; `...`; and `!x`.
 - Invalid: the empty text; `/docs`; `docs//a.md`; `./a.md`; `docs/..`;
-  `src/**.ts`; `***`; `a?.md`; `[ab].md`; `{a,b}.md`; and `a\b`.
+  `src/**.ts`; `***`; `a?.md`; `[ab].md`; `{a,b}.md`; `a\b`; and the
+  text of `a`, U+0000, and `.md` (the JSON string `"a\u0000.md"`).
 
 #### Glob match
 
@@ -550,7 +555,7 @@ Therefore, the files of the path `A.md` are only the root.
 @atom file-read-result@r1
 @cites {
     posix/2024,
-    conformance#{input@r1, dependence@r1, resource-limit@r1},
+    conformance#{input@r1, resource-limit@r1},
     #{
         path@r1, directory@r1, directory-tree@r1, file-kind@r1,
         path-resolution@r1,
@@ -615,35 +620,34 @@ entry for path segment `k`, and the result is `"no file"`.
     rfc/8259,
     posix/2024,
     #{directory@r1, directory-tree@r1, file-kind@r1},
-    text#{
-        byte-sequence@r1, decimal-numeral@r1, hex-digit@r1, text@r1,
-        utf-8-encoding@r1,
-    },
+    text#{byte-sequence@r1, hex-digit@r1, text@r1, utf-8-encoding@r1},
 }
 
 A **file object** is a JSON object (RFC 8259) that represents a file and
 a program's permissions for that file. A **hex byte sequence** is a JSON
 string of two `hex-digit` characters per byte of a `byte-sequence` in
 order, high nibble (`byte / 16`) first and low nibble (`byte mod 16`)
-second (`""` for the empty byte sequence). **Byte-sequence pieces** are
-a JSON array of piece objects, each with two members: `bytes` (a hex
-byte sequence) and `times` (a JSON integer `>= 1` written as a
-`decimal-numeral`). The represented byte sequence concatenates each
-piece's `bytes` repeated `times` times in array order (`[]` for the
-empty byte sequence), and two piece arrays that expand to the same byte
-sequence represent the same content.
+second (`""` for the empty byte sequence). A **byte payload** is either:
+
+- a JSON string, representing the `utf-8-encoding` of the `text` that
+  the string holds; or
+- a one-member JSON object holding only the member `hex`, whose value is
+  a hex byte sequence, representing that `byte-sequence`.
+
+Every constraint on a byte payload, and every comparison or order of
+byte payloads, applies to the byte sequence that the payload represents.
 
 Each file object has a required `type` member naming a POSIX.1-2024 file
 type, plus the type-specific member listed for that type:
 
 | `type` | type-specific member | constraints |
 |---|---|---|
-| `"directory"` | `entries` (JSON array of entry objects) | One entry object per directory entry (`[]` when empty), sorted in ascending lexicographic byte order of entry name (smaller byte first at the first differing byte; shorter prefix first) with no duplicate entry names. Each **entry object** has `name` (hex byte sequence: non-empty, no `0x00`, no `0x2F`, not the `utf-8-encoding` of `.` or `..`) and `file` (a file object). |
-| `"regular file"` | `content` (byte-sequence pieces) | Represents the regular file's content byte sequence. |
-| `"symbolic link"` | `reference` (hex byte sequence) | Non-empty and holds no `0x00`; resolves as in POSIX.1-2024 pathname resolution relative to the directory that holds the symbolic link. |
+| `"directory"` | `entries` (JSON array of entry objects) | One entry object per directory entry (`[]` when empty), sorted in ascending lexicographic byte order of entry name (smaller byte first at the first differing byte; shorter prefix first) with no duplicate entry names. Each **entry object** has `name` (byte payload: non-empty, no `0x00`, no `0x2F`, not the `utf-8-encoding` of `.` or `..`) and `file` (a file object). |
+| `"regular file"` | `content` (byte payload) | Represents the regular file's content byte sequence. |
+| `"symbolic link"` | `reference` (byte payload) | Non-empty and holds no `0x00`; resolves as in POSIX.1-2024 pathname resolution relative to the directory that holds the symbolic link. |
 | `"FIFO special file"` | none | Represents a POSIX.1-2024 FIFO special file (a file of another kind). |
 
-A file object can also hold up to four optional JSON boolean members,
+A file object can also hold up to three optional JSON boolean members,
 each present only when its value differs from its default (when absent,
 the default applies):
 
@@ -652,10 +656,10 @@ the default applies):
 | `read` | `true` | `"directory"`, `"regular file"`, `"FIFO special file"` | whether the program holds POSIX.1-2024 read permission for the file |
 | `search` | `true` | `"directory"` only | whether the program holds POSIX.1-2024 search permission for the directory |
 | `write` | `true` | `"directory"`, `"regular file"`, `"FIFO special file"` | whether the program holds POSIX.1-2024 write permission for the file |
-| `owned-by-other` | `false` | all four types | whether the POSIX.1-2024 owner user ID of the file differs from the process's effective user ID |
 
-Each file object, entry object, and piece object holds only the members
-defined for it, with no other members and no duplicate member names.
+Each file object, entry object, and byte-payload object holds only the
+members defined for it, with no other members and no duplicate member
+names.
 
 A **directory tree object** is a file object whose `type` is
 `"directory"` and that is not the `file` member of any entry object. The
@@ -675,10 +679,7 @@ process) while all of these conditions hold:
 3. Each file of the directory tree has the POSIX.1-2024 file type,
    content (for regular files), and reference (for symbolic links)
    specified by its file object.
-4. For each file of the directory tree, the owner's POSIX.1-2024 user ID
-   differs from the process's effective user ID when, and only when,
-   `owned-by-other` for that file object is `true`.
-5. For each file other than a symbolic link, the process holds
+4. For each file other than a symbolic link, the process holds
    POSIX.1-2024 read permission when, and only when, `read` is `true`,
    and POSIX.1-2024 write permission when, and only when, `write` is
    `true`; for each directory, the process holds POSIX.1-2024 search
@@ -689,7 +690,7 @@ process) while all of these conditions hold:
 @req read-file@r1
 @cites {
     conformance#{
-        conforming-program@r1, input@r1, dependence@r1, report@r1,
+        conforming-program@r1, input@r1, report@r1,
         report-missing-parts@r1,
     },
     #{path@r1, directory-tree@r1, file-kind@r1, file-read-result@r1},
@@ -801,7 +802,7 @@ that its process holds without a change by the program.
         vector-line@r1, read-file@r1, directory-tree@r1, file-kind@r1,
         file-read-result@r1, directory-tree-object@r1,
     },
-    text#{text@r1, valid-utf-8@r1, decimal-numeral@r1},
+    text#{text@r1, valid-utf-8@r1},
 }
 
 Group `file-reads` in [files.test-vectors.jsonl](files.test-vectors.jsonl)
@@ -825,24 +826,16 @@ A runner executes each non-skipped vector under these conditions:
 | `input.text` | string | `text` passed as the path to read |
 | `input.tree` | `directory-tree-object` | JSON representation of the stored `directory-tree` |
 | `result` | string | `"invalid"`, or the `file-read-result` (`"found"`, `"no file"`, `"symbolic link"`, `"not a regular file"`, `"not UTF-8"`, or `"cannot read"`) |
-| `values.text` | array (optional) | expected file content `text` encoded as text pieces when `result` is `"found"`; absent (`values` is `{}`) for every other `result` |
+| `values.text` | string (optional) | expected file content `text` when `result` is `"found"`; absent (`values` is `{}`) for every other `result` |
 | `needs` | array of strings (optional) | need names from the needs table of this group |
 
-In `values.text`, **text pieces** are a JSON array of piece objects,
-each with `text` (a JSON string) and `times` (a JSON integer `>= 1`
-written as a `decimal-numeral`). The represented `text` concatenates
-each piece's `text` repeated `times` times in array order (`[]` for the
-empty text). Two piece arrays that expand to the same text represent the
-same text.
-
-Only these four need names are valid in `needs` for group `file-reads`:
+Only these three need names are valid in `needs` for group `file-reads`:
 
 | need | environment condition | when a vector carries this need |
 |---|---|---|
 | `names-kept` | The file system keeps every entry name of `input.tree` byte for byte without modification (such as Unicode normalization). | An entry name in `input.tree` is `valid-utf-8` and holds a byte `>= 0x80`. |
 | `no-privilege` | The program's process holds no POSIX.1-2024 appropriate privilege that grants a permission removed by `input.tree`. | A file object in `input.tree` sets `read`, `search`, or `write` to `false`. |
 | `non-utf-8-names` | The file system keeps every non-UTF-8 entry name of `input.tree` byte for byte. | An entry name in `input.tree` is not `valid-utf-8`. |
-| `other-owner` | Each file whose file object sets `owned-by-other` to `true` has a POSIX.1-2024 owner user ID different from the process's effective user ID. | A file object in `input.tree` sets `owned-by-other` to `true`. |
 
 @example Sample lines testing [read-file](sinter:#read-file@r1) with
 [file-read-result](sinter:#file-read-result@r1) and
@@ -850,8 +843,8 @@ Only these four need names are valid in `needs` for group `file-reads`:
 ([vector-line](sinter:#vector-line@r1)):
 
 ```
-{"form":"#file-read-vector@r1","group":"file-reads","input":{"text":"a.md","tree":{"entries":[{"file":{"content":[{"bytes":"6869","times":1}],"type":"regular file"},"name":"612e6d64"}],"type":"directory"}},"result":"found","values":{"text":[{"text":"hi","times":1}]}}
-{"form":"#file-read-vector@r1","group":"file-reads","input":{"text":"docs/a.md","tree":{"entries":[{"file":{"entries":[{"file":{"content":[{"bytes":"6869","times":1}],"type":"regular file"},"name":"612e6d64"}],"search":false,"type":"directory"},"name":"646f6373"}],"type":"directory"}},"needs":["no-privilege"],"note":"the program has no search permission for directory 2, `docs`","result":"cannot read","values":{}}
+{"form":"#file-read-vector@r1","group":"file-reads","input":{"text":"a.md","tree":{"entries":[{"file":{"content":"hi","type":"regular file"},"name":"a.md"}],"type":"directory"}},"result":"found","values":{"text":"hi"}}
+{"form":"#file-read-vector@r1","group":"file-reads","input":{"text":"docs/a.md","tree":{"entries":[{"file":{"entries":[{"file":{"content":"hi","type":"regular file"},"name":"a.md"}],"search":false,"type":"directory"},"name":"docs"}],"type":"directory"}},"needs":["no-privilege"],"note":"the program has no search permission for directory 2, `docs`","result":"cannot read","values":{}}
 ```
 
 ## Test vectors
