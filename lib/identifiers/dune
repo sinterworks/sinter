@@ -4,9 +4,7 @@
 (library
  (name sinter_identifiers)
  (public_name sinter.identifiers)
- (libraries sinter_text sinter_id_patterns)
- (flags
-  (:standard -open Sinter_id_patterns))
+ (libraries sinter_text)
  (private_modules lexical grammar)
  (instrumentation
   (backend bisect_ppx))

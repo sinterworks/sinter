@@ -17,10 +17,11 @@ type t =
   | Deprecated
   | Ack
   | Extern
+  | Example
 
-(* @satisfies identifiers#give-line-results=v1
+(* @satisfies identifiers#give-line-results@r1
    A line gets the result "other tag word" unless its tag word is the same
-   text as one of the fifteen Sinter tag words, and each of those words sets
+   text as one of the sixteen Sinter tag words, and each of those words sets
    the schema of its kind of tag line. *)
 let all =
   [
@@ -39,6 +40,7 @@ let all =
     Deprecated;
     Ack;
     Extern;
+    Example;
   ]
 
 let to_string = function
@@ -57,6 +59,7 @@ let to_string = function
   | Deprecated -> "@deprecated"
   | Ack -> "@ack"
   | Extern -> "@extern"
+  | Example -> "@example"
 
 let of_string text =
   List.find_opt (fun w -> String.equal (to_string w) text) all

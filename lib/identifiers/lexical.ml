@@ -45,14 +45,13 @@ let slug s i =
       Some (go j)
 
 let is_label_char = function
-  | '!' .. '"'
+  | '!'
   | '$' .. ')'
   | '+'
   | '-' .. '.'
   | '0' .. '<'
   | '>' .. '?'
   | 'A' .. 'Z'
-  | '\\'
   | '^' .. 'z'
   | '|' | '~' ->
       true
@@ -61,7 +60,7 @@ let is_label_char = function
 let label s i = one_or_more s i is_label_char
 
 let is_id_char = function
-  | '!' .. '"'
+  | '!'
   | '$' .. '+'
   | '-' .. '.'
   | '0' .. '<'
@@ -79,59 +78,80 @@ let lower_name s i =
     ~first:(function 'a' .. 'z' -> true | _ -> false)
     ~member:is_lower_alnum ~separator:(( = ) '-')
 
-let group_name = lower_name
-
-let object_kind_words =
-  [
-    "abandoned";
-    "approval";
-    "atom";
-    "decision";
-    "decline";
-    "delivered";
-    "design";
-    "done";
-    "ext";
-    "name";
-    "pin";
-    "plan";
-    "plan-def";
-    "progress";
-    "req";
-    "schema";
-    "scope";
-    "spec";
-    "task";
-    "task-def";
-    "term";
-    "vector-group";
-    "vector-group-def";
-    "vector-set";
-    "void";
-  ]
-
 let is_hex_digit = function '0' .. '9' | 'a' .. 'f' -> true | _ -> false
 
-(* @satisfies identifiers#{give-line-results=v1, give-link-results=v1}
-   A content id is one of the twenty-five object kind words, in lower case,
-   then `:`, then exactly 32 lower-case hex digits. *)
-let is_content_id s =
-  match String.index_opt s ':' with
-  | Some colon ->
-      String.length s = colon + 33
-      && List.mem (String.sub s 0 colon) object_kind_words
-      && String.for_all is_hex_digit (String.sub s (colon + 1) 32)
-  | None -> false
-
-(* @satisfies identifiers#give-tag-words=v1
+(* @satisfies identifiers#give-line-results@r1
    The tag word of a tag line is its `@` and the longest run of ASCII
    letters, ASCII digits, and `-` right after that `@`. *)
 let tag_word s i = run s (i + 1) (fun c -> is_alnum c || c = '-')
+let is_segment s = segment s 0 = Some (String.length s)
+let is_slug s = slug s 0 = Some (String.length s)
 
-(* @satisfies identifiers#validate-bindings=v1
+let is_full_name s =
+  match slug s 0 with
+  | Some i when at s i (( = ) '#') -> segment s (i + 1) = Some (String.length s)
+  | _ -> false
+
+let is_name s =
+  if at s 0 (( = ) '#') then segment s 1 = Some (String.length s)
+  else
+    match slug s 0 with
+    | Some i when i = String.length s -> true
+    | Some i when at s i (( = ) '#') ->
+        segment s (i + 1) = Some (String.length s)
+    | _ -> false
+
+let is_label s = label s 0 = Some (String.length s)
+let is_revision s = String.equal s "*" || is_label s
+
+(* @satisfies identifiers#validate-bindings@r1
    A binding meets the schema `external-namespaces` only when each of its
    namespace names matches the production `namespace-name`. *)
 let is_namespace_name s = lower_name s 0 = Some (String.length s)
+
+let is_external_id s =
+  match lower_name s 0 with
+  | Some i when at s i (( = ) '/') -> id_text s (i + 1) = Some (String.length s)
+  | _ -> false
+
+let is_external_ref s =
+  match lower_name s 0 with
+  | Some i when at s i (( = ) '/') -> (
+      match id_text s (i + 1) with
+      | Some j when j = String.length s -> true
+      | Some j when at s j (( = ) '#') ->
+          segment s (j + 1) = Some (String.length s)
+      | _ -> false)
+  | _ -> false
+
+let is_bare_kind_word = is_namespace_name
+
+let split_object_kind_word s =
+  let n = String.length s in
+  match lower_name s 0 with
+  | Some i when i = n -> Some (None, s)
+  | Some i when at s i (( = ) '/') ->
+      let ns = String.sub s 0 i in
+      if String.equal ns "sinter" then None
+      else if lower_name s (i + 1) = Some n then
+        Some (Some ns, String.sub s (i + 1) (n - i - 1))
+      else None
+  | _ -> None
+
+let is_object_kind_word s = Option.is_some (split_object_kind_word s)
+
+let parse_content_id s =
+  match String.index_opt s ':' with
+  | Some colon when String.length s = colon + 33 ->
+      let kind = String.sub s 0 colon in
+      let hex = String.sub s (colon + 1) 32 in
+      if is_object_kind_word kind && String.for_all is_hex_digit hex then
+        Some (kind, hex)
+      else None
+  | _ -> None
+
+let is_content_id s = Option.is_some (parse_content_id s)
+let is_ack_class = is_object_kind_word
 
 let is_hash_prefix s =
   let n = String.length s in

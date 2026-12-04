@@ -3,7 +3,7 @@
 
 type t = Atom | Decision | Design | Req | Schema | Spec | Term
 
-(* @satisfies identifiers#{give-line-results=v1, give-link-results=v1, give-values=v1}
+(* @satisfies identifiers#{give-line-results@r1, give-link-results@r1}
    A target starts with a kind word only when the text before its first `:`
    is one of the seven kind words, and the kind word is a value of the match
    that uses it. *)

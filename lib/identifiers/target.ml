@@ -1,15 +1,12 @@
 (* SPDX-License-Identifier: Apache-2.0 *)
 (* Copyright 2026 The Sinter Authors *)
 
-type vector_selection = Group of string | Every_vector
-type suffix = Revision of string | Vector_selection of vector_selection
-
 type t =
   | Internal of {
       kind_word : Kind_word.t option;
       slug : string option;
       part_name : string option;
-      suffix : suffix;
+      revision : string;
     }
   | External of {
       kind_word : Kind_word.t option;
@@ -17,7 +14,6 @@ type t =
       id : string;
       part_name : string option;
     }
-  | Content_id of string
 
 let custom_namespace slug =
   match String.rindex_opt slug '/' with

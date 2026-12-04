@@ -23,6 +23,7 @@ type tag =
       inline_description : string;
     }
   | Ack of { slug : string; subject : string; hash_prefix : string }
+  | Example of { inline_description : string }
 
 type line_result =
   | Not_a_tag_line
@@ -37,6 +38,7 @@ let tag_word = function
       word
   | Extern _ -> Tag_word.Extern
   | Ack _ -> Tag_word.Ack
+  | Example _ -> Tag_word.Example
 
 let length = String.length
 let peek s i = if i < length s then Some s.[i] else None
@@ -59,13 +61,11 @@ let target_end s i =
   in
   go i
 
-(* @satisfies identifiers#{declaration-line=v1, give-line-results=v1, give-values=v1}
+(* @satisfies identifiers#give-line-results@r1
    A declaration is valid only when its text matches `declaration-line` and
-   its target is not external: `@decision` and `@design` take a slug,
-   `@spec` a segment or a full name, `@atom`, `@req`, and `@schema` a slug or
-   a full name, each with `=` and a label, and `@term` a slug or a full name
-   with an optional `=` and label. Its values are the slug, the part name,
-   the revision, and the inline description. *)
+   its target is not external: `@decision` and `@design` take a slug, and
+   `@atom`, `@req`, `@schema`, `@spec`, and `@term` take a slug or a full
+   name, each with `@` and a label (optional only for `@term`). *)
 let declaration binding word s k =
   let ( let* ) = Option.bind in
   let* i = target_start s k in
@@ -77,12 +77,10 @@ let declaration binding word s k =
         Option.map
           (fun j -> (Some (sub s (slug_end + 1) j), j))
           (Lexical.segment s (slug_end + 1))
-      else if word = Tag_word.Spec && Lexical.segment s i <> Some slug_end then
-        None
       else Some (None, slug_end)
     in
     let* revision, q =
-      if peek s j = Some '=' then
+      if peek s j = Some '@' then
         Option.map
           (fun q -> (Some (sub s (j + 1) q), q))
           (Lexical.label s (j + 1))
@@ -103,14 +101,12 @@ let declaration binding word s k =
                inline_description;
              })
 
-(* @satisfies identifiers#give-line-results=v1
-   Only `@cites` and `@verifies` allow a vector selection, and only `@cites`
-   allows the revision `*`; `@refines`, `@satisfies`, and `@supersedes`
-   take the same targets. *)
+(* @satisfies identifiers#give-line-results@r1
+   Only `@cites` allows the revision `*`; `@refines`, `@satisfies`,
+   `@supersedes`, and `@verifies` require a label. *)
 let rules_of = function
-  | Tag_word.Cites -> { Grammar.vector_selection = true; any_revision = true }
-  | Verifies -> { Grammar.vector_selection = true; any_revision = false }
-  | _ -> { Grammar.vector_selection = false; any_revision = false }
+  | Tag_word.Cites -> { Grammar.any_revision = true }
+  | _ -> { Grammar.any_revision = false }
 
 let is_list_space c = Lexical.is_wsp c || c = '\n'
 
@@ -128,7 +124,7 @@ let element_end s i =
   in
   go i
 
-(* @satisfies identifiers#give-line-results=v1
+(* @satisfies identifiers#give-line-results@r1
    A target list or a scoped list is `{`, one or more elements separated by
    `,`, one optional `,` before the `}`, and `}`, with spaces, tabs, and line
    feeds only where `list-space` stands. *)
@@ -148,10 +144,10 @@ let list s i element =
   in
   items i []
 
-(* @satisfies identifiers#{citation-line=v1, give-line-results=v1, give-values=v1}
+(* @satisfies identifiers#give-line-results@r1
    A citation is valid only when its text matches `citation-line` for its
-   tag word; its values are one list for each citation entry, in their
-   order, and the inline description. *)
+   tag word and no two entries share an entry name; its values are the
+   citation entries in order and the inline description. *)
 let citation binding word s k =
   let ( let* ) = Option.bind in
   let rules = rules_of word in
@@ -162,7 +158,7 @@ let citation binding word s k =
   in
   let scoped i =
     let j = element_end s i in
-    if peek s j = Some '{' && s.[j - 1] = '#' then
+    if peek s j = Some '{' && j > i && s.[j - 1] = '#' then
       match Grammar.scope binding (sub s i (j - 1)) with
       | Some scope ->
           let part p =
@@ -181,10 +177,6 @@ let citation binding word s k =
   in
   let* inline_description = rest s j in
   let entries = List.concat groups in
-  (* @satisfies identifiers#give-line-results=v1
-     A citation does not meet the schema `citation-line` when two of its
-     entries have the same entry name and either neither has a vector
-     selection or both have the same vector selection. *)
   let keys = List.sort compare (List.map snd entries) in
   let rec distinct = function
     | a :: (b :: _ as others) -> a <> b && distinct others
@@ -194,7 +186,7 @@ let citation binding word s k =
     Some (Citation { word; entries = List.map fst entries; inline_description })
   else None
 
-(* @satisfies identifiers#{status-line=v1, give-line-results=v1, give-values=v1}
+(* @satisfies identifiers#give-line-results@r1
    A status tag is valid when its text matches `status-line`; its value is
    the inline description. *)
 let status word s k =
@@ -202,7 +194,7 @@ let status word s k =
     (fun inline_description -> Status_tag { word; inline_description })
     (rest s k)
 
-(* @satisfies identifiers#{extern-line=v1, give-line-results=v1, give-values=v1}
+(* @satisfies identifiers#give-line-results@r1
    An `@extern` line is valid when its text matches `extern-line`; its
    values are the kind word, the part name, and the inline description. *)
 let extern s k =
@@ -214,29 +206,41 @@ let extern s k =
   let* inline_description = rest s q in
   Some (Extern { kind_word; part_name = sub s (i + j) q; inline_description })
 
-(* @satisfies identifiers#{ack-line=v1, give-line-results=v1, give-values=v1}
-   An `@ack` line is valid when its text matches `ack-line`; its values are
-   the slug, the subject, and the hash prefix. *)
+(* @satisfies identifiers#give-line-results@r1
+   An `@ack` line is valid when its text matches `ack-line` with a valid
+   `ack-class` (excluding reserved namespace `sinter`), a required non-empty
+   subject, and an 8-to-64 lower-case hex hash prefix. *)
 let ack s k =
   let ( let* ) = Option.bind in
   let* i = target_start s k in
-  let rec last_text j =
-    if Lexical.is_wsp s.[j - 1] then last_text (j - 1) else j
-  in
-  let e = last_text (length s) in
-  let slug_end = target_end s i in
-  let rec hash_start j =
-    if Lexical.is_wsp s.[j - 1] then j else hash_start (j - 1)
-  in
-  let* h = if slug_end < e then Some (hash_start e) else None in
-  let subject_start = Lexical.skip_wsp s slug_end in
-  let subject =
-    if subject_start < h then sub s subject_start (last_text h) else ""
-  in
-  let hash_prefix = sub s h e in
-  if Lexical.slug s i = Some slug_end && Lexical.is_hash_prefix hash_prefix then
-    Some (Ack { slug = sub s i slug_end; subject; hash_prefix })
-  else None
+  if i = length s then None
+  else
+    let rec last_text j =
+      if Lexical.is_wsp s.[j - 1] then last_text (j - 1) else j
+    in
+    let e = last_text (length s) in
+    let class_end = target_end s i in
+    let rec hash_start j =
+      if Lexical.is_wsp s.[j - 1] then j else hash_start (j - 1)
+    in
+    let* h = if class_end < e then Some (hash_start e) else None in
+    let subject_start = Lexical.skip_wsp s class_end in
+    if subject_start >= h then None
+    else
+      let ack_class = sub s i class_end in
+      let subject = sub s subject_start (last_text h) in
+      let hash_prefix = sub s h e in
+      if Lexical.is_ack_class ack_class && Lexical.is_hash_prefix hash_prefix
+      then Some (Ack { slug = ack_class; subject; hash_prefix })
+      else None
+
+(* @satisfies identifiers#give-line-results@r1
+   An `@example` line is valid when its text matches `example-line`; its
+   value is the inline description. *)
+let example s k =
+  Option.map
+    (fun inline_description -> Example { inline_description })
+    (rest s k)
 
 let parse binding word s k =
   match word with
@@ -247,6 +251,7 @@ let parse binding word s k =
   | Deprecated -> status word s k
   | Extern -> extern s k
   | Ack -> ack s k
+  | Example -> example s k
 
 let is_citation = function
   | Tag_word.Cites | Refines | Satisfies | Supersedes | Verifies -> true
@@ -259,15 +264,17 @@ let tag_start s =
 let is_blank s = Lexical.skip_wsp s 0 = length s
 
 let read binding text =
+  let indexed = Text.Indexed.of_text text in
   let lines =
     Array.of_list
       (List.map
-         (fun run ->
-           Text.encode (Option.value ~default:Text.empty (Text.sub text run)))
+         (fun slice ->
+           Text.encode
+             (Option.value ~default:Text.empty (Text.Indexed.sub indexed slice)))
          (Lines.all (Lines.of_text text)))
   in
   let count = Array.length lines in
-  (* @satisfies identifiers#give-no-results-for-non-inputs=v1
+  (* @satisfies identifiers#give-line-results@r1
      The continuation lines of a citation join the text of the citation, so
      they get no result of their own. *)
   let continued s k first =
@@ -298,10 +305,10 @@ let read binding text =
     let last = scan (Lexical.skip_wsp s k) 0 first in
     (Buffer.contents buffer, last)
   in
-  (* @satisfies identifiers#{give-line-results=v1, give-tag-words=v1}
-     Each input that the lines make gets exactly one line result: "not a tag
-     line", "other tag word" with the tag word, "invalid" with the tag word,
-     or "valid" with the tag word and the values. *)
+  (* @satisfies identifiers#give-line-results@r1
+     Each line input gets exactly one line result: "not a tag line",
+     "other tag word" with the tag word, "invalid" with the tag word,
+     or "valid" with the tag word and the extracted values. *)
   let rec inputs i acc =
     if i >= count then List.rev acc
     else

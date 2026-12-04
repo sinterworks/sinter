@@ -1,7 +1,7 @@
 (* SPDX-License-Identifier: Apache-2.0 *)
 (* Copyright 2026 The Sinter Authors *)
 
-(** The seven kind words of the design [identifiers=v1]. *)
+(** The seven kind words of the design [identifiers@r1]. *)
 
 type t =
   | Atom  (** [atom] *)
