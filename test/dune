@@ -6,79 +6,69 @@
 (test
  (name test_sinter)
  (modes exe)
+ (modules
+  :standard
+  \
+  changes_model
+  code_gen
+  code_reference
+  descriptor_reference
+  documents_reference
+  findings_model
+  items_json
+  items_reference
+  set_vectors
+  test_branch_names
+  test_canonical_entries
+  test_code_tag_texts
+  test_commit_graphs
+  test_data_forms_toml
+  test_documents
+  test_dylink
+  test_ecma_pattern
+  test_file_read
+  test_finding_parts
+  test_git_model
+  test_glob_fit
+  test_grammars
+  test_hashes
+  test_identifier_lines
+  test_inline_citations
+  test_json_lines
+  test_markdown_limits
+  test_markdown_tag_texts
+  test_origins
+  test_pack_descriptor
+  test_packs
+  test_parse_tree
+  test_path
+  test_path_set
+  test_slug_form
+  test_tag_inputs
+  test_test_vector_file_name
+  test_test_vectors
+  test_text
+  test_tree_inputs
+  test_tree_items
+  test_wildmatch
+  tree_gen)
  (deps
   %{exe:../bin/main.exe}
   %{exe:../bench/generate.exe}
   %{exe:../bench/run.exe}
-  wait_probe/wait_probe.exe
   (glob_files_rec fixtures/*)
   %{workspace_root}/lib/markdown/tree-sitter-markdown.wasm
   (glob_files ../spec/*.md)
   (glob_files ../docs/designs/*.test-vectors.jsonl)
-  (glob_files ../lib/branch_names/*)
-  (glob_files ../lib/commit_graphs/*)
-  (glob_files ../lib/git_model/*)
-  (glob_files ../lib/line_maps/*)
-  (glob_files ../lib/repository_files/*)
-  (glob_files ../lib/git_objects/*)
-  (glob_files ../lib/wildmatch/*)
-  (glob_files ../lib/ref_names/*)
-  (glob_files ../lib/git_config/*)
-  (glob_files ../lib/git_refs/*)
-  (glob_files ../lib/git_object_store/*)
   (source_tree cases)
   (env_var SINTER_PROMOTE))
  (libraries
   sinter_core
   sinter_bridge
-  sinter_text
-  sinter_id_patterns
-  sinter_identifiers
-  sinter_inline_citations
-  sinter_paths
-  sinter_file_read
-  sinter_json_lines
   sinter_hashes
-  sinter_hash_ids
-  sinter_test_vectors
   sinter_toml
-  sinter_data_forms_toml
-  sinter_tree
-  sinter_spots
-  sinter_findings
-  sinter_branch_names
-  sinter_line_maps
-  sinter_commit_graphs
-  sinter_git_model
-  sinter_file_readers
-  sinter_origins
-  sinter_tag_inputs
-  sinter_markdown_limits
-  sinter_markdown_tag_texts
-  sinter_readings
-  sinter_code_tag_texts
-  sinter_tree_inputs
-  sinter_tree_items
-  sinter_ledger_lines
-  sinter_ledger_trees
-  sinter_ledger_sync
-  sinter_repository_files
-  sinter_git_objects
-  sinter_wildmatch
-  sinter_ref_names
-  sinter_git_config
-  sinter_git_refs
-  sinter_git_object_store
-  sinter_packs
-  sinter_pack_descriptor
-  sinter_adapter_protocol
   sinter_wasm_engine
-  sinter_adapters
-  sinter_ecma_pattern
-  sinter_grammars
   digestif.c
-  decompress.de
-  decompress.zl
   git_fixture
   sinter_bench
   alcotest

@@ -147,11 +147,11 @@ let module_cases =
             | Ok _ -> ()
             | Error (Not_compiled message) ->
                 Alcotest.failf "%s: %s" feature message)
-          Adapter_fixtures.core_2_features);
+          Wasm_features.core_2_features);
     case "no construct of a later proposal compiles" (fun () ->
         List.iter
           (fun (proposal, bytes) -> not_compiled proposal bytes)
-          Adapter_fixtures.later_proposals);
+          Wasm_features.later_proposals);
     case "a module with several memories does not compile" (fun () ->
         not_compiled "two memories"
           (W.adapter { W.base with memory = W.vec [ "\x00\x01"; "\x00\x01" ] }));

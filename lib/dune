@@ -1,6 +1,35 @@
 ; SPDX-License-Identifier: Apache-2.0
 ; Copyright 2026 The Sinter Authors
 
+(dirs
+ :standard
+ \
+ branch_names
+ code_tag_texts
+ commit_graphs
+ data_forms_toml
+ ecma_pattern
+ file_read
+ file_readers
+ findings
+ git_model
+ grammars
+ identifiers
+ inline_citations
+ json_lines
+ markdown_limits
+ markdown_tag_texts
+ origins
+ pack_descriptor
+ packs
+ paths
+ tag_inputs
+ test_vectors
+ text
+ tree_inputs
+ tree_items
+ wildmatch)
+
 (library
  (name sinter_core)
  (public_name sinter.core)
