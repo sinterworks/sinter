@@ -47,6 +47,7 @@ let () =
       ("vector reader", Test_vector_reader.tests);
       ("architecture", Test_architecture.tests);
       ("toml reader", Test_toml_reader.tests);
+      ("xml", Test_xml.tests);
       ("plan target", Test_plan_target.tests);
       ("delivery line", Test_delivery_line.tests);
       ("section number", Test_section_number.tests);

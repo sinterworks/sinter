@@ -69,6 +69,7 @@
   sinter_text
   sinter_hashes
   sinter_toml
+  sinter_xml
   sinter_wasm_engine
   digestif.c
   git_fixture
@@ -83,7 +84,7 @@
 (executable
  (name gen_diff_vectors)
  (modules gen_diff_vectors)
- (libraries sinter_text yojson))
+ (libraries sinter_text sinter_xml yojson))
 
 (subdir
  cases/scan-prints-the-facts-of-the-repository/tree

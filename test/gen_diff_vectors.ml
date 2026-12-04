@@ -324,7 +324,372 @@ let generate_text ~count state =
       | 3 -> gen_character_position_vector state
       | _ -> gen_span_vector state)
 
-let designs : design list = [ { name = "text"; generate = generate_text } ]
+let utf16_encode ~big_endian s =
+  let n = String.length s in
+  let buf = Buffer.create (2 + (2 * n)) in
+  Buffer.add_string buf (if big_endian then "\xFE\xFF" else "\xFF\xFE");
+  let add_unit u =
+    if big_endian then (
+      Buffer.add_char buf (Char.chr ((u lsr 8) land 0xFF));
+      Buffer.add_char buf (Char.chr (u land 0xFF)))
+    else (
+      Buffer.add_char buf (Char.chr (u land 0xFF));
+      Buffer.add_char buf (Char.chr ((u lsr 8) land 0xFF)))
+  in
+  let rec loop i =
+    if i < n then (
+      let d = String.get_utf_8_uchar s i in
+      let cp = Uchar.to_int (Uchar.utf_decode_uchar d) in
+      (if cp <= 0xFFFF then add_unit cp
+       else
+         let v = cp - 0x10000 in
+         add_unit (0xD800 + (v lsr 10));
+         add_unit (0xDC00 + (v land 0x3FF)));
+      loop (i + Uchar.utf_decode_length d))
+  in
+  loop 0;
+  Buffer.contents buf
+
+let ascii_name_starts =
+  [|
+    "a";
+    "b";
+    "c";
+    "x";
+    "z";
+    "A";
+    "M";
+    "Z";
+    "_";
+    ":";
+    "xmlns";
+    "ns:tag";
+    ":id";
+    "a:b:c";
+  |]
+
+let ascii_name_conts =
+  [| "a"; "z"; "A"; "Z"; "0"; "9"; "_"; "-"; "."; ":"; "x1"; "b-2" |]
+
+let gen_ascii_name state =
+  let head = pick state ascii_name_starts in
+  let extra = Random.State.int state 3 in
+  let buf = Buffer.create 16 in
+  Buffer.add_string buf head;
+  for _ = 1 to extra do
+    Buffer.add_string buf (pick state ascii_name_conts)
+  done;
+  Buffer.contents buf
+
+let xml_attr_fragments =
+  [|
+    "";
+    "abc";
+    "123";
+    " ";
+    "  ";
+    "\t";
+    "\n";
+    "\r";
+    "\r\n";
+    "&#9;";
+    "&#10;";
+    "&#13;";
+    "&#x9;";
+    "&#xA;";
+    "&#xD;";
+    "&lt;";
+    "&gt;";
+    "&amp;";
+    "&apos;";
+    "&quot;";
+    "&#65;";
+    "&#x1F600;";
+    "]]>";
+    "\xC3\xA9";
+    "\xE4\xB8\xAD";
+    "\xF0\x9F\x98\x80";
+  |]
+
+let gen_attr_value state ~quote =
+  let count = Random.State.int state 5 in
+  let buf = Buffer.create 32 in
+  for _ = 1 to count do
+    Buffer.add_string buf (pick state xml_attr_fragments)
+  done;
+  let extra_quote = Random.State.int state 4 = 0 in
+  if extra_quote then Buffer.add_char buf (if quote = '"' then '\'' else '"');
+  Buffer.contents buf
+
+let xml_text_fragments =
+  [|
+    "hello";
+    " ";
+    "\t";
+    "\n";
+    "\r";
+    "\r\n";
+    "&lt;";
+    "&gt;";
+    "&amp;";
+    "&apos;";
+    "&quot;";
+    "&#65;";
+    "&#13;";
+    "&#x41;";
+    "&#x1F600;";
+    "]";
+    "]]";
+    "]]&gt;";
+    "\xC3\xA9";
+    "\xE4\xB8\xAD";
+    "\xF0\x9F\x98\x80";
+  |]
+
+let xml_cdata_fragments =
+  [|
+    "plain";
+    "<tag>&amp;&#65;'\"";
+    " ] ]] ";
+    "\r\nline\r";
+    "]]]]><![CDATA[>";
+    "";
+    "\xC3\xA9\xF0\x9F\x98\x80";
+  |]
+
+let xml_comments =
+  [|
+    "<!---->"; "<!-- note -->"; "<!-- a - b \r\n c -->"; "<!-- <x>&y; ]]> -->";
+  |]
+
+let xml_pis =
+  [|
+    "<?pi?>";
+    "<?pi   ?>";
+    "<?target data ? > < & ?>";
+    "<?xml-stylesheet type=\"text/xsl\"?>";
+  |]
+
+let rec gen_valid_element state depth =
+  let name = gen_ascii_name state in
+  let attr_count = Random.State.int state 4 in
+  let seen = Hashtbl.create 8 in
+  let buf = Buffer.create 64 in
+  Buffer.add_char buf '<';
+  Buffer.add_string buf name;
+  for _ = 1 to attr_count do
+    let attr_name = gen_ascii_name state in
+    if not (Hashtbl.mem seen attr_name) then (
+      Hashtbl.add seen attr_name ();
+      let quote = if Random.State.bool state then '"' else '\'' in
+      let ws = pick state [| " "; "\t"; "\n"; "\r\n" |] in
+      let eq = pick state [| "="; " = "; "\t=\r\n" |] in
+      Buffer.add_string buf ws;
+      Buffer.add_string buf attr_name;
+      Buffer.add_string buf eq;
+      Buffer.add_char buf quote;
+      Buffer.add_string buf (gen_attr_value state ~quote);
+      Buffer.add_char buf quote)
+  done;
+  let empty_tag = depth <= 0 && Random.State.bool state in
+  if empty_tag then (
+    if Random.State.bool state then Buffer.add_char buf ' ';
+    Buffer.add_string buf "/>")
+  else (
+    Buffer.add_char buf '>';
+    let child_count = Random.State.int state 5 in
+    for _ = 1 to child_count do
+      match Random.State.int state 6 with
+      | 0 | 1 -> Buffer.add_string buf (pick state xml_text_fragments)
+      | 2 ->
+          Buffer.add_string buf "<![CDATA[";
+          Buffer.add_string buf (pick state xml_cdata_fragments);
+          Buffer.add_string buf "]]>"
+      | 3 -> Buffer.add_string buf (pick state xml_comments)
+      | 4 -> Buffer.add_string buf (pick state xml_pis)
+      | _ ->
+          if depth > 0 then
+            Buffer.add_string buf (gen_valid_element state (depth - 1))
+          else Buffer.add_string buf (pick state xml_text_fragments)
+    done;
+    Buffer.add_string buf "</";
+    Buffer.add_string buf name;
+    if Random.State.bool state then Buffer.add_char buf ' ';
+    Buffer.add_char buf '>');
+  Buffer.contents buf
+
+let gen_valid_xml state =
+  let encoding_kind = Random.State.int state 4 in
+  let with_decl = Random.State.bool state in
+  let decl =
+    if not with_decl then ""
+    else
+      let q = if Random.State.bool state then "\"" else "'" in
+      let enc_part =
+        if Random.State.bool state then
+          let enc_name =
+            match encoding_kind with
+            | 0 | 1 -> pick state [| "UTF-8"; "utf-8"; "Utf-8" |]
+            | _ -> pick state [| "UTF-16"; "utf-16"; "Utf-16" |]
+          in
+          " encoding=" ^ q ^ enc_name ^ q
+        else ""
+      in
+      let sd_part =
+        match Random.State.int state 3 with
+        | 0 -> ""
+        | 1 -> " standalone=" ^ q ^ "yes" ^ q
+        | _ -> " standalone=" ^ q ^ "no" ^ q
+      in
+      "<?xml version=" ^ q ^ "1.0" ^ q ^ enc_part ^ sd_part ^ "?>"
+  in
+  let misc () =
+    match Random.State.int state 4 with
+    | 0 -> ""
+    | 1 -> pick state [| " "; "\r\n"; "\r\t" |]
+    | 2 -> pick state xml_comments
+    | _ -> pick state xml_pis
+  in
+  let body = gen_valid_element state (1 + Random.State.int state 3) in
+  let doc = decl ^ misc () ^ body ^ misc () in
+  match encoding_kind with
+  | 0 -> doc
+  | 1 -> "\xEF\xBB\xBF" ^ doc
+  | 2 -> utf16_encode ~big_endian:false doc
+  | _ -> utf16_encode ~big_endian:true doc
+
+let malformed_xml_samples =
+  [|
+    "";
+    "   \t\r\n";
+    "<!-- comment only -->";
+    "<a>";
+    "<a><b></a>";
+    "<a></b>";
+    "<a></A>";
+    "<a><b></a></b>";
+    "<a/><b/>";
+    "<a/>trailing";
+    "leading<a/>";
+    "<a/></a>";
+    "<!DOCTYPE a><a/>";
+    "<?xml version=\"1.0\"?><!DOCTYPE a [<!ENTITY x \"1\">]><a/>";
+    "<?xml?><a/>";
+    "<?xml version=\"2.0\"?><a/>";
+    "<?xml version=\"1.\"?><a/>";
+    "<?xml encoding=\"UTF-8\" version=\"1.0\"?><a/>";
+    "<?xml version=\"1.0\" standalone=\"maybe\"?><a/>";
+    " <?xml version=\"1.0\"?><a/>";
+    "<?XML version=\"1.0\"?><a/>";
+    "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a/>";
+    "<?xml version=\"1.0\" encoding=\"UTF-16LE\"?><a/>";
+    "<?xml version=\"1.0\" encoding=\"UTF-16\"?><a/>";
+    "\xFF\xFE\x3C\x00\x3F\x00\x78\x00\x6D\x00\x6C\x00\x20\x00\x76\x00\x65\x00\x72\x00\x73\x00\x69\x00\x6F\x00\x6E\x00\x3D\x00\x22\x00\x31\x00\x2E\x00\x30\x00\x22\x00\x20\x00\x65\x00\x6E\x00\x63\x00\x6F\x00\x64\x00\x69\x00\x6E\x00\x67\x00\x3D\x00\x22\x00\x55\x00\x54\x00\x46\x00\x2D\x00\x38\x00\x22\x00\x3F\x00\x3E\x00\x3C\x00\x61\x00\x2F\x00\x3E\x00";
+    "<a x=\"1\" x=\"2\"/>";
+    "<a ns:x=\"1\" ns:x=\"2\"/>";
+    "<a x=\"a<b\"/>";
+    "<a x=\"a&b\"/>";
+    "<a x=\"1\"y=\"2\"/>";
+    "<a>&unknown;</a>";
+    "<a>&LT;</a>";
+    "<a>&#0;</a>";
+    "<a>&#11;</a>";
+    "<a>&#xD800;</a>";
+    "<a>&#xFFFE;</a>";
+    "<a>&#xFFFF;</a>";
+    "<a>&#x110000;</a>";
+    "<a>&#;</a>";
+    "<a>&#x;</a>";
+    "<a>&#X41;</a>";
+    "<a>]]></a>";
+    "<a>foo]]>bar</a>";
+    "<![CDATA[x]]><a/>";
+    "<a><![CDATA[unclosed</a>";
+    "<!-- a -- b --><a/>";
+    "<!-- a ---><a/>";
+    "<!---><a/>";
+    "<!-- unclosed";
+    "<a>\x80</a>";
+    "<a>\xC0\xAF</a>";
+    "<a>\xED\xA0\x80</a>";
+    "<a>\xF4\x90\x80\x80</a>";
+    "<a/>\xE2\x82";
+    "<a>\x00</a>";
+    "<a>\x0B</a>";
+    "<a>\xEF\xBF\xBE</a>";
+    "<a>\xEF\xBF\xBF</a>";
+    "\xFE\xFF\x00\x3C\x00\x61\x00\x3E\xD8\x00\x00\x41\x00\x3C\x00\x2F\x00\x61\x00\x3E";
+    "\xFF\xFE\x3C\x00\x61\x00\x3E\x00\x00\xDC\x3C\x00\x2F\x00\x61\x00\x3E\x00";
+    "\xFF\xFE\x3C\x00\x61\x00\x2F\x00\x3E\x00\x00";
+    "\xFE\xFF\x00";
+  |]
+
+let mutate_xml state bytes =
+  let n = String.length bytes in
+  if n <= 1 then "<a"
+  else
+    match Random.State.int state 4 with
+    | 0 ->
+        let cut = 1 + Random.State.int state (n - 1) in
+        String.sub bytes 0 cut
+    | 1 ->
+        let i = Random.State.int state n in
+        String.sub bytes 0 i ^ "<" ^ String.sub bytes i (n - i)
+    | 2 ->
+        let i = Random.State.int state n in
+        String.sub bytes 0 i ^ "\x00" ^ String.sub bytes i (n - i)
+    | _ -> bytes ^ "junk"
+
+let gen_malformed_xml state =
+  if Random.State.int state 3 = 0 then mutate_xml state (gen_valid_xml state)
+  else pick state malformed_xml_samples
+
+let rec element_to_json (e : Sinter_xml.element) : Yojson.Basic.t =
+  `Assoc
+    [
+      ("attrs", `Assoc (List.map (fun (k, v) -> (k, `String v)) e.attributes));
+      ( "children",
+        `List
+          (List.map
+             (function
+               | Sinter_xml.Element child -> element_to_json child
+               | Sinter_xml.Text s -> `String s)
+             e.children) );
+      ("name", `String e.name);
+    ]
+
+let xml_vector_of_bytes bytes : Yojson.Basic.t =
+  let input = `Assoc [ ("bytes_hex", `String (hex_of_bytes bytes)) ] in
+  match Sinter_xml.read bytes with
+  | Ok root ->
+      `Assoc
+        [
+          ("group", `String "xml-read");
+          ("input", input);
+          ("result", `String "valid");
+          ("values", `Assoc [ ("root", element_to_json root) ]);
+        ]
+  | Error _ ->
+      `Assoc
+        [
+          ("group", `String "xml-read");
+          ("input", input);
+          ("result", `String "invalid");
+          ("values", `Assoc []);
+        ]
+
+let generate_xml ~count state =
+  List.init count (fun i ->
+      let bytes =
+        if i mod 3 = 2 then gen_malformed_xml state else gen_valid_xml state
+      in
+      xml_vector_of_bytes bytes)
+
+let designs : design list =
+  [
+    { name = "text"; generate = generate_text };
+    { name = "xml"; generate = generate_xml };
+  ]
 
 let usage =
   "Usage: gen_diff_vectors --list\n\
