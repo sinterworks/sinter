@@ -21,6 +21,7 @@
  (targets libsinter_wasm_engine.a link_flags.sexp)
  (deps
   build.sh
+  ../cargo-build.sh
   (source_tree %{workspace_root}/wasm_engine))
  (action
   (run

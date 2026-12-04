@@ -113,7 +113,7 @@ jobs:
           echo "$prefix/bin" >>"$GITHUB_PATH"
           echo "OPAM_SWITCH_PREFIX=$prefix" >>"$GITHUB_ENV"
           echo "CAML_LD_LIBRARY_PATH=$prefix/lib/stublibs:$prefix/lib/ocaml/stublibs" >>"$GITHUB_ENV"
-      - name: Check that the bridge build directory follows crate content
+      - name: Check that the crate build directories follow crate content
         run: |
           set -eu
           first=$(mktemp -d)/bridge
@@ -132,6 +132,24 @@ jobs:
           test "$one" = "$with_target"
           printf '\n// change\n' >>"$second/src/lib.rs"
           changed=$(sh lib/bridge/build.sh --target-dir "$second")
+          echo "changed:     $changed"
+          test "$one" != "$changed"
+          first=$(mktemp -d)/wasm_engine
+          second=$(mktemp -d)/wasm_engine
+          cp -R wasm_engine "$first"
+          cp -R wasm_engine "$second"
+          one=$(sh lib/wasm_engine/build.sh --target-dir "$first")
+          two=$(sh lib/wasm_engine/build.sh --target-dir "$second")
+          echo "same first:  $one"
+          echo "same second: $two"
+          test "$one" = "$two"
+          mkdir -p "$second/target"
+          printf 'ignored\n' >"$second/target/marker"
+          with_target=$(sh lib/wasm_engine/build.sh --target-dir "$second")
+          echo "with target: $with_target"
+          test "$one" = "$with_target"
+          printf '\n// change\n' >>"$second/src/lib.rs"
+          changed=$(sh lib/wasm_engine/build.sh --target-dir "$second")
           echo "changed:     $changed"
           test "$one" != "$changed"
       - name: Install clang, which builds the core of the grammars
