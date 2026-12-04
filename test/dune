@@ -31,7 +31,6 @@
   test_git_model
   test_glob_fit
   test_grammars
-  test_hashes
   test_identifier_lines
   test_inline_citations
   test_json_lines

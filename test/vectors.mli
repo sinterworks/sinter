@@ -18,18 +18,30 @@ type vector = {
 (** One vector line. *)
 
 type t
-(** The lines of one sidecar file. *)
+(** The lines of one sidecar file. A value reads and checks its file the first
+    time that a function needs the lines. *)
+
+val form_pin_schema : string -> string option
+(** [form_pin_schema form] is [Some part] when [form] is a form pin
+    [#<part>@<label>]: [part] matches the production [segment] and [label]
+    matches the production [label] of the design [data-forms]. It is [None] for
+    every other text, such as a pin with [=] in place of [@], or a label with a
+    double quote or a backslash. *)
 
 val read : string -> t
-(** [read design] reads the sidecar file of [design], such as ["text"]. It
-    splits the file on LF only. It raises [Failure] with the number of the line
-    when the file is not empty and does not end with a line feed, when a line is
-    not a JSON object, when a line lacks [form], [group], or [input], when a
-    line has neither [result] nor [values], when a line has a member other than
-    [form], [group], [input], [result], [values], [note], and [needs], when
-    [form], [group], [result], or [note] is not a string, when [form] is not a
-    form pin, when [needs] is not an array of strings, or when two lines with
-    one group have forms with different schema part names. *)
+(** [read design] is the lines of the sidecar file of [design], such as
+    ["text"]. [read] reads no file. The first test of {!group} or {!covers} that
+    runs on the value, or the first call of {!vectors}, reads the file and
+    splits it on LF only. That test or call raises [Sys_error] when the file
+    cannot be read. It raises [Failure] with the number of the line when the
+    file is not empty and does not end with a line feed, when a line is not a
+    JSON object, when a line lacks [form], [group], or [input], when a line has
+    neither [result] nor [values], when a line has a member other than [form],
+    [group], [input], [result], [values], [note], and [needs], when [form],
+    [group], [result], or [note] is not a string, when [form] is not a form pin,
+    when [needs] is not an array of strings, or when two lines with one group
+    have forms with different schema part names. Each later test or call raises
+    the same exception. *)
 
 val equal_json : Yojson.Basic.t -> Yojson.Basic.t -> bool
 (** [equal_json a b] holds when [a] and [b] are the same JSON value, with the
@@ -68,7 +80,7 @@ val group :
 
 val vectors : t -> string -> vector list
 (** [vectors set name] is the vectors of the group [name] of [set], in the order
-    of their lines. *)
+    of their lines. It raises the exceptions of {!read}. *)
 
 val tests : string -> group_test list -> unit Alcotest.test_case list
 (** [tests design groups] is one test case for each of [groups]. [design] names

@@ -10,7 +10,7 @@ type vector = {
   needs : string list;
 }
 
-type t = { lines : (string * vector) list }
+type t = { lines : (string * vector) list Lazy.t }
 
 let path design =
   Filename.concat "../docs/designs" (design ^ ".test-vectors.jsonl")
@@ -38,14 +38,14 @@ let string_member design line name fields =
 let is_alnum c =
   (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
 
-let schema_of design line form =
-  let fail () = fail_at design line "the form %s is not a form pin" form in
-  match String.index_opt form '=' with
-  | Some equals when String.length form > 0 && form.[0] = '#' ->
-      let segment = String.sub form 1 (equals - 1)
-      and label =
-        String.sub form (equals + 1) (String.length form - equals - 1)
-      in
+let is_label_char c =
+  c >= '!' && c <= '~' && not (String.contains "\"#*,/=@[\\]{}" c)
+
+let form_pin_schema form =
+  match String.index_opt form '@' with
+  | Some at when String.length form > 0 && form.[0] = '#' ->
+      let segment = String.sub form 1 (at - 1)
+      and label = String.sub form (at + 1) (String.length form - at - 1) in
       let parts =
         String.split_on_char '-'
           (String.map (function '_' | '.' -> '-' | c -> c) segment)
@@ -55,13 +55,15 @@ let schema_of design line form =
           (fun part -> part <> "" && String.for_all is_alnum part)
           parts
         && label <> ""
-        && String.for_all
-             (fun c ->
-               c >= '!' && c <= '~' && not (String.contains "#*,/=@[]{}" c))
-             label
-      then segment
-      else fail ()
-  | _ -> fail ()
+        && String.for_all is_label_char label
+      then Some segment
+      else None
+  | _ -> None
+
+let schema_of design line form =
+  match form_pin_schema form with
+  | Some segment -> segment
+  | None -> fail_at design line "the form %s is not a form pin" form
 
 let vector_of design line fields =
   only_members design line
@@ -99,7 +101,7 @@ let vector_of design line fields =
   in
   (form, { line; group; input; result; values; needs })
 
-let read design =
+let parse design =
   let content = In_channel.with_open_bin (path design) In_channel.input_all in
   let lines =
     match List.rev (String.split_on_char '\n' content) with
@@ -129,7 +131,9 @@ let read design =
             "the group %s has the schema %s here and %s before" vector.group
             schema earlier)
     lines;
-  { lines }
+  lines
+
+let read design = { lines = lazy (parse design) }
 
 let rec normal = function
   | `Assoc fields ->
@@ -174,7 +178,9 @@ let print_skips skips =
 let group set ~name ~form ?(needs = []) ?(skipped = []) give =
   let test () =
     let lines =
-      List.filter (fun (_, vector) -> String.equal vector.group name) set.lines
+      List.filter
+        (fun (_, vector) -> String.equal vector.group name)
+        (Lazy.force set.lines)
     in
     List.iter
       (fun (found, vector) ->
@@ -248,7 +254,7 @@ let vectors set name =
   List.filter_map
     (fun (_, vector) ->
       if String.equal vector.group name then Some vector else None)
-    set.lines
+    (Lazy.force set.lines)
 
 let tests design groups =
   List.map
@@ -265,5 +271,5 @@ let covers design set groups =
       Alcotest.(check (list string))
         "one test for each group"
         (List.sort_uniq String.compare
-           (List.map (fun (_, vector) -> vector.group) set.lines))
+           (List.map (fun (_, vector) -> vector.group) (Lazy.force set.lines)))
         (List.sort String.compare (List.map (fun group -> group.name) groups)))
