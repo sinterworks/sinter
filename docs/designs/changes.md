@@ -7,8 +7,8 @@
     conformance@r1, text@r1, files@r1, data-forms@r1, ontology@r1,
     gitdoc/git, gitdoc/gitrepository-layout, gitdoc/git-worktree,
     gitdoc/gitglossary, gitdoc/gitdatamodel, gitdoc/git-config,
-    gitdoc/gitignore, gitdoc/git-check-ref-format, gitdoc/git-fetch,
-    gitdoc/githooks, posix/2024,
+    gitdoc/gitignore, gitdoc/gitattributes, gitdoc/git-check-ref-format,
+    gitdoc/git-fetch, gitdoc/git-status, gitdoc/githooks, posix/2024,
 }
 Git repositories store commits, refs, and working trees from which programs read commit parents, trees of files, and change bases under black-box safety obligations.
 
@@ -235,14 +235,19 @@ any program it uses) must never create, update, or delete any git ref
 @cites {
     conformance#{conforming-program@r1, safety-obligation@r1},
     files#file-kind@r1,
-    #{working-tree@r1, working-tree-file@r1, repository-read@r1},
+    #{
+        working-tree@r1, working-tree-file@r1, uncommitted-work@r1,
+        repository-read@r1,
+    },
 }
 
 During a `repository-read`, a conforming program (directly or through
 any program it uses) must never follow a symbolic link (`file-kind`)
 that is a file of a `working-tree`, or resolve any file through that
 symbolic link's reference, when reading or looking up the files of the
-tree of that working tree (`working-tree-file`, `safety-obligation`).
+tree of that working tree (`working-tree-file`) or checking whether that
+working tree has uncommitted work (`uncommitted-work`,
+`safety-obligation`).
 
 ### Running no configured programs
 
@@ -733,7 +738,10 @@ with upstream derivation under
 A commit and a working tree each have a tree of files with valid paths
 and byte contents. The tree of a commit comes from the entries of its
 git tree object. The tree of a working tree comes from the regular files
-under its root directory, git's index, and git's ignore patterns.
+under its root directory, git's index, and git's ignore patterns. A
+working tree also has uncommitted work when its index or its files
+differ from its head commit, or when it holds untracked files that are
+not ignored.
 
 ### Definitions
 
@@ -864,6 +872,118 @@ under `lib` (which holds a `.git` entry) are excluded, `link` is a
 symbolic link rather than a regular file, and `build/out.md` is
 [ignored](sinter:#ignored-path@r1) and not in git's index.
 
+#### Uncommitted work
+
+@term uncommitted-work@r1
+@cites {
+    gitdoc/git-config,
+    gitdoc/git-status,
+    gitdoc/gitattributes,
+    gitdoc/gitdatamodel,
+    gitdoc/gitignore,
+    posix/2024,
+    files#{directory@r1, file-kind@r1},
+    text#{byte-sequence@r1, utf-8-encoding@r1},
+    #{
+        commit@r1, commit-file@r1, git-configuration@r1,
+        head-commit@r1, ignored-path@r1, run-no-configured-programs@r1,
+        working-tree@r1,
+    },
+}
+
+For a `working-tree`, let the **head entries** be the entries
+(`commit-file`) of the git tree object of its `head-commit`, other than
+tree entries, each keyed by its byte path (`byte-sequence`), or the
+empty set when the working tree has no `head-commit` (unborn `HEAD`).
+Regular-file modes `100644` and `100664` count as one non-executable
+regular-file mode, distinct from executable regular-file mode `100755`,
+symbolic-link mode `120000`, and submodule mode `160000`.
+
+This term takes an optional set of **excluded untracked directory
+prefixes** (each a non-empty `byte-sequence` without leading or trailing
+byte `0x2F`, empty when omitted). The result does not depend on git
+settings that hide or filter changes in `git-status` (such as
+`status.showUntrackedFiles`, `diff.ignoreSubmodules`, or
+`submodule.<name>.ignore`), other than `core.fileMode`, which condition
+2 applies.
+
+The working tree has **uncommitted work** (under `git-status`) relative
+to those excluded untracked directory prefixes when any of these three
+conditions holds for any byte path (whether or not that byte path is
+valid UTF-8):
+
+1. **Index differs from `HEAD`:** git's index holds an unmerged entry
+   (any stage other than stage 0), or the set of stage-0 entries in
+   git's index differs from the head entries in any byte path, entry
+   kind, normalized file mode, blob byte content, symbolic-link target
+   bytes, or submodule commit.
+2. **Working tree differs from index:** for any stage-0 entry in git's
+   index at byte path `p` that git's index does not mark `skip-worktree`
+   or `assume-unchanged`:
+   - for a regular-file entry (`100644`, `100664`, or `100755`), the
+     entry at `p` in the files of the working tree (`working-tree`) is
+     absent, is not a regular file (`file-kind`), differs in whether the
+     owner execute permission bit (`S_IXUSR`, `posix/2024`) of the
+     regular file is set (`100755`) or clear (`100644` or `100664`)
+     while `core.fileMode` in the working tree's `git-configuration` is
+     true (`git-config`), or has a check-in converted blob (the blob
+     that git would store for that regular file under `gitattributes`
+     check-in conversions: end-of-line conversion, `ident`,
+     `working-tree-encoding`, and clean filters not configured by an
+     accessed repository) differing from the index entry's blob. When
+     computing that converted blob requires running a clean filter
+     configured by an accessed repository (`run-no-configured-programs`),
+     the regular file's byte content counts as matching its index blob
+     in this condition (absence, entry kind, owner execute permission
+     bit, and condition 1 still apply);
+   - for a symbolic-link entry (`120000`), the entry at `p` in the files
+     of the working tree is absent, is not a symbolic link
+     (`file-kind`), or has target reference bytes (read without
+     following the link) differing from the index entry's target bytes;
+   - for a submodule entry (`160000`), the entry at `p` in the files of
+     the working tree is absent or is not a `directory` (`file-kind`),
+     or is a `directory` holding a `.git` entry whose `HEAD` commit
+     differs from the index entry's submodule commit or whose own
+     working tree has `uncommitted-work` under this definition (with
+     empty excluded untracked directory prefixes). A submodule entry
+     whose path in the working tree is an empty directory, or a
+     directory that holds no `.git` entry, does not differ (the
+     submodule is not checked out).
+3. **Untracked non-ignored entry:** among the files of the working tree
+   (`working-tree`), an entry at byte path `p` is not in git's index,
+   is a regular file (`file-kind`), a symbolic link (`file-kind`), or a
+   `directory` holding a `.git` entry, is not ignored in the working
+   tree, and matches no excluded untracked directory prefix (that is,
+   for every prefix `q` in the excluded set, `p` does not equal `q` and
+   does not start with `q` followed by byte `0x2F`). An entry under a
+   `directory`, other than the root directory, that holds a directory
+   entry `.git` or stands at a stage-0 submodule (`160000`) path of
+   git's index is not an entry of its own: condition 2 covers a
+   tracked submodule at that directory, and an untracked directory that
+   holds `.git` counts once as one untracked entry. A byte path `p` is
+   ignored when `p` is the `utf-8-encoding` of a valid path ignored
+   under `ignored-path`, or (when `p` is not the `utf-8-encoding` of a
+   valid path) when the patterns of `gitignore` for the working tree
+   match `p` or an ancestor directory of `p`. Empty untracked
+   directories, untracked entries of other kinds (such as FIFO special
+   files or sockets), and ignored untracked entries (including entries
+   under ignored directories) do not count as uncommitted work.
+
+@example Suppose a [working tree](sinter:#working-tree@r1) has a
+committed regular file `scripts/run.sh` with mode `100644` and an
+ignored untracked file `build/out.log`:
+
+- Setting the owner execute permission bit of `scripts/run.sh` while
+  `core.fileMode` is true makes the working tree have uncommitted work
+  even though the file's bytes stay unchanged.
+- Creating an untracked [symbolic link](sinter:files#file-kind@r1) at
+  `tools/link` or an untracked regular file with a non-UTF-8 byte path
+  makes the working tree have uncommitted work even though neither entry
+  belongs to [working-tree-file](sinter:#working-tree-file@r1).
+- Keeping only the ignored file `build/out.log` with no index or
+  tracked-entry differences leaves the working tree with no uncommitted
+  work.
+
 ### Returning commit-tree files
 
 @req give-commit-files@r1
@@ -907,6 +1027,24 @@ When a conforming program looks up a valid `path` `p` in the `tree` of a
 must return the file at `p` with its exact content when that tree holds
 a file at `p`, and must return that the tree holds no file at `p` when
 that tree holds no file at `p`.
+
+### Returning uncommitted work
+
+@req give-uncommitted-work@r1
+@cites {
+    conformance#conforming-program@r1,
+    text#byte-sequence@r1,
+    #{working-tree@r1, uncommitted-work@r1, repository-read@r1},
+}
+
+When a conforming program checks whether a `working-tree` has
+`uncommitted-work` relative to an optional set of excluded untracked
+directory prefixes (`byte-sequence`, empty when omitted) in a
+`repository-read`, the program must return that the working tree has
+uncommitted work when `uncommitted-work` holds for that working tree
+under those excluded prefixes, and must return that the working tree
+has no uncommitted work when `uncommitted-work` does not hold for that
+working tree under those excluded prefixes.
 
 ### Test vectors
 
@@ -1102,6 +1240,77 @@ byte order mark in `.gitignore`:
 ```json
 {"form":"#ignore-file-vector@r1","group":"ignore-files","input":{"gitignore":"b.md\r\n","names":["a.md","b.md"]},"note":"a carriage return right before a line feed is in no pattern","values":{"paths":[".gitignore","a.md"]}}
 {"form":"#ignore-file-vector@r1","group":"ignore-files","input":{"gitignore":"﻿b.md\n","names":["a.md","b.md"]},"note":"a byte order mark is in no pattern","values":{"paths":[".gitignore","a.md"]}}
+```
+
+#### Uncommitted-work vectors
+
+@schema uncommitted-work-vector@r1
+@cites {
+    gitdoc/git-config,
+    gitdoc/git-status,
+    gitdoc/gitattributes,
+    gitdoc/gitdatamodel,
+    posix/2024,
+    conformance#conforming-program@r1,
+    data-forms#{
+        group-schema@r1, hex-text@r1, json-value@r1, vector-line@r1,
+        vector-meaning@r1,
+    },
+    files#{directory@r1, file-kind@r1},
+    text#{byte-sequence@r1, text@r1, utf-8-encoding@r1},
+    #{
+        commit@r1, git-configuration@r1, give-uncommitted-work@r1,
+        head-commit@r1, ignored-path@r1, repository-read@r1,
+        run-no-configured-programs@r1, uncommitted-work@r1, working-tree@r1,
+    },
+}
+
+`uncommitted-work-vector` is a `group-schema` for group
+`uncommitted-work` and tests `give-uncommitted-work`. Each line is a
+`vector-line` whose meaning follows `vector-meaning`, with no `needs`,
+and represents a `repository-read` of one `working-tree`. Each JSON
+object (`json-value`) holds only its listed members. Each byte payload
+is either a JSON string (standing for its `utf-8-encoding`
+`byte-sequence`) or `{"hex": "<hex-text>"}`.
+
+| field | type | meaning |
+|---|---|---|
+| `input.head` | array of objects (optional) | non-tree entries of the `head-commit`'s git tree object; absent when the working tree has no `head-commit` (unborn `HEAD`). Each entry holds `path` (byte payload), `mode` (`"100644"`, `"100664"`, `"100755"`, `"120000"`, or `"160000"`), and `content` (byte payload, regular files only), `target` (byte payload, `"120000"` only), or `commit` (string, `"160000"` only) |
+| `input.index` | array of objects | entries in git's index: same shape as `input.head` entries plus optional `stage` integer (`0`, `1`, `2`, or `3`; defaults to `0`, where any stage other than `0` is an unmerged entry) and optional booleans `skip-worktree` and `assume-unchanged` (`false` when absent, stage `0` only) |
+| `input.working-tree` | array of objects | entries among the files of the `working-tree` (excluding root `.git` and everything under root `.git` or under any `"submodule"` or `"nested-git"` directory), each with `path` (byte payload) and `kind` from the entry-kind table of this schema, plus the members that its `kind` defines |
+| `input.ignored` | array of byte payloads (optional) | byte paths ignored in the working tree (`ignored-path` or `gitignore` match on non-UTF-8 paths); an element ending with byte `0x2F` (`/`) stands for an ignored directory and ignores every untracked entry under that directory; empty when absent |
+| `input.excluded-untracked-prefixes` | array of byte payloads (optional) | caller-supplied excluded untracked directory prefixes (each non-empty without leading or trailing byte `0x2F`); empty when absent |
+| `input.file-mode` | boolean (optional) | value of `core.fileMode` in `git-configuration` (`git-config`); `true` when absent |
+| `values.uncommitted-work` | boolean | `true` when `uncommitted-work` holds for the working tree under `input.excluded-untracked-prefixes`, `false` otherwise |
+
+The `kind` values of `input.working-tree` entries and their members are:
+
+| `kind` | meaning in terms of `file-kind` and `.git` | extra members |
+|---|---|---|
+| `"regular"` | regular file whose POSIX owner execute bit (`S_IXUSR`, `posix/2024`) is clear | `content` (raw bytes); optional `converted-content` (byte payload after `gitattributes` check-in conversion, defaults to `content`); optional `repo-filtered` boolean (`false` when absent; when `true`, content comparison requires a clean filter configured by an accessed repository under `run-no-configured-programs`) |
+| `"executable"` | regular file whose POSIX owner execute bit (`S_IXUSR`, `posix/2024`) is set | same as `"regular"` |
+| `"symbolic-link"` | symbolic link (`file-kind`) | `target` (byte payload of the link's target reference) |
+| `"submodule"` | populated `directory` holding a `.git` entry at a tracked gitlink (`160000`) path of `input.index` | `commit` (string naming its `HEAD` commit); optional `dirty` boolean (`true` when that submodule's own working tree has `uncommitted-work`, `false` when absent) |
+| `"nested-git"` | untracked `directory` holding a `.git` entry at a path not in `input.index` | none |
+| `"empty-directory"` | `directory` holding no `.git` entry and no non-directory descendant, or any `directory` holding no `.git` entry at a `160000` gitlink path (an uninitialized submodule) | none |
+| `"other"` | non-directory entry other than a regular file or symbolic link (such as a FIFO special file or socket) | none |
+
+In `input.working-tree`, no two entries share a byte path, no entry lies
+at or under `.git`, no entry lies under a `"submodule"`, `"nested-git"`,
+`"empty-directory"`, or non-directory entry, no entry lies under a path
+whose stage-0 index entry has mode `"160000"`, `"submodule"` appears
+only at a path whose stage-0 index entry has mode `"160000"`, and
+`"nested-git"` appears only at a path absent from `input.index`. On a `"regular"` or `"executable"` entry,
+`converted-content` and `repo-filtered: true` do not appear together.
+
+@example Sample lines testing
+[give-uncommitted-work](sinter:#give-uncommitted-work@r1) on an
+uncommitted owner execute bit change and an untracked
+[symbolic link](sinter:files#file-kind@r1):
+
+```json
+{"form":"#uncommitted-work-vector@r1","group":"uncommitted-work","input":{"head":[{"content":"#!/bin/sh\n","mode":"100644","path":"scripts/run.sh"}],"index":[{"content":"#!/bin/sh\n","mode":"100644","path":"scripts/run.sh"}],"working-tree":[{"content":"#!/bin/sh\n","kind":"executable","path":"scripts/run.sh"}]},"note":"uncommitted executable mode bit with core.fileMode true counts as uncommitted work","values":{"uncommitted-work":true}}
+{"form":"#uncommitted-work-vector@r1","group":"uncommitted-work","input":{"head":[{"content":"a","mode":"100644","path":"a.md"}],"index":[{"content":"a","mode":"100644","path":"a.md"}],"working-tree":[{"content":"a","kind":"regular","path":"a.md"},{"kind":"symbolic-link","path":"tools/link","target":"/etc/passwd"}]},"note":"untracked symbolic link counts as uncommitted work","values":{"uncommitted-work":true}}
 ```
 
 ## Commit graphs and changes

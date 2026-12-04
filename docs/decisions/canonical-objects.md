@@ -2,7 +2,7 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Give every object of Sinter one canonical form and one hash
-@decision canonical-objects
+@decision canonical-objects v2
 @cites two-tree-checks
 @cites store-files
 @cites sha256
@@ -70,9 +70,17 @@ from the designs in `docs/designs/`, chiefly Conformance
   part under `conformance#report-missing-parts`: the program ends the
   run and reports the missing part so the user can fetch the missing
   repository contents with git and rerun Sinter.
-- **Acknowledgments.** In v0.1, only the findings `retired` and
-  `retired-form` take an acknowledgment, and only when the cited item
-  has no successor.
+- **Acknowledgments.** In v0.1, only a `retired` finding whose source is
+  a text declared item (not an `@example` block, a test, or a site) and
+  whose cited item has no successor takes an acknowledgment (`@ack`).
+  Only a declared item has a content hash that excludes `@ack` lines and
+  that changes when its text changes. An example block has a content hash,
+  but an `@ack` line inside the block is prose and changes that hash;
+  tests, sites, and vector files have no content hash in v0.1. Each `@ack` line requires a
+  non-empty subject and pins a prefix of that declared item's content
+  hash. `retired` findings on `@example` blocks, tests, and sites, and
+  `retired-form` findings in conformance vector files, are not ackable
+  in v0.1.
 - **Removed members.** Edges have no member `outcome`, no member
   `every-part`, and no `cone` code span in v0.1.
 
@@ -112,6 +120,19 @@ from the designs in `docs/designs/`, chiefly Conformance
   rerunning Sinter.
 - **No acknowledgments in v0.1.** Not chosen: a tag whose only effect is
   a failure is a trap.
+- **Acknowledgments in a parent declared item that also cover `@example`
+  blocks and bound vector files.** Not chosen: editing an example block
+  or vector file does not change the parent declared item's content
+  hash, so an acknowledgment would stay valid when the covered text
+  changes.
+- **A hash of normalized comment text for sites and tests.** Not chosen:
+  tests and sites are not canonical objects in v0.1, and adding a second
+  hash scheme outside canonical objects would widen the lower layers for
+  a narrow case.
+- **An empty `@ack` subject that matches every finding or produces
+  `stale-ack`.** Not chosen: a missing subject leaves unclear which
+  retired citation the author acknowledged, whereas making the subject
+  required rejects malformed tags at parse time.
 - **`every-part` and `outcome` as members of edges.** Not chosen: no use
   was clear, and the structure of edges gives the same conclusion.
 

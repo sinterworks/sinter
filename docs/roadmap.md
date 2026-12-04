@@ -57,6 +57,13 @@
   streaming `PLUGIN` interface for external plugin binaries, considered
   only if later designed together with the Security design
   (`builtin-streaming-plugins`). Not designed.
+- **Extensions that add their own checks and commands** — commands that
+  an extension names as `<namespace>/<verb>`, extension commands that
+  write files (for example, under `.sinter/local/<namespace>/` outside
+  read-only `sinter check`), a default severity for each extension
+  finding class and a setting that changes that severity,
+  acknowledgments of extension findings, and the stream that carries
+  extension results into `sinter check`. Not designed.
 - **Non-JUnit test-runner plugins** — plugins for test runners whose
   reports are not JUnit XML (such as Go, RSpec, Gradle, and non-JUnit
   `nextest` output), implemented over the streaming WebAssembly plugin
@@ -145,8 +152,11 @@
 - **Deferred v0.1 computations** — computations and query captures that
   v0.1 leaves out because no v0.1 feature reads them, to add only
   alongside a consuming feature: `changes#diffs` (git commit diff
-  inspection), `documents#code-hash` (normalized definition body hashing
-  for `code-drift`), `object-store#keep-tracker-data-out` (with future
+  inspection) together with diff-mode baseline finding subtraction
+  (subtraction of the findings of the base tree from the findings of the
+  checked tree, where `@ack` lines apply before the subtraction),
+  `documents#code-hash` (normalized definition body hashing for
+  `code-drift`), `object-store#keep-tracker-data-out` (with future
   issue-tracker import), and `packs` definition `name`/`body` and
   `test-label` capture extraction. Not designed.
 - **A security design** — a layered design of its own that states what

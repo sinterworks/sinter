@@ -222,9 +222,10 @@ The subject and `location` of that finding follow the source of `e`:
 
 The message, mark, and related messages of that finding are chosen by
 the program that returns the finding (`finding-part`). That finding is
-`ackable` (`ackable-finding`) when, and only when, the cited
-`declared-item` of `e` has no `successor` in `T` under these inputs.
-Otherwise, that finding is not ackable.
+`ackable` (`ackable-finding`) when, and only when, the source of `e` is
+a `declared-item` and the cited `declared-item` of `e` has no
+`successor` in `T` under these inputs. Otherwise, that finding is not
+ackable.
 
 @example Suppose in-force `billing-2` supersedes `billing`, in-force
 `billing-2#limit` supersedes `billing#limit`, and `old-spec#row` is
@@ -240,11 +241,16 @@ Otherwise, that finding is not ackable.
   citation. The same inline citation inside an example block of a
   retired item, or in a [historical file](sinter:#historical-file@r1),
   produces no `retired` finding.
-- A [site](sinter:ontology#site@r1) with `@cites billing#limit@r1`
-  produces a non-ackable `retired` finding (because `billing#limit` has
-  successor `billing-2#limit`), whereas `@cites old-spec#row@r1`
-  produces an ackable `retired` finding (because `old-spec#row` has no
-  successor).
+- An in-force [declared item](sinter:ontology#declared-item@r1) with
+  `@cites billing#limit@r1` produces a non-ackable `retired` finding
+  (because `billing#limit` has successor `billing-2#limit`), whereas
+  an in-force declared item with `@cites old-spec#row@r1` produces an
+  ackable `retired` finding (because `old-spec#row` has no successor).
+- A [site](sinter:ontology#site@r1) or a [test](sinter:ontology#test@r1)
+  with `@cites old-spec#row@r1`, or an
+  [example block](sinter:documents#example-block@r1) with
+  `[row](sinter:old-spec#row@r1)`, produces a non-ackable `retired`
+  finding even though `old-spec#row` has no successor.
 
 ### Returning successors
 
