@@ -141,7 +141,7 @@ let path_error =
 (* @verifies conformance#reject-invalid-inputs@r1
    Fails unless a text that is not a valid path gives Path.of_text the error of
    a leading or trailing blank, or else of its first bad part. *)
-let path_names_the_first_part_that_is_no_file_name () =
+let path_names_the_first_part_that_is_no_segment () =
   List.iter
     (fun (text, error) ->
       Alcotest.(check (result unit path_error))
@@ -217,7 +217,7 @@ let tests =
         `Quick letter_case_and_normalization_make_distinct_paths;
       validation_of_paths_follows_the_production;
       Alcotest.test_case "a text that is no valid path names its first bad part"
-        `Quick path_names_the_first_part_that_is_no_file_name;
+        `Quick path_names_the_first_part_that_is_no_segment;
       path_keeps_its_text_and_segments;
       Alcotest.test_case "long paths have results" `Quick
         long_paths_have_results;

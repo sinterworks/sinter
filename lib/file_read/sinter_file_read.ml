@@ -137,8 +137,8 @@ module Walk (S : SYSTEM) = struct
      Bytes come only from the last file, and only when it is still a regular
      file once open, and the bytes are the whole content. *)
   (* @satisfies packs#read-only-pack-files@r1
-     The content of a file is taken only when the open file is still a regular
-     file. *)
+     The read takes the content of a file only when the open file is still a
+     regular file. *)
   let read_file directory name =
     match call (fun () -> S.open_file directory name) with
     | Error error -> Call_error error
@@ -158,7 +158,8 @@ module Walk (S : SYSTEM) = struct
      listing of directory k does not hold byte for byte, a symbolic link, a
      file that is not a directory before the last path segment, and a last
      path segment that is not a regular file each end the read before any open
-     of that file; only a directory before the last path segment is entered.
+     of that file; the read enters only a directory before the last path
+     segment.
      When the read cannot take the search permission, the listing, or the kind
      of a name of a directory, or the content of the last file, because the
      system refuses a permission, reports an input or output error, or does not
@@ -264,14 +265,14 @@ module Walk (S : SYSTEM) = struct
 
   (* @satisfies packs#{follow-no-pack-links@r1, read-only-pack-files@r1}
      The kind of each name comes from [kind] before any open of its file; only
-     a directory opens, by [open_directory], and only a regular file is handed to the
-     reading of its content, so no symbolic link and no file of another kind
-     opens. *)
+     a directory opens, by [open_directory], and the walk hands only a regular
+     file to the reading of its content, so no symbolic link and no file of
+     another kind opens. *)
   (* @satisfies conformance#report-missing-parts@r1
      A directory whose listing, or the kind of one of whose names, the walk cannot
      take, because the system refuses a permission, reports an input or output
-     error, or does not support the call, is one missing part, marked once at
-     its place; the walk keeps none of its entries and goes on with the rest of
+     error, or does not support the call, is one missing part, which the walk
+     marks once at its place; the walk keeps none of its entries and goes on with the rest of
      the tree, so a caller can give each thing that does not need that part. *)
   let traverse ~root regular =
     let stack = ref [] in
@@ -338,8 +339,8 @@ module Walk (S : SYSTEM) = struct
   (* @satisfies conformance#report-missing-parts@r1
      A regular file whose content the walk cannot take, because the system
      refuses a permission, reports an input or output error, or does not
-     support the call, is one missing part, marked at its place, and the walk
-     goes on. *)
+     support the call, is one missing part, which the walk marks at its place,
+     and the walk goes on. *)
   let walk_contents ~root value =
     traverse ~root (fun directory name names ->
         match read_file directory name with

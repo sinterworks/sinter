@@ -349,7 +349,7 @@ let check_result expected answer =
 
 (* @verifies files#read-only-named-files@r1
    A program that took a byte from the pipe `p`, which is not a regular file
-   that the last file name names, leaves the test no byte to read from the
+   that the last path segment names, leaves the test no byte to read from the
    pipe. *)
 let pipe_keeps_its_data () =
   let outcome =
@@ -439,23 +439,21 @@ let link_out_of_the_tree_finds_no_pipe () =
         read_in
           (file (Directory [ ("d", file (Link outside)) ]))
           (fun root ->
-            match Unix.fork () with
-            | 0 ->
-                (try ignore (Unix.openfile pipe [ Unix.O_WRONLY ] 0)
-                 with _ -> ());
-                Unix._exit 0
-            | writer ->
-                Fun.protect
-                  ~finally:(fun () ->
-                    (try Unix.kill writer Sys.sigkill
-                     with Unix.Unix_error _ -> ());
-                    ignore (Unix.waitpid [] writer))
-                  (fun () ->
-                    Unix.sleepf 0.2;
-                    let answer = read_text ~root (text_of "d/p") in
-                    Unix.sleepf 0.1;
-                    let pid, _ = Unix.waitpid [ Unix.WNOHANG ] writer in
-                    (answer, pid = 0)))
+            let writer =
+              Unix.create_process "/bin/sh"
+                [| "sh"; "-c"; "exec 3>\"$1\""; "sh"; pipe |]
+                Unix.stdin Unix.stdout Unix.stderr
+            in
+            Fun.protect
+              ~finally:(fun () ->
+                (try Unix.kill writer Sys.sigkill with Unix.Unix_error _ -> ());
+                ignore (Unix.waitpid [] writer))
+              (fun () ->
+                Unix.sleepf 0.2;
+                let answer = read_text ~root (text_of "d/p") in
+                Unix.sleepf 0.1;
+                let pid, _ = Unix.waitpid [ Unix.WNOHANG ] writer in
+                (answer, pid = 0)))
       in
       check_result "symbolic link" answer;
       Alcotest.(check bool) "the writer still waits" true waiting)
