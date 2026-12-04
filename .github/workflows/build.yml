@@ -388,6 +388,7 @@ jobs:
         with:
           cache: false
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt, clippy
       - name: Restore the cargo state of the bridge
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -651,6 +652,7 @@ jobs:
         with:
           cache: false
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt, clippy
       - name: Restore the cargo state of the bridge
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -670,6 +672,8 @@ jobs:
           cache: false
       - name: Install the dependencies
         if: steps.opam.outputs.cache-hit != 'true'
+        env:
+          DUNE_ROOT: .
         run: opam install . --deps-only --with-test --locked
       - name: Install the pinned mutaml
         if: steps.opam.outputs.cache-hit != 'true'
@@ -989,6 +993,7 @@ jobs:
         with:
           cache: false
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt, clippy
       - name: Restore the cargo state of the bridge
         if: steps.scope.outputs.measure == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
