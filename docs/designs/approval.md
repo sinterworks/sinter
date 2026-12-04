@@ -5,8 +5,8 @@
 @design approval@r1
 @cites {
     conformance@r1, text@r1, identifiers@r1, files@r1, data-forms@r1,
-    ontology@r1, object-store@r1, findings@r1, documents@r1, rfc/5234,
-    rfc/7405,
+    ontology@r1, object-store@r1, findings@r1, documents@r1,
+    dataflow@r1, rfc/5234, rfc/7405,
 }
 Conforming programs validate and write person judgments in `.sinter/objects/`, determine approval states for declared items from judgments and container conjunction, and return findings for declined or unapproved items.
 
@@ -103,22 +103,23 @@ earlier judgments that the statement replaces with `revises` edges.
         statement@r1, void-statement@r1, object-withdrawal@r1,
         edge@r1, tree@r1, parameter@r1,
     },
-    object-store#{tree-object-store@r1, accepted-record@r1},
+    object-store#{valid-object-file@r1, accepted-record@r1},
     #{persons@r1, listed-person@r1},
 }
 
-For a `tree` `T` whose `tree-object-store` is valid, a `statement` `E`
-of kind `"approval"` or `"decline"` that meets its row of
-`ontology#object-kind`, and the `parameter` `persons` unbound or bound
-to a valid binding `L`, `judgment-acceptance-rule` holds for `E` in `T`
-when, for each `revises` `edge` of `E` naming a `content-id` `c`, at
-least one of these conditions holds in `T`:
+For a `tree` `T`, a `statement` `E` of kind `"approval"` or `"decline"`
+that meets its row of `ontology#object-kind`, and the `parameter`
+`persons` unbound or bound to a valid binding `L`,
+`judgment-acceptance-rule` holds for `E` in `T` when, for each `revises`
+`edge` of `E` naming a `content-id` `c`, at least one of these
+conditions holds in `T`:
 
-- `T` holds a canonical `object` of kind `"approval"` or `"decline"`
-  with content ID `c` (in the valid object store of `T`) whose `judges`
-  edge names the same `declared-item` content ID as the `judges` edge of
-  `E`; or
-- `T` holds a counting void (`object-withdrawal`, `void-statement`,
+- a `valid-object-file` of `T` holds a canonical `object` of kind
+  `"approval"` or `"decline"` with content ID `c` whose `judges` edge
+  names the same `declared-item` content ID as the `judges` edge of `E`;
+  or
+- a `valid-object-file` of `T` holds a counting void
+  (`object-withdrawal`, `void-statement`,
   `object-store#accepted-record`, under `listed-person`) whose
   `withdraws` edge names `c`.
 
@@ -132,9 +133,8 @@ base tree.
 [declared-item](sinter:ontology#declared-item@r1) object by
 [content ID](sinter:ontology#content-id@r1) on its `judges`
 [edge](sinter:ontology#edge@r1), and carries no `revises` edge, so that
-statement is accepted in a [tree](sinter:ontology#tree@r1) whose
-[object store](sinter:object-store#tree-object-store@r1) is valid, even
-when that tree does not hold `req:7692c3ad3540bb803c020b3aee66cd88`:
+statement is accepted in any [tree](sinter:ontology#tree@r1), even when
+that tree does not hold `req:7692c3ad3540bb803c020b3aee66cd88`:
 
 ```json
 {"by":"Ada Lovelace <ada@example.com>","edges":[{"kind":"judges","to":"req:7692c3ad3540bb803c020b3aee66cd88"}],"kind":"approval","v":1}
@@ -238,16 +238,16 @@ at least one `statement` of kind `"decline"`.
 
 @req give-judgment-acceptance@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     ontology#{statement@r1, tree@r1, parameter@r1},
-    object-store#{tree-object-store@r1, accepted-record@r1},
+    object-store#accepted-record@r1,
     #{persons@r1, judgment-acceptance-rule@r1},
 }
 
-For a `tree` `T` whose `tree-object-store` is valid, the `parameter`
-`persons` unbound or bound to a valid binding, and a `statement` `E` of
-kind `"approval"` or `"decline"`, when a conforming program returns
-whether `E` is accepted in `T` (`accepted-record`):
+For a `tree` `T`, the `parameter` `persons` unbound or bound to a valid
+binding, and a `statement` `E` of kind `"approval"` or `"decline"`, when
+a conforming program returns whether `E` is accepted in `T`
+(`accepted-record`):
 
 - When `judgment-acceptance-rule` holds for `E` in `T`, the program must
   return `"accepted"` and no other acceptance result for `E`.
@@ -255,15 +255,12 @@ whether `E` is accepted in `T` (`accepted-record`):
   program must return `"not accepted"` and no other acceptance result
   for `E`.
 
-When the `tree-object-store` of `T` or the binding of `persons` is
-invalid, a conforming program must return no acceptance result for `E`
-(`reject-invalid-inputs`).
-
 ### Writing approval and decline judgments
 
 @req write-judgments@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
+    data-forms#canonical-form@r1,
     ontology#{
         object@r1, object-kind@r1, content-id@r1, statement@r1,
         judgment@r1, person@r1, subject-of-approval@r1,
@@ -271,6 +268,10 @@ invalid, a conforming program must return no acceptance result for `E`
         edge@r1, parameter@r1, write-judgments-only-for-persons@r1,
     },
     object-store#{tree-object-store@r1, write-object-files@r1},
+    dataflow#{
+        node-name@r1, reserved-sink-name@r1, store-write-intent@r1,
+        evaluate-store-write-sink@r1,
+    },
     #{persons@r1, judgment-acceptance-rule@r1, latest-judgment@r1},
 }
 
@@ -299,18 +300,24 @@ of `S` in `T`, all of these rules apply:
 - Before the `person` whose decision `E` records confirms that decision,
   the program must show that person each exact `"approval"` or
   `"decline"` judgment that a `revises` edge of `E` names.
+- When a conforming program writes `E` through the `store-write` sink
+  (`reserved-sink-name`, `evaluate-store-write-sink`), the node whose
+  name is a core node name (`node-name`) that produces the
+  `"object-write"` `store-write-intent` for `E` must emit that intent
+  only when `judgment-acceptance-rule` holds for `E` in `T` under
+  `persons`.
+- When that `"object-write"` intent is for a statement `E` that carries
+  one or more `revises` edges, that intent must carry one `confirm`
+  display item for each judgment that a `revises` edge of `E` names,
+  holding the `canonical-form` of that judgment.
 - The program must write `E` as a store object file in
   `.sinter/objects/` of `T` under `write-object-files`.
-
-When the `tree-object-store` of `T` or the binding of `persons` is
-invalid, a conforming program must write no `"approval"` or `"decline"`
-statement (`reject-invalid-inputs`).
 
 ### Returning judgment check findings
 
 @req give-judgment-check-findings@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     ontology#{
         finding-class@r1, statement@r1, judgment@r1, declared-item@r1,
         content-id@r1, tree@r1, parameter@r1,
@@ -344,12 +351,6 @@ For a `tree` `T` whose `tree-object-store` is valid and the `parameter`
   must return no `statement-conflict-finding` for any `declared-item`
   `content-id` `t` for which `judgment-conflict` does not hold in `T`.
 
-When the `tree-object-store` of `T` or the binding of `persons` is
-invalid, a conforming program must return no
-`unaccepted-statement-finding` and no `statement-conflict-finding` for
-`"approval"` and `"decline"` statements of `T`
-(`reject-invalid-inputs`).
-
 ### Test vectors
 
 Test vectors for `judgments` live in
@@ -371,7 +372,7 @@ uses `needs`, and neither group uses `result`.
         object@r1, object-kind@r1, content-id@r1, statement@r1,
         void-statement@r1, parameter@r1, tree@r1,
     },
-    object-store#tree-object-store@r1,
+    object-store#valid-object-file@r1,
     #{
         persons@r1, judgment-acceptance-rule@r1,
         give-judgment-acceptance@r1,
@@ -381,10 +382,9 @@ uses `needs`, and neither group uses `result`.
 `acceptance-vector` is a `group-schema` for group `acceptance` and tests
 `give-judgment-acceptance`. Each line is a `vector-line` whose meaning
 follows `vector-meaning`. Each vector represents a `tree` checked with
-no base tree whose `tree-object-store` is valid and holds the
-listed statements (with no duplicate canonical `object` across
-`input.judgments` and `input.voids`), together with the optional
-`parameter` `persons`.
+no base tree holding the listed statements as `valid-object-file`s (with
+no duplicate canonical `object` across `input.judgments` and
+`input.voids`), together with the optional `parameter` `persons`.
 
 | field | type | meaning |
 |---|---|---|
@@ -644,7 +644,7 @@ Otherwise, that declared item is retired under the bindings in `T`.
 
 @req give-subject-states@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     documents#file-readers@r1,
     identifiers#external-namespaces@r1,
     object-store#tree-object-store@r1,
@@ -660,11 +660,6 @@ or bound to a valid binding, and a `declared-item` `S` of `T`, when a
 program must return exactly one result—`"approved"`, `"declined"`, or
 `"neither"`—matching the declared-item approval state of `subject-state`
 for `S` in `T`.
-
-When the `tree-object-store` of `T` or any binding of `approval-kinds`,
-`file-readers`, `external-namespaces`, or `persons` is invalid, a
-conforming program must return no approval state for `S`
-(`reject-invalid-inputs`).
 
 ### Test vectors
 
@@ -901,7 +896,7 @@ For a `tree` `T` and bindings as in `in-force-item`, consider each
 
 @req give-approval-findings@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     identifiers#external-namespaces@r1,
     ontology#{finding-class@r1, tree@r1, parameter@r1},
     object-store#tree-object-store@r1,
@@ -923,11 +918,6 @@ class `c` that `T` has under those bindings (`in-force-item`,
 `declined-finding`, `awaiting-approval-finding`, or
 `unapproved-req-finding`), and must return no other finding of class
 `c`.
-
-When the `tree-object-store` of `T` or any binding of `approval-kinds`,
-`file-readers`, `external-namespaces`, or `persons` is invalid, a
-conforming program must return no finding of the classes `declined`,
-`awaiting-approval`, or `unapproved-req` (`reject-invalid-inputs`).
 
 @example Under [approval-kinds](sinter:#approval-kinds@r1) bound to
 `["req", "spec"]`, suppose specification `billing#auth` holds
