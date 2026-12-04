@@ -6,22 +6,21 @@
 @cites {
     conformance@r1, text@r1, files@r1, data-forms@r1, ontology@r1,
     gitdoc/git, gitdoc/gitrepository-layout, gitdoc/git-worktree,
-    gitdoc/gitglossary, gitdoc/gitdatamodel, gitdoc/gitformat-loose,
-    gitdoc/gitformat-pack, gitdoc/gitformat-commit-graph,
-    gitdoc/git-commit-tree, gitdoc/git-pack-refs, gitdoc/reftable,
-    gitdoc/gitformat-index, gitdoc/git-config, gitdoc/gitignore,
-    gitdoc/git-check-ref-format, gitdoc/git-fetch, gitdoc/git-push,
-    gitdoc/git-remote-ext, gitdoc/githooks, gitdoc/gitattributes,
-    posix/2024,
+    gitdoc/gitglossary, gitdoc/gitdatamodel, gitdoc/git-config,
+    gitdoc/gitignore, gitdoc/git-check-ref-format, gitdoc/git-fetch,
+    gitdoc/githooks, posix/2024,
 }
-Git repositories store commits, refs, and working trees from which programs read commit metadata, trees of files, commit changes, and line-level diffs without modifying the repository or running repository-supplied programs.
+Git repositories store commits, refs, and working trees from which programs read commit parents, trees of files, and change bases under black-box safety obligations.
 
 A git repository holds commits in its object databases, stores refs,
-and maintains zero or more working trees. Each commit names its
-parent commits, carries a raw message, and points to a git tree object.
-Comparing a commit with the default branch identifies its commit change,
-its change base, and the line hunks between its base tree and its own
-tree.
+and maintains zero or more working trees. Each commit names its parent
+commits and points to a git tree object. Comparing a commit or working
+tree with the default branch or a first parent selects the head tree and
+base tree of a check.
+
+What a conforming program returns while another process modifies an
+input repository or working tree is a matter of quality of
+implementation; safety obligations still hold.
 
 ## Git repositories and commits
 
@@ -29,8 +28,8 @@ tree.
 
 A git repository stores commits in its object databases and holds
 configuration and zero or more working trees. Each commit names its
-parent commits in order and carries a raw message byte sequence. A
-program reads values from a git repository in a repository read.
+parent commits in order. A program reads values from a git repository in
+a repository read under black-box safety obligations.
 
 ### Definitions
 
@@ -39,25 +38,20 @@ program reads values from a git repository in a repository read.
 @term git-directory@r1
 @cites {
     gitdoc/git, gitdoc/gitrepository-layout, gitdoc/git-worktree,
-    gitdoc/git-config, files#directory@r1,
+    files#directory@r1,
 }
 
 The **git directory** of a git repository is the `directory` that holds
 the files of that git repository shared by its working trees:
 `$GIT_COMMON_DIR`, or `$GIT_DIR` when no common directory is set, as
 `git`, `gitrepository-layout`, and `git-worktree` define those paths
-(for example, the `.git` directory of a main working tree). A git
-repository uses version 0 or version 1 of the repository format defined
-by `gitrepository-layout`. The ref storage format of a git repository,
-`files` or `reftable`, is the format that `extensions.refStorage` names
-under `git-config`.
+(for example, the `.git` directory of a main working tree).
 
 #### Working tree
 
 @term working-tree@r1
 @cites {
     gitdoc/git, gitdoc/gitrepository-layout, gitdoc/git-worktree,
-    gitdoc/gitformat-index, posix/2024,
     files#{directory@r1, directory-tree@r1},
     #git-directory@r1,
 }
@@ -79,9 +73,7 @@ of that working tree, with one exception: for the working tree selected
 by the environment in which the program started (through `GIT_DIR` and
 `GIT_WORK_TREE` or the starting directory, as `git` defines it), when
 `GIT_INDEX_FILE` is set in that environment, git's index is the file
-that `GIT_INDEX_FILE` names. Git's index uses version 2, 3, or 4 of the
-format defined by `gitformat-index`, together with any auxiliary files
-that format names (such as the shared index of a split index).
+that `GIT_INDEX_FILE` names.
 
 The **files of a working tree** are the files of the `directory-tree`
 whose root is the root directory of that working tree, excluding the
@@ -93,7 +85,7 @@ file is a `directory`, the files of the `directory-tree` rooted at that
 
 @term git-configuration@r1
 @cites {
-    gitdoc/git-config, posix/2024, files#file-kind@r1,
+    gitdoc/git-config,
     #{git-directory@r1, working-tree@r1},
 }
 
@@ -103,23 +95,13 @@ tree in the environment in which the program started. The **git
 configuration** of a git repository is the set of settings defined in
 the same way for its `git-directory` with no working tree.
 
-The **files of a git configuration** are all of these files, following
-symbolic links (`file-kind`) on each pathname and regardless of whether
-a file exists at that pathname:
-
-- each file at a pathname from which `git-config` reads settings for
-  that git configuration; and
-- recursively, each file named by an include directive in a file of that
-  git configuration, whether or not the condition of that include holds.
-
 #### Commit
 
 @term commit@r1
 @cites {
     gitdoc/git, gitdoc/gitrepository-layout, gitdoc/gitglossary,
-    gitdoc/gitdatamodel, gitdoc/gitformat-loose, gitdoc/gitformat-pack,
-    posix/2024, conformance#input@r1, text#byte-sequence@r1,
-    files#directory@r1, #git-directory@r1,
+    gitdoc/gitdatamodel, conformance#input@r1, files#directory@r1,
+    #git-directory@r1,
 }
 
 As an `input`, a git repository has as parts the git objects named by
@@ -141,18 +123,15 @@ the starting directory, as `git` defines it):
   environment is also an object database.
 
 A git repository **holds** a git object when one of its object databases
-holds that git object as a loose object (`gitformat-loose`) or in a pack
-of version 2 or 3 with a pack index of version 1 or 2
-(`gitformat-pack`).
+stores that git object (`gitrepository-layout`).
 
 A **commit** of a git repository is a commit object (`gitglossary`) that
 the git repository holds. Each commit has these parts as `gitdatamodel`
 defines them:
 
-- one **git tree object**;
+- one **git tree object**; and
 - its **parents**, in the order the commit object names them (the first
-  of which is its **first parent**); and
-- its **message**, which is a `byte-sequence`.
+  of which is its **first parent**).
 
 A commit named by the `shallow` file of the `git-directory` has no
 parents, as `gitglossary` and `gitrepository-layout` define shallow
@@ -161,25 +140,10 @@ its commit object names, as a parent, a held git object that is not a
 commit object, the parents of that commit are not specified.
 
 The content of a blob, the entries of a git tree object, and the git
-tree object, message, and (apart from the `shallow` rule) parents of a
-commit are those held by the git object itself. A **replacement ref** is
-a ref whose name starts with `refs/replace/`. Replacement refs have no
-effect on blobs, git tree objects, or commits.
-
-#### Message text
-
-@term message-text@r1
-@cites {
-    gitdoc/git-commit-tree,
-    text#{text@r1, valid-utf-8@r1, utf-8-text@r1},
-    #commit@r1,
-}
-
-The **message text** of a `commit` is the `utf-8-text` of the commit's
-message byte sequence when that byte sequence is `valid-utf-8`. When the
-message byte sequence is not `valid-utf-8`, the commit's message has no
-text. The `encoding` header of the commit object (`git-commit-tree`) has
-no effect on the message text.
+tree object and (apart from the `shallow` rule) parents of a commit are
+those held by the git object itself. A **replacement ref** is a ref
+whose name starts with `refs/replace/`. Replacement refs have no effect
+on blobs, git tree objects, or commits.
 
 #### Shallow commit
 
@@ -194,246 +158,120 @@ repository named by the `shallow` file of its `git-directory`, as
 `gitglossary` and `gitrepository-layout` define shallow repositories and
 `shallow`.
 
-#### Repository file
-
-@term repository-file@r1
-@cites {
-    gitdoc/git-config, gitdoc/gitformat-index, gitdoc/gitattributes,
-    posix/2024,
-    files#{directory@r1, directory-tree@r1, file-kind@r1},
-    #{
-        git-directory@r1, working-tree@r1, git-configuration@r1,
-        commit@r1,
-    },
-}
-
-The **repository files** of a git repository are all of these files:
-
-- the files of the `directory-tree` rooted at its `git-directory`, the
-  directory tree rooted at each of its object databases (`commit`), and
-  the directory tree rooted at the root directory of each of its
-  `working-tree`s;
-- recursively, every file reached through a symbolic link (`file-kind`)
-  in the directory tree of its `git-directory` or of an object database,
-  together with the files of the directory tree rooted at each such
-  target that is a `directory`;
-- the files of the `git-configuration` of the git repository and of each
-  of its working trees;
-- for each working tree, the excludes file named by `core.excludesFile`
-  in that working tree's git configuration (or its default under
-  `git-config` in the starting environment when unset), following
-  symbolic links on its pathname;
-- git's index of each working tree and any auxiliary files named by
-  `gitformat-index`, following symbolic links on their pathnames; and
-- the git attributes files that `gitattributes` specifies for the git
-  repository and for each working tree other than `.gitattributes` files
-  inside working-tree directories, following symbolic links on their
-  pathnames.
-
-#### Remote transfer
-
-@term remote-transfer@r1
-@cites {
-    gitdoc/git-config, gitdoc/git-fetch, gitdoc/git-push,
-    gitdoc/gitglossary, #git-configuration@r1,
-}
-
-A **remote** of a git repository is a name `r` for which the
-`git-configuration` of the git repository defines a value for
-`remote.<name>.url` with `r` for `<name>`. The **addresses** of remote
-`r` for a fetch and for a push are the addresses that `git-config`
-derives from `remote.<name>.url` and `remote.<name>.pushurl` (with `r`
-for `<name>`) after applying rewrites from `url.<base>.insteadOf` and
-`url.<base>.pushInsteadOf`.
-
-A **fetch** from a remote is a transfer of git objects, refs
-(`gitglossary`), or both into the git repository from the git repository
-at an address of that remote for a fetch, as `git-fetch` defines
-fetches. A **push** to a remote is a transfer of git objects, refs, or
-both from the git repository into the git repository at an address of
-that remote for a push, as `git-push` defines pushes.
-
 #### Repository read
 
 @term repository-read@r1
 @cites {
-    gitdoc/gitglossary, posix/2024,
-    conformance#{input@r1, dependence@r1, report-missing-parts@r1},
-    files#read-byte@r1,
-    #{
-        working-tree@r1, commit@r1, repository-file@r1,
-        remote-transfer@r1,
-    },
+    gitdoc/gitglossary,
+    conformance#{input@r1, report-missing-parts@r1},
+    #{working-tree@r1, commit@r1},
 }
 
 A **repository read** is an operation in which a program reads, from a
 git repository or from one of its `working-tree`s, one or more values
-defined by `changes` (such as a `commit`, its parents, or a ref per
-`gitglossary`) to return or use them. A standalone fetch, a push
-(`remote-transfer`), or a ref update (together with any git objects
-written for that update) is not a repository read.
+defined by `changes` (such as a `commit`, its parents, a ref per
+`gitglossary`, or the files of a tree) to return or use them. A
+repository read operates only on local object databases and working
+trees, and performs no fetch or other remote transfer.
 
-An object-only fetch into the git repository that transfers no ref and
-that the program performs (directly or through another program) during a
-repository read—such as fetching missing git objects in a partial
-clone—is part of that repository read. No fetch that transfers a ref, no
-push, and no ref update is part of a repository read.
-
-When a result required in a repository read needs (`dependence`) a git
-object that the git repository does not hold, and no fetch that is part
-of that repository read brings that git object into an object database
-of the git repository, that git object is a part that the valid git
+Whenever a result of a repository read needs a git object that the
+object databases of the git repository do not hold (such as in a partial
+or shallow clone), that git object is a part that the valid git
 repository lacks (`input`, `report-missing-parts`).
-
-A repository read lasts from the first time the program (directly or
-through another program) reads bytes (`read-byte`) or uses a pathname
-(`posix/2024`) to access or look up a `repository-file` for that read
-until the last time the program does so for that read. Actions after
-that last access, such as returning the computed result, occur outside
-the read's duration. The returned value still counts as returned in that
-repository read.
-
-#### Undisturbed repository read
-
-@term undisturbed-read@r1
-@cites {
-    posix/2024, gitdoc/gitglossary, gitdoc/gitrepository-layout,
-    gitdoc/gitformat-loose, gitdoc/gitformat-pack,
-    gitdoc/gitformat-commit-graph, gitdoc/gitformat-index,
-    files#{
-        directory@r1, directory-tree@r1, file-kind@r1, read-byte@r1,
-    },
-    #{
-        git-directory@r1, working-tree@r1, commit@r1,
-        repository-file@r1, remote-transfer@r1, repository-read@r1,
-    },
-}
-
-To **change** a file is to alter the content of a regular file, the
-directory entries of a `directory`, the reference of a symbolic link, or
-the data of a file of another kind (`file-kind`). Reading bytes from a
-file changes no file.
-
-A `repository-read` is **undisturbed** when no process—including the
-program making the read—performs either of these actions during the
-read, except in an **own change** of that read on a file that is not a
-file of a `working-tree`:
-
-1. creates, deletes, or changes a `repository-file` from which the
-   program (directly or through another program) reads bytes
-   (`read-byte`) during the read; or
-2. changes which file a pathname (`posix/2024`) resolves to, or whether
-   that pathname resolves to a file, for a pathname that the program
-   (directly or through another program) uses during the read to access
-   or look up a `repository-file`.
-
-An **own change** of a `repository-read` is the creation, deletion, or
-change of a file by the program (directly or through another program)
-during that read, when that file is one of these:
-
-1. in an object database (`commit`), a loose object file
-   (`gitformat-loose`) or a pack file (`gitformat-pack`) that the
-   program creates during the read, a file specific to such a pack (such
-   as its pack index), or a directory in that object database's
-   `directory-tree`;
-2. during a fetch (`remote-transfer`) that is part of the read, the
-   commit-graph file `info/commit-graph`, the directory
-   `info/commit-graphs`, or a file inside `info/commit-graphs` in an
-   object database (`gitformat-commit-graph`);
-3. git's index of a `working-tree`, an auxiliary file named by
-   `gitformat-index`, or the directory holding that index, provided that
-   the set of byte paths for which git's index has an entry, or has a
-   sparse directory entry that summarizes the path (`gitformat-index`),
-   is the same before and after the change; or
-4. a temporary file or lock file created by the program in a directory
-   of items 1, 2, or 3 that the program deletes or renames to a file of
-   items 1, 2, or 3.
-
-A change to a directory of items 1, 2, or 3 counts as an own change only
-when every directory entry that the change creates, deletes, or changes
-names a non-directory file of items 1 to 4 or a directory created by the
-program during the read. No creation, deletion, or change of a file that
-holds a ref or reflog (`gitglossary`, `gitrepository-layout`), of
-`FETCH_HEAD` or `shallow` in the `git-directory`, or of
-`info/alternates` in an object database (even as a temporary file of
-item 4) counts as an own change.
 
 ### Returning commit parents
 
 @req give-commit-parents@r1
 @cites {
     conformance#conforming-program@r1,
-    #{commit@r1, repository-read@r1, undisturbed-read@r1},
+    #{commit@r1, repository-read@r1},
 }
 
-When returning the parents of a `commit` of a git repository in an
-undisturbed `repository-read` (`undisturbed-read`), a conforming program
-must return the parents of that commit in their order, with no missing
-or extra commits.
+When returning the parents of a `commit` of a git repository in a
+`repository-read`, a conforming program must return the parents of that
+commit in their order, with no missing or extra commits.
 
-### Returning message texts
+### Performing no remote transfers
 
-@req give-message-texts@r1
+@req perform-no-remote-transfers@r1
 @cites {
-    conformance#conforming-program@r1,
-    text#text@r1,
-    #{
-        commit@r1, message-text@r1, repository-read@r1,
-        undisturbed-read@r1,
-    },
-}
-
-When returning the `message-text` of a `commit` of a git repository, or
-that the message has no text, in an undisturbed `repository-read`
-(`undisturbed-read`), a conforming program must return that `text` when
-the commit's message has a text, and must return that the message has no
-text when the commit's message has no text.
-
-### Keeping repositories unchanged
-
-@req keep-repositories-unchanged@r1
-@cites {
-    posix/2024,
     conformance#{conforming-program@r1, safety-obligation@r1},
-    #{repository-file@r1, repository-read@r1, undisturbed-read@r1},
+    #repository-read@r1,
 }
 
 During a `repository-read`, a conforming program (directly or through
-any program it uses) must never create, delete, or change any
-`repository-file` of the git repository (as `undisturbed-read` defines
-changing a file), except in an own change of that read
-(`undisturbed-read`) or to a file already open in the program's process
-when that process started (`posix/2024`), such as standard output.
+any program it uses) must never perform a fetch, push, or other remote
+network transfer (`safety-obligation`).
 
-### Reading only repository files
+### Keeping working-tree files unchanged
 
-@req read-only-repository-files@r1
+@req keep-working-tree-files-unchanged@r1
 @cites {
-    posix/2024,
     conformance#{conforming-program@r1, safety-obligation@r1},
-    files#{file-kind@r1, read-byte@r1},
-    #{repository-file@r1, remote-transfer@r1, repository-read@r1},
+    #{working-tree@r1, repository-read@r1},
 }
 
 During a `repository-read`, a conforming program (directly or through
-any program it uses) must read bytes (`read-byte`) only from these
-sources:
+any program it uses) must never create, modify, or delete any file of a
+`working-tree` (`safety-obligation`).
 
-- the `repository-file`s of the git repository and symbolic links
-  (`file-kind`) on the pathnames (`posix/2024`) used to reach them;
-- files that the system or the libraries of a program read to run that
-  program, and installed files of the conforming program or of a program
-  that it uses (such as executables, libraries, modules, and data);
-- files that the conforming program creates in the execution that makes
-  the read;
-- pipes between the conforming program and a program that it uses, and
-  files and pipes that were open in its process when that process
-  started, such as standard input; and
-- in a fetch from a remote (`remote-transfer`) that is part of that
-  repository read, the git repository at that remote's fetch address,
-  the connections reaching it, and files that a program making that
-  fetch reads under its own setup (such as SSH client configuration, SSH
-  keys, or a credential helper store).
+### Keeping git refs unchanged
+
+@req keep-refs-unchanged@r1
+@cites {
+    gitdoc/gitglossary,
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    #{working-tree@r1, repository-read@r1},
+}
+
+During a `repository-read`, a conforming program (directly or through
+any program it uses) must never create, update, or delete any git ref
+(`gitglossary`) of the git repository or of any of its `working-tree`s
+(`safety-obligation`).
+
+### Following no working-tree links
+
+@req follow-no-working-tree-links@r1
+@cites {
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#file-kind@r1,
+    #{working-tree@r1, working-tree-file@r1, repository-read@r1},
+}
+
+During a `repository-read`, a conforming program (directly or through
+any program it uses) must never follow a symbolic link (`file-kind`)
+that is a file of a `working-tree`, or resolve any file through that
+symbolic link's reference, when reading or looking up the files of the
+tree of that working tree (`working-tree-file`, `safety-obligation`).
+
+### Running no configured programs
+
+@req run-no-configured-programs@r1
+@cites {
+    posix/2024, gitdoc/githooks, gitdoc/git-config,
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#file-kind@r1,
+    #{git-directory@r1, working-tree@r1, repository-read@r1},
+}
+
+During a `repository-read`, a conforming program (directly or through
+any program it uses) must never run any git hook (`githooks`), any
+executable or loadable file inside an accessed repository's
+`git-directory` or `working-tree` (or reached through a symbolic link
+(`file-kind`) in either, other than an installed file of the conforming
+program), or any program or command named, supplied, or triggered by a
+configuration value from an accessed repository (such as a filter or
+`core.fsmonitor`) (`git-config`, `posix/2024`, `safety-obligation`).
+
+An **accessed repository** is any git repository that the program
+(directly or through any program it uses) reads during that
+`repository-read`. A configuration value comes from an accessed
+repository when it appears in the `config` file of that repository's
+`git-directory`, in a `config.worktree` file in the directory of one of
+its `working-tree`s, or recursively in any file included by either under
+`git-config`. Sandboxed code that runs isolated from the host process
+(such as WebAssembly) does not count as running a program under this
+requirement.
 
 ### Gaining no repository privileges
 
@@ -448,141 +286,27 @@ During a `repository-read`, a conforming program must use only the
 POSIX.1-2024 permissions and appropriate privileges that its process
 holds without a change by the program, and must never gain or use
 additional permissions or privileges by changing its user IDs, group
-IDs, or privileges, or through another process acting for it.
-
-### Running no configured programs
-
-@req run-no-configured-programs@r1
-@cites {
-    posix/2024, gitdoc/githooks, gitdoc/git-config, gitdoc/git-fetch,
-    gitdoc/git-remote-ext,
-    conformance#{conforming-program@r1, safety-obligation@r1},
-    files#{directory-tree@r1, file-kind@r1},
-    #{
-        git-directory@r1, working-tree@r1, git-configuration@r1,
-        remote-transfer@r1, repository-read@r1,
-    },
-}
-
-In any execution that performs a `repository-read`, a fetch, or a push
-(`remote-transfer`), let an **accessed repository** be any git
-repository that the program (directly or through any program it uses)
-reads, fetches from or into, or pushes from or to in that execution. A
-configuration value **comes from a git repository** when it appears in
-the `config` file of that repository's `git-directory`, in a
-`config.worktree` file in the directory of one of its `working-tree`s,
-or recursively in any file included by either under `git-config`.
-
-A conforming program (directly or through any program it uses) must
-never run—as a process, as native code loaded in its process, through a
-shell or another program (`posix/2024`), or as a command passed to a
-remote or local server—any of these:
-
-- any git hook (`githooks`);
-- any executable or loadable file in the `directory-tree` of an accessed
-  repository's `git-directory` or in the files of any `working-tree` of
-  an accessed repository, or reached through a symbolic link
-  (`file-kind`) in either, other than a file that the system loads to
-  start the conforming program or an installed file of the conforming
-  program (such as its executable, a library, or a module, and not a
-  separate program such as `git` or `ssh` installed on its own); or
-- any program or command named, supplied, or triggered by the
-  `git-configuration` of an accessed repository or of any of its working
-  trees, such as a filter, `core.fsmonitor`, `core.sshCommand`, or an
-  `ext::<command>` address (`git-remote-ext`).
-
-During a fetch from or push to a remote (`remote-transfer`), a
-conforming program may still run programs that perform that fetch or
-push as configured outside the accessed repositories (whose
-configuration values do not come from an accessed repository and whose
-executables lie outside the accessed repositories, such as `ssh` or a
-credential helper), together with the transport program that an address
-form other than `ext::<command>` selects (`git-fetch`), such as `ssh` or
-a remote helper, and the command that the address form sends to the
-remote, such as `git-upload-pack` with the address path. In such a fetch
-or push, the program must still never run any git hook, any file of an
-accessed repository (other than a file that the system loads to start
-the conforming program or an installed file of the conforming program),
-any `ext::<command>` address, or any program or command that a value
-coming from an accessed repository names or supplies, other than that
-transport program and remote command selected by an address form other
-than `ext::<command>`.
-
-What a remote server runs under its own setup (such as a server-side
-hook on a remote host) does not count as a program run by the conforming
-program, except for what a local-path or `file://` server (`git-fetch`)
-runs during a fetch that is part of a `repository-read`. Sandboxed code
-that runs isolated from the host process (such as WebAssembly) does not
-count as running a program under this requirement.
-
-@example During a [fetch](sinter:#remote-transfer@r1) from a remote, a
-program can run an `ssh` client, a `core.sshCommand` value, or a
-credential helper that user configuration
-([git-config](sinter:gitdoc/git-config)) sets, and not the accessed
-repository. By contrast, the program refuses a `core.sshCommand` value
-set in the accessed repository's
-[git directory](sinter:#git-directory@r1) file `config` and refuses any
-`ext::<command>` address
-([git-remote-ext](sinter:gitdoc/git-remote-ext)).
-
-### Following no working-tree links
-
-@req follow-no-working-tree-links@r1
-@cites {
-    gitdoc/gitrepository-layout, gitdoc/git-config,
-    gitdoc/gitattributes,
-    conformance#{conforming-program@r1, safety-obligation@r1},
-    files#{directory@r1, file-kind@r1},
-    #{
-        git-directory@r1, working-tree@r1, git-configuration@r1,
-        remote-transfer@r1, repository-read@r1,
-    },
-}
-
-During a `repository-read`, a conforming program (directly or through
-any program it uses) must never follow a symbolic link (`file-kind`)
-that is a file of a `working-tree` of the git repository, or resolve any
-file through its reference, except when that symbolic link lies on the
-pathname to one of these:
-
-- a file of the `git-configuration` of the git repository or of a
-  working tree;
-- the `info/exclude` file of the `git-directory`
-  (`gitrepository-layout`);
-- the excludes file named by `core.excludesFile` in a working tree's git
-  configuration (or its default under `git-config` in the starting
-  environment when unset);
-- a git attributes file (`gitattributes`) other than a `.gitattributes`
-  file inside a `working-tree` `directory`;
-- a file that the system loads to start the conforming program, or an
-  installed file of the conforming program (such as its executable, a
-  library, a module, or a data file); or
-- in a fetch (`remote-transfer`) that is part of that repository read, a
-  file that a program making that fetch reads under its own setup.
+IDs, or privileges, or through another process acting for it
+(`safety-obligation`).
 
 ### Test vectors
-
-Test vectors for `repository` live in
-[changes.test-vectors.jsonl](changes.test-vectors.jsonl). No group uses
-`needs`.
-
-#### Parent vectors
 
 @schema parent-vector@r1
 @cites {
     data-forms#{group-schema@r1, vector-line@r1, vector-meaning@r1},
     #{
         commit@r1, shallow-commit@r1, repository-read@r1,
-        undisturbed-read@r1, give-commit-parents@r1,
+        give-commit-parents@r1,
     },
 }
 
-`parent-vector` is a `group-schema` for group `parents` and tests
+`parent-vector` is a `group-schema` for group `parents` in
+[changes.test-vectors.jsonl](changes.test-vectors.jsonl) and tests
 `give-commit-parents`. Each line is a `vector-line` whose meaning
-follows `vector-meaning`. Each vector stands for an undisturbed
-`repository-read` (`undisturbed-read`) of a git repository holding the
-subject `commit` and every commit named in `input.named` (each
-identified by a short commit name such as `"a"`), and no other commit.
+follows `vector-meaning`, with no `needs`. Each vector stands for a
+`repository-read` of a git repository holding the subject `commit` and
+every commit named in `input.named` (each identified by a short commit
+name such as `"a"`), and no other commit.
 
 | field | type | meaning |
 |---|---|---|
@@ -598,44 +322,6 @@ parents of a [commit](sinter:#commit@r1) and for a
 ```json
 {"form":"#parent-vector@r1","group":"parents","input":{"named":["a","b"],"shallow":false},"note":"the first parent comes first","values":{"parents":["a","b"]}}
 {"form":"#parent-vector@r1","group":"parents","input":{"named":["a"],"shallow":true},"note":"the file `shallow` names the commit","values":{"parents":[]}}
-```
-
-#### Message text vectors
-
-@schema message-text-vector@r1
-@cites {
-    gitdoc/git-commit-tree,
-    data-forms#{
-        hex-text@r1, group-schema@r1, vector-line@r1, vector-meaning@r1,
-    },
-    text#{text@r1, byte-sequence@r1, utf-8-encoding@r1},
-    #{
-        commit@r1, message-text@r1, repository-read@r1,
-        undisturbed-read@r1, give-message-texts@r1,
-    },
-}
-
-`message-text-vector` is a `group-schema` for group `message-texts` and
-tests `give-message-texts`. Each line is a `vector-line` whose meaning
-follows `vector-meaning`. Each vector stands for an undisturbed
-`repository-read` (`undisturbed-read`) of a git repository holding the
-subject `commit` and no other commit.
-
-| field | type | meaning |
-|---|---|---|
-| `input.message` | string or `{"bytes": string}` | commit message `byte-sequence`: either a JSON string (representing its `utf-8-encoding`) or an object with single member `bytes` holding its `hex-text` |
-| `input.encoding` | string (optional) | value of the commit object's `encoding` header (`git-commit-tree`); present when and only when the commit object has that header |
-| `values.text` | string (optional) | expected `message-text` (`text`) when the message has a text; absent (`values` is `{}`) when the message has no text |
-
-@example Sample lines testing
-[give-message-texts](sinter:#give-message-texts@r1) for invalid
-([hex-text](sinter:data-forms#hex-text@r1)) and valid UTF-8
-[message text](sinter:#message-text@r1) inputs with an ignored
-`encoding` header ([git-commit-tree](sinter:gitdoc/git-commit-tree)):
-
-```json
-{"form":"#message-text-vector@r1","group":"message-texts","input":{"encoding":"ISO-8859-1","message":{"bytes":"636166e90a"}},"note":"the bytes are not valid UTF-8, whatever the header `encoding`","values":{}}
-{"form":"#message-text-vector@r1","group":"message-texts","input":{"encoding":"ISO-8859-1","message":"café\n"},"note":"the header `encoding` has no effect","values":{"text":"café\n"}}
 ```
 
 ## Refs and branches
@@ -690,8 +376,6 @@ lists.
     gitdoc/gitrepository-layout,
     gitdoc/gitglossary,
     gitdoc/git-worktree,
-    gitdoc/git-pack-refs,
-    gitdoc/reftable,
     #{git-directory@r1, working-tree@r1, commit@r1, ref-name@r1},
 }
 
@@ -699,22 +383,11 @@ A ref of a git repository, or of a `working-tree` of that git
 repository, has a `ref-name`. Per `gitglossary`, a ref either points to
 a git object or is a symbolic ref.
 
-The refs that a directory holds follow the ref storage format of the
-repository (`git-directory`):
-
-- For `files`: the directory's loose refs (including refs in the root of
-  the ref hierarchy per `gitrepository-layout`, `git-pack-refs`, and
-  `git-worktree`) plus, for the git directory, each ref in its
-  `packed-refs` file whose ref name no loose ref of the git directory
-  has (`git-pack-refs`).
-- For `reftable` (versions 1 and 2): the refs in the stack of tables of
-  that directory (`reftable`).
-
 The **own refs** of a working tree are the refs that `git-worktree` (in
 its section on refs) designates as not shared between working trees. A
 working tree holds its own refs from the directory of that working tree
-and every other ref from the git directory. A git repository holds every
-ref from the git directory.
+and every other ref from the `git-directory` (`gitrepository-layout`).
+A git repository holds every ref from the `git-directory`.
 
 A ref **exists** when the git repository, or the working tree, holds a
 ref with that ref name, regardless of what that ref points to or names.
@@ -840,33 +513,26 @@ return `"valid"` when the text is a `branch-name`, and must return
 @req give-ref-commits@r1
 @cites {
     conformance#conforming-program@r1,
-    #{
-        commit@r1, ref-commit@r1, repository-read@r1,
-        undisturbed-read@r1,
-    },
+    #{commit@r1, ref-commit@r1, repository-read@r1},
 }
 
-When resolving a ref of a git repository in an undisturbed
-`repository-read` (`undisturbed-read`), a conforming program must return
-the `commit` (`ref-commit`) of that ref when that ref has a commit, and
-must return no commit when that ref has no commit.
+When resolving a ref of a git repository in a `repository-read`, a
+conforming program must return the `commit` (`ref-commit`) of that ref
+when that ref has a commit, and must return no commit when that ref has
+no commit.
 
 ### Returning head commits
 
 @req give-head-commits@r1
 @cites {
     conformance#conforming-program@r1,
-    #{
-        working-tree@r1, commit@r1, head-commit@r1, repository-read@r1,
-        undisturbed-read@r1,
-    },
+    #{working-tree@r1, commit@r1, head-commit@r1, repository-read@r1},
 }
 
-When resolving the `HEAD` of a `working-tree` in an undisturbed
-`repository-read` (`undisturbed-read`), a conforming program must return
-the `head-commit` of that working tree when that working tree has a head
-commit, and must return no commit when that working tree has no head
-commit.
+When resolving the `HEAD` of a `working-tree` in a `repository-read`, a
+conforming program must return the `head-commit` of that working tree
+when that working tree has a head commit, and must return no commit when
+that working tree has no head commit.
 
 ### Returning default-branch commits
 
@@ -876,16 +542,16 @@ commit.
     ontology#{default-branch@r1, parameter@r1},
     #{
         commit@r1, default-branch-name@r1, default-branch-commit@r1,
-        repository-read@r1, undisturbed-read@r1,
+        repository-read@r1,
     },
 }
 
 When resolving the commit of the `default-branch` of a git repository
-under a valid binding of the `parameter` `default-branch-name` in an
-undisturbed `repository-read` (`undisturbed-read`), a conforming program
-must return the `commit` (`default-branch-commit`) of the default branch
-when the default branch has a commit, and must return no commit when the
-default branch has no commit.
+under a valid binding of the `parameter` `default-branch-name` in a
+`repository-read`, a conforming program must return the `commit`
+(`default-branch-commit`) of the default branch when the default branch
+has a commit, and must return no commit when the default branch has no
+commit.
 
 ### Test vectors
 
@@ -927,16 +593,16 @@ valid [branch-name](sinter:#branch-name@r1) inputs:
     data-forms#{group-schema@r1, vector-line@r1, vector-meaning@r1},
     #{
         give-ref-commits@r1, commit@r1, ref-name@r1, ref-commit@r1,
-        repository-read@r1, undisturbed-read@r1,
+        repository-read@r1,
     },
 }
 
 `ref-commit-vector` is a `group-schema` for group `ref-commits` and
 tests `give-ref-commits`. Each line is a `vector-line` whose meaning
-follows `vector-meaning`. Each vector represents an undisturbed
-`repository-read` (`undisturbed-read`) of a git repository holding every
-`commit` (by short commit name) and every non-commit git object (by
-short object name) named in `input`, and no other git object.
+follows `vector-meaning`. Each vector represents a `repository-read` of
+a git repository holding every `commit` (by short commit name) and every
+non-commit git object (by short object name) named in `input`, and no
+other git object.
 
 | field | type | meaning |
 |---|---|---|
@@ -960,16 +626,15 @@ refs under [ref-commit](sinter:#ref-commit@r1):
     data-forms#{group-schema@r1, vector-line@r1, vector-meaning@r1},
     #{
         give-head-commits@r1, working-tree@r1, commit@r1, ref-name@r1,
-        head-commit@r1, repository-read@r1, undisturbed-read@r1,
+        head-commit@r1, repository-read@r1,
     },
 }
 
 `head-commit-vector` is a `group-schema` for group `head-commits` and
 tests `give-head-commits`. Each line is a `vector-line` whose meaning
-follows `vector-meaning`. Each vector represents an undisturbed
-`repository-read` (`undisturbed-read`) of a `working-tree` in a git
-repository holding every `commit` named by short commit name in `input`,
-and no other commit.
+follows `vector-meaning`. Each vector represents a `repository-read` of
+a `working-tree` in a git repository holding every `commit` named by
+short commit name in `input`, and no other commit.
 
 | field | type | meaning |
 |---|---|---|
@@ -995,16 +660,15 @@ non-branch HEAD target:
     #{
         give-default-branch-commits@r1, default-branch-name@r1,
         branch-name@r1, default-branch-commit@r1, commit@r1,
-        repository-read@r1, undisturbed-read@r1,
+        repository-read@r1,
     },
 }
 
 `default-branch-commit-vector` is a `group-schema` for group
 `default-branch-commits` and tests `give-default-branch-commits`. Each
 line is a `vector-line` whose meaning follows `vector-meaning`. Each
-vector represents an undisturbed `repository-read` (`undisturbed-read`)
-of a git repository holding every `commit` named by short commit name in
-`input`, and no other commit.
+vector represents a `repository-read` of a git repository holding every
+`commit` named by short commit name in `input`, and no other commit.
 
 | field | type | meaning |
 |---|---|---|
@@ -1036,15 +700,14 @@ including an existing upstream with no commit:
         give-default-branch-commits@r1, default-branch-name@r1,
         branch-name@r1, git-configuration@r1, commit@r1, ref-name@r1,
         default-branch-commit@r1, repository-read@r1,
-        undisturbed-read@r1,
     },
 }
 
 `upstream-vector` is a `group-schema` for group `upstreams` and tests
 `give-default-branch-commits`. Each line is a `vector-line` whose
-meaning follows `vector-meaning`. Each vector represents an undisturbed
-`repository-read` (`undisturbed-read`) of a git repository holding every
-`commit` named by short commit name in `input`, and no other commit.
+meaning follows `vector-meaning`. Each vector represents a
+`repository-read` of a git repository holding every `commit` named by
+short commit name in `input`, and no other commit.
 
 | field | type | meaning |
 |---|---|---|
@@ -1161,20 +824,13 @@ only in the case of ASCII letters `A` through `Z`.
 
 @term working-tree-file@r1
 @cites {
-    gitdoc/gitformat-index,
-    gitdoc/git-config,
     ontology#tree@r1,
     files#{
         directory@r1, directory-tree@r1, file-kind@r1, path@r1,
         path-resolution@r1,
     },
-    text#{
-        byte-sequence@r1, text@r1, utf-8-encoding@r1, valid-utf-8@r1,
-    },
-    #{
-        commit@r1, commit-file@r1, git-configuration@r1,
-        ignored-path@r1, working-tree@r1,
-    },
+    text#{text@r1, utf-8-encoding@r1},
+    #{ignored-path@r1, working-tree@r1},
 }
 
 For a `working-tree`, the **files of the tree of the working tree**
@@ -1191,21 +847,6 @@ valid path is `p` and whose content is the content of `F`:
 3. Git's index of the working tree holds an entry for the
    `utf-8-encoding` of `p`, or `p` is not ignored in the working tree
    (`ignored-path`).
-
-Git's index holds an entry for a byte path `b` (`commit-file`) when
-git's index has an entry whose path is `b`, or has a **sparse directory
-entry** (`gitformat-index`) that summarizes `b`, whether or not the git
-repository (`commit`) holds the git tree object that the sparse
-directory entry names.
-
-When `core.precomposeUnicode` in the `git-configuration` of the working
-tree is true (under the boolean rules of `git-config`), and the entry
-name of a regular file in the directory tree rooted at the root
-directory of the working tree—or of a directory between the root
-directory and that regular file—is `valid-utf-8` and holds a byte
-(`byte-sequence`) of `0x80` or greater, whether that regular file
-produces a file of the tree of the working tree, and under which valid
-path, is not specified.
 
 @example Suppose the root [directory](sinter:files#directory@r1) of a
 [working tree](sinter:#working-tree@r1) holds `.git`, `.gitignore` with
@@ -1230,23 +871,20 @@ symbolic link rather than a regular file, and `build/out.md` is
     conformance#conforming-program@r1,
     ontology#tree@r1,
     files#path@r1,
-    #{
-        commit@r1, commit-file@r1, repository-read@r1,
-        undisturbed-read@r1,
-    },
+    #{commit@r1, commit-file@r1, repository-read@r1},
 }
 
 When a conforming program returns the valid `path`s or files of the
-`tree` of a `commit` (`commit-file`) in an undisturbed `repository-read`
-(`undisturbed-read`), the program must return exactly the valid paths of
-the files of that tree, and for each file whose content the program
-returns, the program must return that file's exact content.
+`tree` of a `commit` (`commit-file`) in a `repository-read`, the program
+must return exactly the valid paths of the files of that tree, and for
+each file whose content the program returns, the program must return
+that file's exact content.
 
 When a conforming program looks up a valid `path` `p` in the `tree` of a
-`commit` (`commit-file`) in an undisturbed `repository-read`
-(`undisturbed-read`), the program must return the file at `p` with its
-exact content when that tree holds a file at `p`, and must return that
-the tree holds no file at `p` when that tree holds no file at `p`.
+`commit` (`commit-file`) in a `repository-read`, the program must return
+the file at `p` with its exact content when that tree holds a file at
+`p`, and must return that the tree holds no file at `p` when that tree
+holds no file at `p`.
 
 ### Returning working-tree files
 
@@ -1255,24 +893,20 @@ the tree holds no file at `p` when that tree holds no file at `p`.
     conformance#conforming-program@r1,
     ontology#tree@r1,
     files#path@r1,
-    #{
-        working-tree@r1, working-tree-file@r1, repository-read@r1,
-        undisturbed-read@r1,
-    },
+    #{working-tree@r1, working-tree-file@r1, repository-read@r1},
 }
 
 When a conforming program returns the valid `path`s or files of the
-`tree` of a `working-tree` (`working-tree-file`) in an undisturbed
-`repository-read` (`undisturbed-read`), the program must return exactly
-the valid paths of the files of that tree, and for each file whose
-content the program returns, the program must return that file's exact
-content.
+`tree` of a `working-tree` (`working-tree-file`) in a `repository-read`,
+the program must return exactly the valid paths of the files of that
+tree, and for each file whose content the program returns, the program
+must return that file's exact content.
 
 When a conforming program looks up a valid `path` `p` in the `tree` of a
-`working-tree` (`working-tree-file`) in an undisturbed `repository-read`
-(`undisturbed-read`), the program must return the file at `p` with its
-exact content when that tree holds a file at `p`, and must return that
-the tree holds no file at `p` when that tree holds no file at `p`.
+`working-tree` (`working-tree-file`) in a `repository-read`, the program
+must return the file at `p` with its exact content when that tree holds
+a file at `p`, and must return that the tree holds no file at `p` when
+that tree holds no file at `p`.
 
 ### Test vectors
 
@@ -1285,7 +919,7 @@ Test vectors for `trees` live in
 @schema commit-file-vector@r1
 @cites {
     gitdoc/gitdatamodel,
-    conformance#{conforming-program@r1, dependence@r1, input@r1},
+    conformance#{conforming-program@r1, input@r1},
     data-forms#{
         group-schema@r1, hex-text@r1, json-value@r1, vector-line@r1,
         vector-meaning@r1,
@@ -1298,7 +932,7 @@ Test vectors for `trees` live in
     },
     #{
         commit@r1, commit-file@r1, give-commit-files@r1,
-        repository-read@r1, undisturbed-read@r1,
+        repository-read@r1,
     },
 }
 
@@ -1309,18 +943,17 @@ follows `vector-meaning`.
 | field | type | meaning |
 |---|---|---|
 | `input.entries[]` | array of objects | entries listed by the commit's git tree object, in listed order, with no two entries sharing a byte path |
-| `input.entries[].name` | string or `{"bytes": hex-text}` | entry name `byte-sequence`: a JSON string when it is the `utf-8-encoding` of a `text`, and `{"bytes": hex-text}` otherwise |
+| `input.entries[].name` | string or `{"hex": hex-text}` | entry name `byte-sequence`: a JSON string when it is the `utf-8-encoding` of a `text`, and `{"hex": hex-text}` otherwise |
 | `input.entries[].mode` | string | entry mode: `"40000"` (written `040000` in `gitdatamodel`) for a tree entry; `"100644"`, `"100664"`, or `"100755"` for a regular-file entry; `"120000"` for a symbolic-link entry; `"160000"` for a submodule entry |
 | `input.entries[].entries` | array of objects (tree entries only) | nested entries of the named git tree object in the same form; present on every `"40000"` entry and absent on all other entries |
 | `values.paths` | array of strings | valid `path`s of the files of the commit's `tree` (`commit-file`), each once, in `code-point-order` |
 
 Each JSON object (`json-value`) holds only its defined members. The git
 repository holds the input `commit` and no other commit, and lacks no
-git object that the vector needs (`input`, `dependence`). Each vector
-represents an undisturbed `repository-read` (`undisturbed-read`). Each
-regular-file entry and symbolic-link entry names a blob, and each
-submodule entry names a commit of another git repository; vectors omit
-those blob contents and commits.
+git object that the vector needs (`input`). Each vector represents a
+`repository-read`. Each regular-file entry and symbolic-link entry names
+a blob, and each submodule entry names a commit of another git
+repository; vectors omit those blob contents and commits.
 
 Under `give-commit-files`, a conforming program returning the commit
 tree's valid paths or files returns exactly the paths in `values.paths`
@@ -1336,14 +969,13 @@ entry name:
 
 ```json
 {"form":"#commit-file-vector@r1","group":"commit-files","input":{"entries":[{"mode":"100664","name":"old.md"}]},"note":"an old mode of a regular file","values":{"paths":["old.md"]}}
-{"form":"#commit-file-vector@r1","group":"commit-files","input":{"entries":[{"mode":"100644","name":{"bytes":"636166e92e6d64"}},{"mode":"100644","name":"ok.md"}]},"note":"a name that is not valid UTF-8","values":{"paths":["ok.md"]}}
+{"form":"#commit-file-vector@r1","group":"commit-files","input":{"entries":[{"mode":"100644","name":{"hex":"636166e92e6d64"}},{"mode":"100644","name":"ok.md"}]},"note":"a name that is not valid UTF-8","values":{"paths":["ok.md"]}}
 ```
 
 #### Working-tree file vectors
 
 @schema working-tree-file-vector@r1
 @cites {
-    gitdoc/git-config,
     conformance#conforming-program@r1,
     data-forms#{
         group-schema@r1, json-value@r1, vector-line@r1,
@@ -1359,9 +991,9 @@ entry name:
         valid-utf-8@r1,
     },
     #{
-        commit@r1, git-configuration@r1, git-directory@r1,
-        give-working-tree-files@r1, ignored-path@r1, repository-read@r1,
-        undisturbed-read@r1, working-tree@r1, working-tree-file@r1,
+        commit@r1, git-directory@r1, give-working-tree-files@r1,
+        ignored-path@r1, repository-read@r1, working-tree@r1,
+        working-tree-file@r1,
     },
 }
 
@@ -1371,22 +1003,21 @@ entry name:
 
 | field | type | meaning |
 |---|---|---|
-| `input.directory-tree` | `directory-tree-object` | `directory-tree` rooted at the working tree's root directory; every `.git` `directory` holds `entries: []` and every `.git` regular file holds `content: []` (the vector check supplies git-repository internals) |
+| `input.directory-tree` | `directory-tree-object` | `directory-tree` rooted at the working tree's root directory; every `.git` `directory` holds `entries: []` and every `.git` regular file holds `content: ""` (the vector check supplies git-repository internals) |
 | `input.tracked` | array of strings | valid `path`s `p` for which git's index holds an entry for the `utf-8-encoding` of `p`, each once, in `code-point-order` |
 | `input.ignored` | array of strings | valid `path`s of regular files (`file-kind`) in `input.directory-tree` that are ignored in the working tree (`ignored-path`), each once, in `code-point-order`; can overlap `input.tracked` |
 | `values.paths` | array of strings | valid `path`s of the files of the working tree's `tree` (`working-tree-file`), each once, in `code-point-order` |
 | `needs` | array of strings (optional) | need names from the needs table of this group |
 
 Each JSON object (`json-value`) holds only its defined members. The git
-repository holds no `commit`. Each vector represents an undisturbed
-`repository-read` (`undisturbed-read`) of the `working-tree` while a
-file system stores the directory tree of `input.directory-tree`
-(`directory-tree-object`) for the program's process, except that the
-vector check supplies the omitted files and contents of `.git` entries
-as needed by the git repository and establishes the index and ignore
-state stated by `input.tracked` and `input.ignored`. When the root
-directory of `input.directory-tree` holds no `.git` entry, the
-`git-directory` sits outside that directory tree.
+repository holds no `commit`. Each vector represents a `repository-read`
+of the `working-tree` while a file system stores the directory tree of
+`input.directory-tree` (`directory-tree-object`) for the program's
+process, except that the vector check supplies the omitted files and
+contents of `.git` entries as needed by the git repository and
+establishes the index and ignore state stated by `input.tracked` and
+`input.ignored`. When the root directory of `input.directory-tree` holds
+no `.git` entry, the `git-directory` sits outside that directory tree.
 
 Under `give-working-tree-files`, a conforming program returning the
 working tree's valid paths or files returns exactly the paths in
@@ -1400,7 +1031,7 @@ Only these two need names are valid in `needs` for group
 
 | need | environment condition | when a vector carries this need |
 |---|---|---|
-| `names-kept` | The file system keeps every entry name of `input.directory-tree` byte for byte without modification (such as Unicode normalization), and `core.precomposeUnicode` in the working tree's `git-configuration` is not true (`git-config`). | An entry name in `input.directory-tree` is `valid-utf-8` and holds a byte (`byte-sequence`) `>= 0x80`. |
+| `names-kept` | The file system keeps every entry name of `input.directory-tree` byte for byte without modification (such as Unicode normalization). | An entry name in `input.directory-tree` is `valid-utf-8` and holds a byte (`byte-sequence`) `>= 0x80`. |
 | `non-utf-8-names` | The file system keeps every non-UTF-8 entry name of `input.directory-tree` byte for byte. | An entry name in `input.directory-tree` is not `valid-utf-8`. |
 
 @example Sample lines testing
@@ -1410,8 +1041,8 @@ Only these two need names are valid in `needs` for group
 colocated jj repository and a non-UTF-8 entry name:
 
 ```json
-{"form":"#working-tree-file-vector@r1","group":"working-tree-files","input":{"directory-tree":{"entries":[{"file":{"entries":[{"file":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"73746f7265"}],"type":"directory"},"name":"7265706f"}],"type":"directory"},"name":"2e6a6a"},{"file":{"content":[],"type":"regular file"},"name":"612e6d64"}],"type":"directory"},"ignored":[],"tracked":["a.md"]},"note":"a colocated jj repository","values":{"paths":["a.md"]}}
-{"form":"#working-tree-file-vector@r1","group":"working-tree-files","input":{"directory-tree":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"636166e92e6d64"},{"file":{"content":[],"type":"regular file"},"name":"6f6b2e6d64"}],"type":"directory"},"ignored":[],"tracked":["ok.md"]},"needs":["non-utf-8-names"],"note":"a name that is not valid UTF-8","values":{"paths":["ok.md"]}}
+{"form":"#working-tree-file-vector@r1","group":"working-tree-files","input":{"directory-tree":{"entries":[{"file":{"entries":[{"file":{"entries":[{"file":{"content":"","type":"regular file"},"name":"store"}],"type":"directory"},"name":"repo"}],"type":"directory"},"name":".jj"},{"file":{"content":"","type":"regular file"},"name":"a.md"}],"type":"directory"},"ignored":[],"tracked":["a.md"]},"note":"a colocated jj repository","values":{"paths":["a.md"]}}
+{"form":"#working-tree-file-vector@r1","group":"working-tree-files","input":{"directory-tree":{"entries":[{"file":{"content":"","type":"regular file"},"name":{"hex":"636166e92e6d64"}},{"file":{"content":"","type":"regular file"},"name":"ok.md"}],"type":"directory"},"ignored":[],"tracked":["ok.md"]},"needs":["non-utf-8-names"],"note":"a name that is not valid UTF-8","values":{"paths":["ok.md"]}}
 ```
 
 #### Ignore-file vectors
@@ -1432,7 +1063,7 @@ colocated jj repository and a non-UTF-8 entry name:
     #{
         commit@r1, git-configuration@r1, git-directory@r1,
         give-working-tree-files@r1, ignored-path@r1, repository-read@r1,
-        undisturbed-read@r1, working-tree@r1, working-tree-file@r1,
+        working-tree@r1, working-tree-file@r1,
     },
 }
 
@@ -1447,15 +1078,14 @@ meaning follows `vector-meaning`.
 | `values.paths` | array of strings | valid `path`s of the files of the working tree's `tree` (`working-tree-file`), each once, in `code-point-order` |
 
 Each JSON object (`json-value`) holds only its defined members. The git
-repository holds no `commit`. Each vector represents an undisturbed
-`repository-read` (`undisturbed-read`) of a `working-tree` whose root
-`directory` holds the directory entry `.git` of its `git-directory`, the
-regular file `.gitignore` with the `utf-8-encoding` of `input.gitignore`
-as its content, an empty regular file for each element of `input.names`,
-and no other directory entry. Git's index holds no entry,
-`core.ignoreCase` in the working tree's `git-configuration` is not true
-(`git-config`), and no other ignore-pattern source (`ignored-path`)
-holds any pattern.
+repository holds no `commit`. Each vector represents a `repository-read`
+of a `working-tree` whose root `directory` holds the directory entry
+`.git` of its `git-directory`, the regular file `.gitignore` with the
+`utf-8-encoding` of `input.gitignore` as its content, an empty regular
+file for each element of `input.names`, and no other directory entry.
+Git's index holds no entry, `core.ignoreCase` in the working tree's
+`git-configuration` is not true (`git-config`), and no other
+ignore-pattern source (`ignored-path`) holds any pattern.
 
 Under `give-working-tree-files`, a conforming program returning the
 working tree's valid paths or files returns exactly the paths in
@@ -1479,12 +1109,10 @@ byte order mark in `.gitignore`:
 @spec history@r1
 
 Commits in a git repository form a directed graph through their parent
-links. Ancestry, reachability, commit ranges, and merge bases are
-relations and sets of commits determined by that graph. Commit change
-and change base isolate the commits of one unit of work. Base comparison
-chooses the base tree that a check compares against a checked commit or
-working tree: by the change base, by the first parent, or by a provided
-base commit.
+links. Ancestry and merge bases determine the change base of a commit
+relative to the default branch. Base comparison chooses the base tree
+that a check compares against a checked commit or working tree: by the
+change base, by the first parent, or by a provided base commit.
 
 ### Definitions
 
@@ -1496,53 +1124,15 @@ base commit.
 The **ancestry** of a `commit` `c` is the smallest set of commits that
 holds `c` and holds every parent of every commit in that set.
 
-#### Reach
-
-@atom reach@r1
-@cites #{commit@r1, ancestry@r1}
-
-A `commit` `c` **reaches** each commit in the `ancestry` of `c`,
-including `c` itself, and reaches no other commit. For two commits `c`
-and `c'`, the **reach** outcome is `"reaches"` when `c` reaches `c'`,
-and `"does not reach"` otherwise.
-
-#### Commit range
-
-@term commit-range@r1
-@cites #{commit@r1, reach@r1}
-
-For two commits `s` and `h` of a git repository, the **commit range**
-from `s` to `h` is the set of commits that `h` reaches and `s` does not
-reach. For a single commit `h` of a git repository, the **commit range**
-from no commit to `h` is the set of commits that `h` reaches.
-
-#### Commit change
-
-@term commit-change@r1
-@cites {
-    ontology#{default-branch@r1, parameter@r1},
-    #{
-        commit@r1, default-branch-name@r1, default-branch-commit@r1,
-        commit-range@r1,
-    },
-}
-
-Under a valid binding of the `parameter` `default-branch-name`, when the
-`default-branch` of a git repository has a `default-branch-commit` `d`,
-the **commit change** of a `commit` `h` of that git repository is the
-`commit-range` from `d` to `h`. The **commits** of that commit change
-are the commits of that range, and the **last commit** of that commit
-change is `h` even when the range is empty. When the default branch has
-no commit under that binding, `h` has no commit change.
-
 #### Merge base
 
 @term merge-base@r1
-@cites #{commit@r1, reach@r1}
+@cites #{commit@r1, ancestry@r1}
 
-A **common ancestor** of two commits `a` and `b` is a `commit` that both
-`a` and `b` reach. A **merge base** of `a` and `b` is a common ancestor
-of `a` and `b` that no other common ancestor of `a` and `b` reaches.
+A **common ancestor** of two commits `a` and `b` is a `commit` in the
+`ancestry` of both `a` and `b`. A **merge base** of `a` and `b` is a
+common ancestor of `a` and `b` that is in the `ancestry` of no other
+common ancestor of `a` and `b`.
 
 #### Change base
 
@@ -1551,41 +1141,39 @@ of `a` and `b` that no other common ancestor of `a` and `b` reaches.
     ontology#{default-branch@r1, parameter@r1},
     #{
         commit@r1, default-branch-name@r1, default-branch-commit@r1,
-        commit-change@r1, merge-base@r1,
+        merge-base@r1,
     },
 }
 
 Under a valid binding of the `parameter` `default-branch-name`, when the
 `default-branch` of a git repository has a `default-branch-commit` `d`,
-the **change base** of a `commit` `h` (the base of the `commit-change`
-of `h`) is the unique `merge-base` of `h` and `d` when `h` and `d` have
-exactly one merge base. When `h` and `d` have no merge base or more than
-one merge base, or when the default branch has no commit under that
-binding, `h` has no change base.
+the **change base** of a `commit` `h` is the unique `merge-base` of `h`
+and `d` when `h` and `d` have exactly one merge base. When `h` and `d`
+have no merge base or more than one merge base, or when the default
+branch has no commit under that binding, `h` has no change base.
 
 @example Consider crossing merges where [commits](sinter:#commit@r1) `b`
 and `c` each have parent `a`, commit `m1` has parents `b` and `c`, and
 commit `m2` has parents `c` and `b`. The common ancestors of `m1` and
-`m2` are `a`, `b`, and `c`. Both `b` and `c` [reach](sinter:#reach@r1)
-`a`, so the [merge bases](sinter:#merge-base@r1) of `m1` and `m2` are
-`b` and `c`. While the
-[default branch](sinter:#default-branch-commit@r1) points to `m2`, the
-[commit change](sinter:#commit-change@r1) of `m1` holds `m1`, and `m1`
-has no change base. By contrast, when the default branch points to `m1`,
-the commit change of `b` is empty and the change base of `b` is `b`.
+`m2` are `a`, `b`, and `c`. Because `a` belongs to the
+[ancestry](sinter:#ancestry@r1) of both `b` and `c`, the
+[merge bases](sinter:#merge-base@r1) of `m1` and `m2` are `b` and `c`.
+While the [default branch](sinter:#default-branch-commit@r1) points to
+`m2`, `m1` has no change base. By contrast, when the default branch
+points to `m1`, the change base of `b` is `b`.
 
 #### Base comparison
 
 @term base-comparison@r1
 @cites {
     gitdoc/gitglossary, gitdoc/git-config,
-    conformance#{input@r1, dependence@r1, reject-invalid-inputs@r1},
+    conformance#{input@r1, reject-invalid-inputs@r1},
     text#{text@r1, hex-digit@r1},
-    ontology#{tree@r1, default-branch@r1, parameter@r1},
+    ontology#{tree@r1, default-branch@r1},
     #{
         commit@r1, commit-file@r1, working-tree@r1,
-        working-tree-file@r1, head-commit@r1, default-branch-name@r1,
-        commit-change@r1, change-base@r1, shallow-commit@r1,
+        working-tree-file@r1, head-commit@r1,
+        change-base@r1, shallow-commit@r1,
     },
 }
 
@@ -1598,8 +1186,7 @@ provided base commit.
   `working-tree` (with `h` equal to its `head-commit`, when it has one),
   `H` is the tree of that commit (`commit-file`) or working tree
   (`working-tree-file`). When no base commit is provided, `B` is the
-  tree (`commit-file`) of the `change-base` of `h` (the base of its
-  `commit-change`).
+  tree (`commit-file`) of the `change-base` of `h`.
 - **Default-branch mode:** For a checked `commit` `h` (such as a commit
   of the `default-branch`), `H` is the tree of `h` (`commit-file`). When
   no base commit is provided, `B` is the tree (`commit-file`) of the
@@ -1636,81 +1223,19 @@ working tree has no head commit or `h` has no `change-base`, or (in
 default-branch mode) `h` is a `shallow-commit`, `B` is a part that the
 git repository lacks under `conformance#input`. Whenever `B` is a part
 that the git repository lacks under `conformance#input`, each result of
-a check comparing `H` with `B` that depends on `B` (`dependence`) needs
-that part.
-
-Under an invalid binding of the `parameter` `default-branch-name`,
-`base-comparison` yields no base tree `B` and does not treat `B` as a
-missing part; `conformance#reject-invalid-inputs` governs every result
-that uses `base-comparison`.
-
-### Deciding reach
-
-@req decide-reach@r1
-@cites {
-    conformance#conforming-program@r1,
-    #{commit@r1, reach@r1, repository-read@r1, undisturbed-read@r1},
-}
-
-When a conforming program decides in an undisturbed `repository-read`
-(`undisturbed-read`) whether a `commit` `c` of a git repository reaches
-a commit `c'` of that git repository, the program must return the
-`reach` outcome for `c` and `c'`.
-
-### Returning commit ranges
-
-@req give-ranges@r1
-@cites {
-    conformance#conforming-program@r1,
-    #{
-        commit@r1, commit-range@r1, repository-read@r1,
-        undisturbed-read@r1,
-    },
-}
-
-When a conforming program returns the commits of the `commit-range` from
-a `commit` `s`, or from no commit, to a commit `h` of a git repository
-in an undisturbed `repository-read` (`undisturbed-read`), the program
-must return the commits of that commit range with no missing or extra
-commits.
-
-### Returning commit changes
-
-@req give-commit-changes@r1
-@cites {
-    conformance#conforming-program@r1,
-    ontology#{default-branch@r1, parameter@r1},
-    #{
-        commit@r1, default-branch-name@r1, default-branch-commit@r1,
-        commit-change@r1, repository-read@r1, undisturbed-read@r1,
-    },
-}
-
-When a conforming program returns the `commit-change` of a `commit` `h`
-of a git repository, or that `h` has no commit change, under a valid
-binding of the `parameter` `default-branch-name` in an undisturbed
-`repository-read` (`undisturbed-read`), the program must return the
-commits of the commit change of `h` (with no missing or extra commits,
-including the empty set when that commit change holds no commit) when
-the `default-branch` has a `default-branch-commit` under that binding,
-and must return that `h` has no commit change when the default branch
-has no commit under that binding.
+a check comparing `H` with `B` needs that part (`input`).
 
 ### Returning merge bases
 
 @req give-merge-bases@r1
 @cites {
     conformance#conforming-program@r1,
-    #{
-        commit@r1, merge-base@r1, repository-read@r1,
-        undisturbed-read@r1,
-    },
+    #{commit@r1, merge-base@r1, repository-read@r1},
 }
 
 When a conforming program returns the `merge-base`s of two `commit`s of
-a git repository in an undisturbed `repository-read`
-(`undisturbed-read`), the program must return the merge bases of those
-two commits with no missing or extra commits.
+a git repository in a `repository-read`, the program must return the
+merge bases of those two commits with no missing or extra commits.
 
 ### Returning change bases
 
@@ -1720,87 +1245,18 @@ two commits with no missing or extra commits.
     ontology#parameter@r1,
     #{
         commit@r1, default-branch-name@r1, change-base@r1,
-        repository-read@r1, undisturbed-read@r1,
+        repository-read@r1,
     },
 }
 
 When a conforming program returns the `change-base` of a `commit` `h` of
 a git repository, or that `h` has no change base, under a valid binding
-of the `parameter` `default-branch-name` in an undisturbed
-`repository-read` (`undisturbed-read`), the program must return the
-change base of `h` under that binding when `h` has a change base, and
-must return that `h` has no change base when `h` has no change base.
+of the `parameter` `default-branch-name` in a `repository-read`, the
+program must return the change base of `h` under that binding when `h`
+has a change base, and must return that `h` has no change base when `h`
+has no change base.
 
 ### Test vectors
-
-Test vectors for `history` live in
-[changes.test-vectors.jsonl](changes.test-vectors.jsonl). No group uses
-`needs`.
-
-#### Reach vectors
-
-@schema reach-vector@r1
-@cites {
-    data-forms#{group-schema@r1, vector-line@r1, vector-meaning@r1},
-    #{
-        decide-reach@r1, commit@r1, shallow-commit@r1, reach@r1,
-        repository-read@r1, undisturbed-read@r1,
-    },
-}
-
-`reach-vector` is a `group-schema` for group `reach` and tests
-`decide-reach`. Each line is a `vector-line` whose meaning follows
-`vector-meaning` and represents an undisturbed `repository-read`
-(`undisturbed-read`).
-
-| field | type | meaning |
-|---|---|---|
-| `input.commits` | object | commit graph mapping each short commit name to an array of its parents' short commit names in parent order (`[]` for a root commit or a `shallow-commit`); the git repository holds these commits and no others |
-| `input.commit` | string | short commit name of `commit` `c` |
-| `input.other` | string | short commit name of `commit` `c'` |
-| `result` | string | the `reach` outcome for `c` and `c'` |
-
-@example Sample lines testing [decide-reach](sinter:#decide-reach@r1)
-with [reach](sinter:#reach@r1):
-
-```json
-{"form":"#reach-vector@r1","group":"reach","input":{"commit":"g","commits":{"a":[],"b":["a"],"c":["b"],"d":["b"],"e":["d"],"f":["c","e"],"g":["f"]},"other":"d"},"note":"through the second parent of `f`","result":"reaches"}
-{"form":"#reach-vector@r1","group":"reach","input":{"commit":"c","commits":{"a":[],"b":["a"],"c":["b"],"d":["b"],"e":["d"],"f":["c","e"],"g":["f"]},"other":"d"},"result":"does not reach"}
-```
-
-#### Commit range vectors
-
-@schema range-vector@r1
-@cites {
-    data-forms#{group-schema@r1, vector-line@r1, vector-meaning@r1},
-    text#code-point-order@r1,
-    #{
-        give-ranges@r1, commit@r1, shallow-commit@r1, commit-range@r1,
-        repository-read@r1, undisturbed-read@r1,
-    },
-}
-
-`range-vector` is a `group-schema` for group `ranges` and tests
-`give-ranges`. Each line is a `vector-line` whose meaning follows
-`vector-meaning` and represents an undisturbed `repository-read`
-(`undisturbed-read`).
-
-| field | type | meaning |
-|---|---|---|
-| `input.commits` | object | commit graph mapping each short commit name to an array of its parents' short commit names in parent order (`[]` for a root commit or a `shallow-commit`); the git repository holds these commits and no others |
-| `input.from` | string (optional) | short commit name of `commit` `s`; when present, the range is from `s` to `h`; when absent, the range is from no commit to `h` |
-| `input.to` | string | short commit name of `commit` `h` |
-| `values.commits` | array of strings | short commit names of the commits in the `commit-range`, each once, sorted in `code-point-order` (`[]` when empty) |
-
-@example Sample lines testing [give-ranges](sinter:#give-ranges@r1) with
-[commit-range](sinter:#commit-range@r1):
-
-```json
-{"form":"#range-vector@r1","group":"ranges","input":{"commits":{"a":[],"b":["a"],"c":["b"],"d":["b"],"e":["d"],"f":["c","e"],"g":["f"]},"from":"b","to":"g"},"note":"the range from `b` to `g` includes commits on both branches of merge `f`","values":{"commits":["c","d","e","f","g"]}}
-{"form":"#range-vector@r1","group":"ranges","input":{"commits":{"a":[],"b":["a"],"c":["b"],"d":["b"],"e":["d"],"f":["c","e"],"g":["f"]},"to":"e"},"note":"the range from no commit is the ancestry","values":{"commits":["a","b","d","e"]}}
-```
-
-#### Commit change and merge base vectors
 
 @schema change-vector@r1
 @cites {
@@ -1808,385 +1264,34 @@ with [reach](sinter:#reach@r1):
     ontology#parameter@r1,
     text#code-point-order@r1,
     #{
-        give-commit-changes@r1, give-merge-bases@r1,
-        give-change-bases@r1, commit@r1, shallow-commit@r1,
-        default-branch-name@r1, default-branch-commit@r1,
-        commit-change@r1, merge-base@r1, change-base@r1,
-        repository-read@r1, undisturbed-read@r1,
+        give-merge-bases@r1, give-change-bases@r1, commit@r1,
+        shallow-commit@r1, default-branch-name@r1,
+        default-branch-commit@r1, merge-base@r1, change-base@r1,
+        repository-read@r1,
     },
 }
 
-`change-vector` is a `group-schema` for group `changes` and tests
-`give-commit-changes`, `give-merge-bases`, and `give-change-bases`. Each
-line is a `vector-line` whose meaning follows `vector-meaning` and
-represents an undisturbed `repository-read` (`undisturbed-read`).
+`change-vector` is a `group-schema` for group `changes` in
+[changes.test-vectors.jsonl](changes.test-vectors.jsonl) and tests
+`give-merge-bases` and `give-change-bases`. Each line is a `vector-line`
+whose meaning follows `vector-meaning`, with no `needs`, and represents
+a `repository-read`.
 
 | field | type | meaning |
 |---|---|---|
 | `input.commits` | object | commit graph mapping each short commit name to an array of its parents' short commit names in parent order (`[]` for a root commit or a `shallow-commit`); the git repository holds these commits and no others |
 | `input.default` | string (optional) | short commit name of the `default-branch-commit` under a valid binding of the `parameter` `default-branch-name`; absent when no `default-branch-commit` exists under that binding |
 | `input.last` | string | short commit name of `commit` `h` |
-| `values.change` | array of strings (optional) | present when, and only when, `input.default` is present: short commit names of the commits in the `commit-change` of `h`, each once, sorted in `code-point-order` (`[]` when empty); absent when `h` has no commit change |
 | `values.merge-bases` | array of strings (optional) | present when, and only when, `input.default` is present: short commit names of the `merge-base` commits of `h` and `input.default`, each once, sorted in `code-point-order` (`[]` when none); absent when `input.default` is absent |
 | `values.base` | string (optional) | short commit name of the `change-base` of `h` when `h` has one; absent when `h` has no change base (`values` is `{}` when `input.default` is absent) |
 
 @example Sample lines testing
-[give-commit-changes](sinter:#give-commit-changes@r1),
-[give-merge-bases](sinter:#give-merge-bases@r1), and
+[give-merge-bases](sinter:#give-merge-bases@r1) and
 [give-change-bases](sinter:#give-change-bases@r1) with
-[commit-change](sinter:#commit-change@r1),
-[merge-base](sinter:#merge-base@r1), and
+[merge-base](sinter:#merge-base@r1) and
 [change-base](sinter:#change-base@r1):
 
 ```json
-{"form":"#change-vector@r1","group":"changes","input":{"commits":{"a":[],"b":["a"],"c":["b"],"d":["b"],"e":["d"],"f":["c","e"],"g":["f"]},"default":"g","last":"e"},"note":"the default branch reaches `e`: the change holds no commit, and its base is `e`","values":{"base":"e","change":[],"merge-bases":["e"]}}
-{"form":"#change-vector@r1","group":"changes","input":{"commits":{"a":[],"b":["a"],"c":["a"],"m1":["b","c"],"m2":["c","b"]},"default":"m2","last":"m1"},"note":"merges that cross: two merge bases, so no base","values":{"change":["m1"],"merge-bases":["b","c"]}}
-```
-
-## Hunks and change diffs
-
-@spec diffs@r1
-
-An old tree and a new tree can hold different contents at the same valid
-path, or a file at that path in only one of the two trees. A line map
-pairs equal lines of the two contents. The unpaired lines form hunks,
-and each paired old line has a new line number. A change diff compares
-the tree of a commit's change base with the tree of that commit across
-every valid path.
-
-### Definitions
-
-#### Line text
-
-@term line-text@r1
-@cites {
-    ontology#tree@r1,
-    files#path@r1,
-    text#{text@r1, line@r1, valid-utf-8@r1, utf-8-text@r1},
-}
-
-For a valid `path` `p` and a `tree` `A`, when `A` holds a file at `p`
-whose content is `valid-utf-8`, the **line texts** of `p` in `A` are
-the `text`s of the `line`s of that content's `utf-8-text`, in 1-based
-line-number order: **line text `k`** of `p` in `A` is the text of the
-line with 1-based line number `k`. Otherwise (`A` holds no file at `p`,
-or the file's content is not `valid-utf-8`), `p` has no line texts in
-`A` (a count of 0).
-
-#### Line map
-
-@term line-map@r1
-@cites {
-    ontology#tree@r1,
-    files#path@r1,
-    text#{text@r1, line@r1, utf-8-text@r1},
-    #line-text@r1,
-}
-
-For a valid `path` `p`, an old `tree` `A`, and a new `tree` `B`, let
-`m` be the count of `line-text`s of `p` in `A` and let `n` be the count
-of `line-text`s of `p` in `B`. A **map** of `p` between `A` and `B` is
-a set of integer pairs `(i, j)` that meets all three of these
-conditions:
-
-1. For each pair `(i, j)` in the set, `1 <= i <= m` and `1 <= j <= n`.
-2. For each pair `(i, j)` in the set, line text `i` of `p` in `A` and
-   line text `j` of `p` in `B` are equal `text`s.
-3. For any two pairs `(i, j)` and `(i', j')` in the set, `i < i'` when,
-   and only when, `j < j'`.
-
-A **line map** of `p` between `A` and `B` is a map of `p` between `A`
-and `B` with the largest number of pairs: no map of `p` between `A` and
-`B` holds more pairs. More than one line map of `p` between `A` and `B`
-can exist, and every line map of `p` between `A` and `B` holds the same
-number of pairs.
-
-For a line map `M` of `p` between `A` and `B` and an integer `i` from 1
-to `m`, **old line `i`** of `p` is the `line` with 1-based line number
-`i` of the `utf-8-text` of the file at `p` in `A`. The **new line
-number** of old line `i` for `M` is the integer `j` such that `(i, j)`
-is in `M`. When no pair in `M` has `i` as its first integer, old line
-`i` has no new line number for `M`.
-
-#### Hunk
-
-@term hunk@r1
-@cites {
-    ontology#tree@r1,
-    files#path@r1,
-    text#{line@r1, byte-sequence@r1, valid-utf-8@r1, utf-8-text@r1},
-    #{line-text@r1, line-map@r1},
-}
-
-For a valid `path` `p`, an old `tree` `A`, a new `tree` `B`, and a
-`line-map` `M` of `p` between `A` and `B`, let `m` and `n` be the
-counts of `line-text`s of `p` in `A` and in `B`. Let `P` be the set
-holding every pair of `M` together with `(0, 0)` and `(m + 1, n + 1)`.
-For any pair `(i, j)` in `P` other than `(m + 1, n + 1)`, its **next
-pair** is the pair in `P` whose first integer is the smallest first
-integer in `P` greater than `i`.
-
-Each pair `(i, j)` in `P` whose next pair `(i', j')` satisfies
-`i' > i + 1` or `j' > j + 1` defines one **hunk** of `p` between `A`
-and `B` for `M`. That hunk has four integers:
-
-- **old start:** `i + 1`;
-- **removed count:** `i' - i - 1` (the count of lines the hunk
-  removes);
-- **new start:** `j + 1`; and
-- **added count:** `j' - j - 1` (the count of lines the hunk adds).
-
-When its removed count is 0, a hunk removes no lines; otherwise, the
-**lines removed** by the hunk are the `i' - i - 1` consecutive `line`s
-of the `utf-8-text` of the file at `p` in `A`, starting at 1-based line
-number `i + 1`. When its added count is 0, a hunk adds no lines;
-otherwise, the **lines added** by the hunk are the `j' - j - 1`
-consecutive `line`s of the `utf-8-text` of the file at `p` in `B`,
-starting at 1-based line number `j + 1`.
-
-When no pair in `P` defines a hunk, `p` has one hunk between `A` and
-`B` for `M`—with old start 1, removed count 0, new start 1, and added
-count 0 (removing and adding no lines)—when any of these three
-conditions holds:
-
-1. `A` holds a file at `p`, and `B` does not.
-2. `B` holds a file at `p`, and `A` does not.
-3. `A` and `B` each hold a file at `p`, their contents are not equal
-   `byte-sequence`s, and the content of at least one of those two files
-   is not `valid-utf-8`.
-
-No other hunk belongs to `p` between `A` and `B` for `M`. Across all
-hunks of `p` between `A` and `B` for any `line-map` of `p` between `A`
-and `B`, the sum of removed counts equals `m` minus the number of pairs
-in that line map, and the sum of added counts equals `n` minus the
-number of pairs in that line map.
-
-@example Suppose an old [tree](sinter:ontology#tree@r1) holds a file
-with [line texts](sinter:#line-text@r1) `one`, `two`, `three` and a new
-tree holds a file at the same valid [path](sinter:files#path@r1) with
-line texts `one`, `2`, `three`, `four`. The unique
-[line map](sinter:#line-map@r1) is `{(1, 1), (3, 3)}`: old line 3 has
-new line number 3, and old line 2 has no new line number. That line map
-produces two hunks: `(old start 2, removed 1, new start 2, added 1)`
-and `(old start 4, removed 0, new start 4, added 1)`.
-
-Additional cases (each [line](sinter:text#line@r1) of
-[valid UTF-8](sinter:text#valid-utf-8@r1) content ending in LF unless
-noted):
-
-| old | new | hunks (old start, removed, new start, added) |
-|---|---|---|
-| no file | `x`, `y` | `(1, 0, 1, 2)` |
-| `x`, `y`, `z` | no file | `(1, 3, 1, 0)` |
-| `x` | `x`, `x` | `(2, 0, 2, 1)` or `(1, 0, 1, 1)` |
-| `a`, `b` | `b`, `a` | `(1, 1, 1, 0)` and `(3, 0, 2, 1)`, or `(1, 0, 1, 1)` and `(2, 1, 3, 0)` |
-| `a`, `b` with CRLF endings | `a`, `b` | none |
-| no file | empty file | `(1, 0, 1, 0)` |
-
-#### Change diff
-
-@term change-diff@r1
-@cites {
-    ontology#tree@r1,
-    files#path@r1,
-    #{
-        commit@r1, default-branch-name@r1, commit-file@r1,
-        commit-change@r1, change-base@r1, line-map@r1, hunk@r1,
-    },
-}
-
-Under a valid binding of `default-branch-name`, when a `commit` `h` has
-a `change-base` `b` (the base of the `commit-change` of `h`), a
-**change diff** of `h` associates each valid `path` `p` with the
-`hunk`s of `p` between the `tree` of `b` (as the old tree) and the
-`tree` of `h` (as the new tree) for one `line-map` of `p` between those
-two trees, where each commit's tree holds the files defined by
-`commit-file`. When `h` has no `change-base` under that binding, `h` has
-no change diff.
-
-### Returning hunks and new line numbers
-
-@req give-hunks@r1
-@cites {
-    conformance#conforming-program@r1,
-    ontology#tree@r1,
-    files#path@r1,
-    #{
-        commit@r1, working-tree@r1, repository-read@r1,
-        undisturbed-read@r1, commit-file@r1, working-tree-file@r1,
-        line-map@r1, hunk@r1,
-    },
-}
-
-For a valid `path` `p`, an old `tree`, and a new `tree`, when a
-conforming program returns `hunk`s of `p` between those trees, new line
-numbers of old lines of `p` between those trees, or both in one
-execution, the program must use one `line-map` `M` of `p` between those
-trees for all of them:
-
-- When returning the `hunk`s of `p` between the two trees, the program
-  must return the exact `hunk`s of `p` between those trees for `M`,
-  each with its old start, removed count, new start, and added count,
-  and—when returning the lines that a hunk removes or adds—those exact
-  lines.
-- When returning the new line number of an old line `i` of `p` between
-  the two trees, or that `i` has no new line number, the program must
-  return the new line number of `i` for `M` when `i` has one, and must
-  return that `i` has no new line number when `i` has no new line
-  number for `M`.
-
-When either tree is the tree of a `commit` (`commit-file`) or of a
-`working-tree` (`working-tree-file`), these obligations hold only in an
-`undisturbed-read` (a `repository-read`).
-
-### Returning change diffs
-
-@req give-change-diffs@r1
-@cites {
-    conformance#conforming-program@r1,
-    files#path@r1,
-    #{
-        commit@r1, default-branch-name@r1, commit-change@r1,
-        change-base@r1, change-diff@r1, hunk@r1, repository-read@r1,
-        undisturbed-read@r1,
-    },
-}
-
-In an `undisturbed-read` (a `repository-read`), when returning the
-`change-diff` of a `commit` `h`, or that `h` has no change diff, under
-a valid binding of `default-branch-name`, a conforming program must act
-as follows:
-
-- When `h` has a `change-base` (the base of the `commit-change` of `h`)
-  under that binding, the program must return one `change-diff` of `h`
-  under that binding, with the exact `hunk`s of that `change-diff` for
-  each valid `path`.
-- When `h` has no `change-base` under that binding, the program must
-  return that `h` has no `change-diff`.
-
-### Test vectors
-
-Test vectors for `diffs` live in
-[changes.test-vectors.jsonl](changes.test-vectors.jsonl). No group uses
-`needs`.
-
-#### Hunk vectors
-
-@schema hunk-vector@r1
-@cites {
-    conformance#conforming-program@r1,
-    data-forms#{
-        hex-text@r1, vector-line@r1, group-schema@r1,
-        vector-meaning@r1,
-    },
-    ontology#tree@r1,
-    files#path@r1,
-    text#{byte-sequence@r1, valid-utf-8@r1, utf-8-encoding@r1},
-    #{line-map@r1, hunk@r1, give-hunks@r1},
-}
-
-`hunk-vector` is a `group-schema` for group `hunks` and tests
-`give-hunks`. Each line is a `vector-line` whose meaning follows
-`vector-meaning`. Each vector provides an old `tree` and a new `tree`
-directly (not read from a commit or a working tree), each holding at
-most one file at the valid `path` `f`. A file content `byte-sequence`
-appears as a JSON string when it is `valid-utf-8` (representing the
-`utf-8-encoding` of that string), or as `{"bytes": "<hex-text>"}` when
-it is not `valid-utf-8`.
-
-| field | type | meaning |
-|---|---|---|
-| `input.old` | string or `{"bytes": string}` (optional) | content of the file at `f` in the old `tree`; present when, and only when, the old tree holds a file at `f` |
-| `input.new` | string or `{"bytes": string}` (optional) | content of the file at `f` in the new `tree`; present when, and only when, the new tree holds a file at `f` |
-| `values.removed` | integer (`>= 0`) | total lines removed across all `hunk`s of `f` between the two trees for any `line-map` |
-| `values.added` | integer (`>= 0`) | total lines added across all `hunk`s of `f` between the two trees for any `line-map` |
-| `values.hunks` | array of objects (optional) | present when, and only when, `f` has a unique `line-map` between the two trees; `hunk`s for that line map in increasing order of `old-start` (`[]` when none) |
-| `values.hunks[].old-start` | integer (`>= 1`) | old start of the hunk |
-| `values.hunks[].removed` | integer (`>= 0`) | removed count of the hunk |
-| `values.hunks[].new-start` | integer (`>= 1`) | new start of the hunk |
-| `values.hunks[].added` | integer (`>= 0`) | added count of the hunk |
-| `values.map` | array of `[i, j]` integer pairs (optional) | present when, and only when, `f` has a unique `line-map` between the two trees; pairs `(i, j)` (`i >= 1`, `j >= 1`) of that line map in increasing order of `i` (`[]` when empty) |
-
-When a conforming program returns `hunk`s of `f` between the two trees,
-their total removed and added counts equal `values.removed` and
-`values.added`, and when `values.hunks` is present, the returned hunks
-match `values.hunks` exactly. When `values.map` is present and a
-conforming program returns the new line number of an old line `i` of
-`f`, or that old line `i` has no new line number, the program returns
-`j` when `[i, j]` is in `values.map` and returns that old line `i` has
-no new line number when no pair in `values.map` has `i` as its first
-integer.
-
-@example Sample lines testing [give-hunks](sinter:#give-hunks@r1) with
-[line-map](sinter:#line-map@r1) and [hunk](sinter:#hunk@r1) for a
-unique line map and for multiple line maps
-([vector-line](sinter:data-forms#vector-line@r1)):
-
-```json
-{"form":"#hunk-vector@r1","group":"hunks","input":{"new":"x\na\n","old":"a\n"},"note":"a line added before the sole line shifts its new line number","values":{"added":1,"hunks":[{"added":1,"new-start":1,"old-start":1,"removed":0}],"map":[[1,2]],"removed":0}}
-{"form":"#hunk-vector@r1","group":"hunks","input":{"new":"b\na\n","old":"a\nb\n"},"note":"two line maps: `a` stays, or `b` stays","values":{"added":1,"removed":1}}
-```
-
-#### Change diff vectors
-
-@schema change-diff-vector@r1
-@cites {
-    conformance#{conforming-program@r1, input@r1, dependence@r1},
-    data-forms#{
-        hex-text@r1, vector-line@r1, group-schema@r1,
-        vector-meaning@r1,
-    },
-    ontology#tree@r1,
-    files#path@r1,
-    text#{
-        byte-sequence@r1, valid-utf-8@r1, utf-8-encoding@r1,
-        code-point-order@r1,
-    },
-    #{
-        commit@r1, repository-read@r1, undisturbed-read@r1,
-        default-branch-name@r1, default-branch-commit@r1,
-        commit-file@r1, commit-change@r1, change-base@r1, line-map@r1,
-        hunk@r1, change-diff@r1, give-change-diffs@r1,
-    },
-}
-
-`change-diff-vector` is a `group-schema` for group `change-diffs` and
-tests `give-change-diffs`. Each line is a `vector-line` whose meaning
-follows `vector-meaning`. Each vector represents an `undisturbed-read`
-(a `repository-read`) of a git repository holding only the `commit`s
-named in `input.commits`, with no needed git object missing (`input`,
-`dependence`). In every vector of this group, each valid `path` has a
-unique `line-map` between the tree of the `change-base` and the tree of
-`input.last`. A file content `byte-sequence` appears as a JSON string
-when it is `valid-utf-8` (representing the `utf-8-encoding` of that
-string), or as `{"bytes": "<hex-text>"}` when it is not `valid-utf-8`.
-
-| field | type | meaning |
-|---|---|---|
-| `input.commits` | object (`string -> array of strings`) | commit graph mapping each short commit name to an array of its parents' short commit names in parent order (`[]` for no parents) |
-| `input.trees` | object (`string -> object`) | map with the same short commit name keys as `input.commits`, mapping each commit to an object of `valid path -> file content` pairs for that commit's `tree` (`commit-file`) |
-| `input.default` | string | short commit name of the `default-branch-commit` under a valid binding of `default-branch-name` |
-| `input.last` | string | short commit name of `commit` `h` |
-| `values.diff` | array of objects (optional) | present when, and only when, `h` has a `change-base` (the base of the `commit-change` of `h`) (`[]` when no valid path has a hunk); absent (`values` is `{}`) when `h` has no `change-base`; holds one entry per valid `path` with one or more `hunk`s, in `code-point-order` of `path` |
-| `values.diff[].path` | string | valid `path` with one or more `hunk`s in the `change-diff` of `h` |
-| `values.diff[].hunks` | array of objects | `hunk`s of `path` in increasing order of `old-start`, each object with `old-start` (integer `>= 1`), `removed` (integer `>= 0`), `new-start` (integer `>= 1`), and `added` (integer `>= 0`) |
-
-When `values.diff` is present and a conforming program returns the
-`change-diff` of `h`, or that `h` has no change diff, the program
-returns the exact `hunk`s in `values.diff` for each listed valid
-`path`, and zero hunks for every other valid `path`. When `values` is
-`{}` and a conforming program returns the `change-diff` of `h`, or that
-`h` has no change diff, the program returns that `h` has no
-`change-diff`.
-
-@example Sample lines testing
-[give-change-diffs](sinter:#give-change-diffs@r1) with
-[change-diff](sinter:#change-diff@r1),
-[change-base](sinter:#change-base@r1), and [hunk](sinter:#hunk@r1) for
-a moved file and for a change with no base
-([vector-line](sinter:data-forms#vector-line@r1)):
-
-```json
-{"form":"#change-diff-vector@r1","group":"change-diffs","input":{"commits":{"a":[],"b":["a"],"c":["b"],"d":["b"],"e":["d"],"f":["c","e"],"g":["f"]},"default":"e","last":"c","trees":{"a":{},"b":{"a.md":"x\n"},"c":{"b.md":"x\n"},"d":{},"e":{"a.md":"x\n"},"f":{},"g":{}}},"note":"a file that moves has the hunks of a removed file and of an added file","values":{"diff":[{"hunks":[{"added":0,"new-start":1,"old-start":1,"removed":1}],"path":"a.md"},{"hunks":[{"added":1,"new-start":1,"old-start":1,"removed":0}],"path":"b.md"}]}}
-{"form":"#change-diff-vector@r1","group":"change-diffs","input":{"commits":{"a":[],"b":["a"],"c":["a"],"m1":["b","c"],"m2":["c","b"]},"default":"m2","last":"m1","trees":{"a":{},"b":{"b.md":"b\n"},"c":{"c.md":"c\n"},"m1":{},"m2":{}}},"note":"the change has no base, so it has no diff","values":{}}
+{"form":"#change-vector@r1","group":"changes","input":{"commits":{"a":[],"b":["a"],"c":["b"],"d":["b"],"e":["d"],"f":["c","e"],"g":["f"]},"default":"g","last":"e"},"note":"the default branch reaches `e`, so its merge base and change base are `e`","values":{"base":"e","merge-bases":["e"]}}
+{"form":"#change-vector@r1","group":"changes","input":{"commits":{"a":[],"b":["a"],"c":["a"],"m1":["b","c"],"m2":["c","b"]},"default":"m2","last":"m1"},"note":"merges that cross: two merge bases, so no base","values":{"merge-bases":["b","c"]}}
 ```
