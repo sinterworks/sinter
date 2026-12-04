@@ -450,7 +450,10 @@ the first comment sequence unattached.
 @term file-test@r1
 @cites {
     ontology#test@r1,
-    packs#{file-parse@r1, node-slice@r1, test-name@r1, test-node@r1},
+    packs#{
+        enclosed-node@r1, file-parse@r1, node-slice@r1,
+        parse-tree-order@r1, test-name@r1, test-node@r1,
+    },
     #{
         attachment@r1, comment-sequence@r1, read-file@r1,
         unreadable-file@r1,
@@ -461,11 +464,16 @@ A markdown file has no `test`. An unreadable (`unreadable-file`)
 `read-file` has no `test`.
 
 For a readable code file, each `test-node` of the `file-parse` of its
-text with its pack defines one `test` of the file, and the file has no
-other test:
+text with its pack defines one `test` of the file in the
+`parse-tree-order` of those test nodes, and the file has no other test:
 
+- its **kind** is the kind of that `test-node` (test case or test
+  suite);
 - its **name** is the name path (`test-name`) of that `test-node`;
-- its **code** is the `node-slice` of that `test-node`; and
+- its **code** is the `node-slice` of that `test-node`;
+- its **enclosing suites** are the `file-test`s defined by the test
+  suites that enclose (`enclosed-node`, `test-node`) that `test-node`,
+  in `parse-tree-order`; and
 - each **comment on** that test is a `comment-sequence` of the file
   that attaches (`attachment`) to an attachment target whose
   `node-slice` equals that `test-node`'s `node-slice`.
@@ -476,7 +484,7 @@ other test:
 @cites {
     conformance#conforming-program@r1,
     ontology#{test@r1, tree@r1},
-    packs#{node-slice@r1, test-name@r1},
+    packs#{node-slice@r1, parse-tree-order@r1, test-name@r1, test-node@r1},
     #{
         comment-sequence@r1, file-readers@r1, file-test@r1,
         read-file@r1, unreadable-file@r1,
@@ -486,10 +494,12 @@ other test:
 Given a `tree` and a binding of `file-readers` that is valid for that
 tree, when a conforming program returns the `test`s of that tree, the
 program must return once each `file-test` of each readable
-(`unreadable-file`) code file (`read-file`) of the tree, together with
-its file, its name path (`test-name`), its code `node-slice`, and each
-`comment-sequence` that is a comment on that
-test.
+(`unreadable-file`) code file (`read-file`) of the tree in the
+`parse-tree-order` of each file's defining `test-node`s, together with
+its file, its kind (test case or test suite), its name path
+(`test-name`), its code `node-slice`, its enclosing suites in
+`parse-tree-order`, and each `comment-sequence` that is a comment on
+that test.
 
 ## Tag extraction
 
@@ -3264,8 +3274,9 @@ valid UTF-8 ([vector-line](sinter:data-forms#vector-line@r1)):
     packs#{
         valid-pack@r1, comment-sigil@r1, foreign-tag-word@r1,
         file-parse@r1, parse-result@r1, node-slice@r1,
-        parse-tree-order@r1, comment-node@r1, definition-node@r1,
-        decoration-node@r1, test-node@r1, test-name@r1,
+        parse-tree-order@r1, enclosed-node@r1, comment-node@r1,
+        definition-node@r1, decoration-node@r1, test-node@r1,
+        test-name@r1,
     },
     #{
         file-readers@r1, comment-sequence@r1, attachment@r1,
@@ -3304,11 +3315,13 @@ can use `{"test": k}` (1-based index in `values.tests`).
 | `input.file-readers[].reader.foreign-tags` | array of strings | `foreign-tag-word` strings of the pack's descriptor, in order |
 | `input.file-readers[].reader.block` | array of 2-string arrays | `[opening-sigil, closing-sigil]` pairs of the pack's descriptor, in order |
 | `input.file-readers[].reader.parses` | object | maps each `valid-utf-8` read file matched by this pair (and no earlier pair) to its `file-parse` object: `{"result": parse-result}` plus `nodes[]` only when `result` is `"parsed"` |
-| `input.file-readers[].reader.parses.<path>.nodes[]` | array of objects | every `comment-node`, `definition-node`, `decoration-node`, and `test-node` in `parse-tree-order`, each having `slice` (`node-slice`) plus applicable kind members: `comment` (`"tagged"` or `"untagged"`), `definition` (`true`), `decoration` (`true`), and `test` (name path); a node that is both a definition node and a test node carries both `definition` and `test` |
-| `values.tests[]` | array of objects | `file-test` entries sorted by `code-point-order` of `file`, start boundary of `code`, then `parse-tree-order` of `test-node` |
+| `input.file-readers[].reader.parses.<path>.nodes[]` | array of objects | every `comment-node`, `definition-node`, `decoration-node`, and `test-node` in `parse-tree-order`, each having `slice` (`node-slice`) plus applicable kind members: `comment` (`"tagged"` or `"untagged"`), `definition` (`true`), `decoration` (`true`), `test` (name path), and optional `test-kind` (`"test case"` or `"test suite"`, allowed only when `test` is present and defaulting to `"test case"` when absent); a node that is both a definition node and a test node carries both `definition` and `test` |
+| `values.tests[]` | array of objects | `file-test` entries sorted by `code-point-order` of `file`, then `parse-tree-order` of `test-node` |
 | `values.tests[].file` | string | valid `path` of the test's file |
+| `values.tests[].kind` | string | `"test case"` or `"test suite"` |
 | `values.tests[].name` | name path | `test-name` of the test |
 | `values.tests[].code` | slice | code slice of the test |
+| `values.tests[].enclosing-suites` | array of integers | 1-based `index` values in `values.tests` of the test's enclosing test suites (`enclosed-node`), in `parse-tree-order` (`[]` when none) |
 | `values.tests[].comments` | array of slices | slices of attached `comment-sequence`s on the test, sorted by start boundary |
 
 In `nodes[]`, for every element and every later element, either the
@@ -3317,7 +3330,12 @@ the earlier element's `slice` ends at or before the later element's
 `slice` starts (`node-slice`, `parse-tree-order`). Each pack reader's
 `parses` object has no other key. Each element of `nodes[]` carries at
 least one of `comment`, `definition`, `decoration`, or `test`; and
-`test` has at least one own name. The input stands for every binding of
+`test` has at least one own name. A node whose `test-kind` is
+`"test case"`, or that has no `test-kind`, encloses (`enclosed-node`) no
+test node whose `test-kind` is `"test case"`. The `test` name path of
+each test node is the last own name of each enclosing test suite, in
+`parse-tree-order`, followed by one more own name. The input stands for
+every binding of
 `file-readers` whose pairs have those path sets, `"markdown"` readers,
 and valid packs with those comment sigils and foreign tag words that
 produce those `file-parse` results on those files.
@@ -3330,5 +3348,5 @@ files and [give-tests](sinter:#give-tests@r1) with an empty
 
 ```json
 {"form":"#code-vector@r1","group":"code","input":{"external-namespaces":["gh"],"file-readers":[{"paths":["lib/"],"reader":{"block":[],"foreign-tags":[],"inner":[],"line":["//"],"parses":{"lib/a.rs":{"result":"parse failure"},"lib/b.rs":{"result":"no grammar"}}}}],"files":{"lib/a.rs":"// @req a@v1\n","lib/b.rs":"// @req b@v1\n","lib/c.rs":{"hex":"2f2f20ff0a"}}},"note":"a code file cannot be read when its parse has the result no grammar or parse failure, or when its content is not valid UTF-8","values":{"edges":[],"examples":[],"extern-directives":[],"findings":[{"class":"parse-error","location":{"path":"lib/a.rs"},"subject":"lib/a.rs"},{"class":"parse-error","location":{"path":"lib/b.rs"},"subject":"lib/b.rs"},{"class":"parse-error","location":{"path":"lib/c.rs"},"subject":"lib/c.rs"}],"items":[],"read-files":{"lib/a.rs":1,"lib/b.rs":1,"lib/c.rs":1},"sites":[],"status-tags":[],"tests":[]}}
-{"form":"#code-vector@r1","group":"code","input":{"external-namespaces":["gh"],"file-readers":[{"paths":["tests/"],"reader":{"block":[],"foreign-tags":[],"inner":[],"line":["//"],"parses":{"tests/a.test.ts":{"nodes":[{"slice":{"from":0,"to":4},"test":[[]]}],"result":"parsed"}}}}],"files":{"tests/a.test.ts":"it()\n"}},"note":"a test node whose kept matches capture no node under name or placeholder has an own name with no piece (packs test-name), and that is the name of its test (file-test)","values":{"edges":[],"examples":[],"extern-directives":[],"findings":[],"items":[],"read-files":{"tests/a.test.ts":1},"sites":[],"status-tags":[],"tests":[{"code":{"from":0,"to":4},"comments":[],"file":"tests/a.test.ts","name":[[]]}]}}
+{"form":"#code-vector@r1","group":"code","input":{"external-namespaces":["gh"],"file-readers":[{"paths":["tests/"],"reader":{"block":[],"foreign-tags":[],"inner":[],"line":["//"],"parses":{"tests/a.test.ts":{"nodes":[{"slice":{"from":0,"to":4},"test":[[]]}],"result":"parsed"}}}}],"files":{"tests/a.test.ts":"it()\n"}},"note":"a test node whose kept matches capture no node under name or placeholder has an own name with no piece (packs test-name), and that is the name of its test (file-test)","values":{"edges":[],"examples":[],"extern-directives":[],"findings":[],"items":[],"read-files":{"tests/a.test.ts":1},"sites":[],"status-tags":[],"tests":[{"code":{"from":0,"to":4},"comments":[],"enclosing-suites":[],"file":"tests/a.test.ts","kind":"test case","name":[[]]}]}}
 ```
