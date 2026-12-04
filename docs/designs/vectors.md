@@ -45,8 +45,7 @@ conditions hold:
   design).
 - No two pairs in the binding have equal target names.
 - Every file path is a valid `path` whose path segment 1 is not
-  `.sinter`, containing no line feed (U+000A), and neither starting nor
-  ending with a space (U+0020) or a tab (U+0009).
+  `.sinter`.
 - No two pairs in the binding have equal file paths.
 
 Otherwise, the binding is invalid. When `vector-files` is unbound, every
@@ -181,7 +180,7 @@ The `location` of that finding is `p` alone, with no span.
 @req give-vector-files@r1
 @cites {
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         read-defined-encodings@r1,
     },
     data-forms#test-vector-set@r1,
@@ -202,16 +201,12 @@ any other item. When that vector file is a valid vector file
 (`test-vector-set`), the program must also return its vector set.
 Otherwise, the program must return that the item has no vector set.
 
-When `file-readers`, `external-namespaces`, or (when bound)
-`vector-files` is invalid, a conforming program must return no vector
-file and no vector set (`reject-invalid-inputs`).
-
 ### Returning vector-file findings
 
 @req give-vector-file-findings@r1
 @cites {
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         read-defined-encodings@r1,
     },
     documents#{file-readers@r1, tree-finding@r1},
@@ -232,15 +227,11 @@ once each `tree-finding` of that class that `T` has
 (`invalid-vector-file-finding`, `orphan-vector-file-finding`), and must
 return no other finding of that class.
 
-When `file-readers`, `external-namespaces`, or (when bound)
-`vector-files` is invalid, a conforming program must return no finding
-of either class (`reject-invalid-inputs`).
-
 ### Test vectors
 
 @schema vector-files-vector@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     text#{
         byte-sequence@r1, code-point-order@r1, text@r1, utf-8-text@r1,
         valid-utf-8@r1,
@@ -271,36 +262,37 @@ only the members listed in this table, and each JSON string represents a
 
 | field | type | meaning |
 |---|---|---|
-| `input.files` | object | input `tree`, mapping each file's valid `path` to its content `byte-sequence` (`utf-8-text` string when `valid-utf-8`, or `{"bytes": "<hex-text>"}` otherwise) |
-| `input.file-readers` | array of arrays | binding of `file-readers` in pair order: each element is one `path-set` string array paired with reader `"markdown"` |
-| `input.external-namespaces` | array of strings | binding of `external-namespaces` (element order has no meaning; no two elements are equal) |
-| `input.vector-files` | array of 2-string arrays (optional) | binding of `vector-files` (valid or invalid), holding `[target-name, file-path]` pairs (element order has no meaning); absent when `vector-files` is unbound |
-| `values.bound[]` | array of objects (optional) | present when `file-readers`, `external-namespaces`, and (when present) `vector-files` are valid; absent (`values` is `{}`) when any of those bindings is invalid; sorted in `code-point-order` of `owner` |
+| `input.files` | object | input `tree`, mapping each file's valid `path` to its content `byte-sequence` (`utf-8-text` string when `valid-utf-8`, or `{"hex": "<hex-text>"}` otherwise) |
+| `input.file-readers` | array of arrays | valid binding of `file-readers` in pair order: each element is one valid `path-set` string array paired with reader `"markdown"` |
+| `input.external-namespaces` | array of strings | valid binding of `external-namespaces` (element order has no meaning; no two elements are equal) |
+| `input.vector-files` | array of 2-string arrays (optional) | valid binding of `vector-files`, holding `[target-name, file-path]` pairs (element order has no meaning); absent when `vector-files` is unbound |
+| `values.bound[]` | array of objects | all bound `vector-file` entries of `input.files`, sorted in `code-point-order` of `owner` |
 | `values.bound[].owner` | string | `item-name` of the `design` or `spec` owning the `vector-file` |
 | `values.bound[].path` | string | valid `path` of that `vector-file` |
 | `values.bound[].valid-set` | boolean | `true` when the vector file's content is a `test-vector-set`, `false` otherwise |
 | `values.bound[].lines` | integer (`>= 0`, optional) | count of `vector-line` entries in the `test-vector-set` when `valid-set` is `true`; absent when `valid-set` is `false` |
-| `values.findings[]` | array of objects (optional) | present when `file-readers`, `external-namespaces`, and (when present) `vector-files` are valid; absent (`values` is `{}`) when any of those bindings is invalid; sorted in `code-point-order` of `class` then `subject` |
+| `values.findings[]` | array of objects | all `invalid-vector-file-finding` and `orphan-vector-file-finding` entries (`tree-finding`), sorted in `code-point-order` of `class` then `subject` |
 | `values.findings[].class` | string | `finding-class` name: `"invalid-vector-file"` or `"orphan-vector-file"` |
 | `values.findings[].subject` | string | `finding-subject` text |
 | `values.findings[].path` | string (optional) | valid `path` of the finding's `location` (with no span); absent when the finding has no location |
 
-When `values` is `{}`, a `conforming-program` returns no vector file, no
-vector set, and no finding of either class (`reject-invalid-inputs`).
-Otherwise, `values.bound` holds each bound `vector-file` of `input.files`
-and `values.findings` holds each `invalid-vector-file-finding` and each
-`orphan-vector-file-finding` (`tree-finding`) of `input.files`.
+For a `conforming-program` under `give-vector-files` and
+`give-vector-file-findings`, `values.bound` holds each bound
+`vector-file` of `input.files` and `values.findings` holds each
+`invalid-vector-file-finding` and each `orphan-vector-file-finding`
+(`tree-finding`) of `input.files`.
 
 @example Sample lines testing
 [give-vector-files](sinter:#give-vector-files@r1) and
 [give-vector-file-findings](sinter:#give-vector-file-findings@r1) on a
-valid design-level vector file and on an invalid
-[vector-files](sinter:#vector-files@r1) binding mapping two files to one
-target ([vector-line](sinter:data-forms#vector-line@r1)):
+valid design-level vector file and on a bound vector file holding
+invalid UTF-8 bytes
+([invalid-vector-file-finding](sinter:#invalid-vector-file-finding@r1),
+[vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
 {"form":"#vector-files-vector@r1","group":"files","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"d.md":"# D\n@design d@v1\n\n## Q\n@schema q@v1\nShape.\n","d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"y\",\"result\":\"valid\"}\n"},"vector-files":[["d","d.test-vectors.jsonl"]]},"note":"valid design-level vector file with two canonical vector lines","values":{"bound":[{"lines":2,"owner":"d","path":"d.test-vectors.jsonl","valid-set":true}],"findings":[]}}
-{"form":"#vector-files-vector@r1","group":"files","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"a.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n","b.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"y\",\"result\":\"valid\"}\n","d.md":"# D\n@design d@v1\n"},"vector-files":[["d","a.test-vectors.jsonl"],["d","b.test-vectors.jsonl"]]},"note":"duplicate target name in vector-files is an invalid binding and gives empty values","values":{}}
+{"form":"#vector-files-vector@r1","group":"files","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"d.md":"# D\n@design d@v1\n","d.test-vectors.jsonl":{"hex":"fffe"}},"vector-files":[["d","d.test-vectors.jsonl"]]},"note":"bound vector file with invalid UTF-8 bytes has valid-set false and gives invalid-vector-file","values":{"bound":[{"owner":"d","path":"d.test-vectors.jsonl","valid-set":false}],"findings":[{"class":"invalid-vector-file","path":"d.test-vectors.jsonl","subject":"d.test-vectors.jsonl"}]}}
 ```
 
 ## Form-pin checks
@@ -343,10 +335,9 @@ the `form-pin` of `L`, with schema part name `<part>` and schema label
   (where `L` is the `n`-th vector line of `f`), starting at the boundary
   immediately after the opening `"` of the string form (`canonical-form`)
   of the value of member `form` of `L`'s `vector-object`, and ending at
-  the boundary immediately before the closing `"` of that string form
-  (covering any escape sequences `\"` and `\\` in that string form). The
-  **form position** of `L` is the `position` of the start boundary of its
-  form slice in the text of `f` (column 10 on that line under
+  the boundary immediately before the closing `"` of that string form.
+  The **form position** of `L` is the `position` of the start boundary of
+  its form slice in the text of `f` (column 10 on that line under
   `canonical-form`).
 - **Pin name:** The **pin name** of `L` is the `full-name` formed by:
   - when `x` is a `design` `D`, or a `spec` belonging (`tree-containment`)
@@ -504,7 +495,7 @@ Otherwise, that finding is not ackable.
 @req give-form-pin-findings@r1
 @cites {
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         give-results-over-canonical-objects@r1,
         read-defined-encodings@r1,
     },
@@ -527,17 +518,13 @@ the findings of `T` of one of the `finding-class` values `dangling-form`,
 `invalid-form-finding`, `suspect-form-finding`), and must return no
 other finding of that class.
 
-When `file-readers`, `external-namespaces`, or (when bound)
-`vector-files` is invalid, a conforming program must return no finding
-of any of those three classes (`reject-invalid-inputs`).
-
 ### Returning retired form-pin findings
 
 @req give-retired-form-findings@r1
 @cites {
     approval#{approval-kinds@r1, persons@r1},
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         give-results-over-canonical-objects@r1,
         read-defined-encodings@r1,
     },
@@ -560,18 +547,13 @@ conforming program (`give-results-over-canonical-objects`,
 `retired-form-finding` (`finding-part`) of `T` and must return no other
 finding of the class `retired-form` for `T`.
 
-When the `tree-object-store` of `T`, `approval-kinds`, `file-readers`,
-`external-namespaces`, or (when bound) `vector-files`, `persons`, or
-`historical-paths` is invalid, a conforming program must return no
-finding of the class `retired-form` (`reject-invalid-inputs`).
-
 ### Test vectors
 
 #### Form-pin finding vectors
 
 @schema form-pins-vector@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     text#{
         byte-sequence@r1, code-point-order@r1, slice@r1, span@r1,
         text@r1, utf-8-text@r1, valid-utf-8@r1,
@@ -601,11 +583,11 @@ listed in this table, and each JSON string represents a `text`.
 
 | field | type | meaning |
 |---|---|---|
-| `input.files` | object | input `tree`, mapping each file's valid `path` to its content `byte-sequence` (`utf-8-text` string when `valid-utf-8`, or `{"bytes": "<hex-text>"}` otherwise) |
-| `input.file-readers` | array of arrays | binding of `file-readers` in pair order: each element is one `path-set` string array paired with reader `"markdown"` |
-| `input.external-namespaces` | array of strings | binding of `external-namespaces` (element order has no meaning; no two elements are equal) |
-| `input.vector-files` | array of 2-string arrays (optional) | binding of `vector-files` (valid or invalid), holding `[target-name, file-path]` pairs (element order has no meaning); absent when `vector-files` is unbound |
-| `values.findings[]` | array of objects (optional) | present when `file-readers`, `external-namespaces`, and (when present) `vector-files` are valid; absent (`values` is `{}`) when any of those bindings is invalid; sorted in `code-point-order` of `class` then `subject` |
+| `input.files` | object | input `tree`, mapping each file's valid `path` to its content `byte-sequence` (`utf-8-text` string when `valid-utf-8`, or `{"hex": "<hex-text>"}` otherwise) |
+| `input.file-readers` | array of arrays | valid binding of `file-readers` in pair order: each element is one valid `path-set` string array paired with reader `"markdown"` |
+| `input.external-namespaces` | array of strings | valid binding of `external-namespaces` (element order has no meaning; no two elements are equal) |
+| `input.vector-files` | array of 2-string arrays (optional) | valid binding of `vector-files`, holding `[target-name, file-path]` pairs (element order has no meaning); absent when `vector-files` is unbound |
+| `values.findings[]` | array of objects | all `dangling-form-finding`, `invalid-form-finding`, and `suspect-form-finding` entries (`tree-finding`), sorted in `code-point-order` of `class` then `subject` |
 | `values.findings[].class` | string | `finding-class` name: `"dangling-form"`, `"invalid-form"`, or `"suspect-form"` |
 | `values.findings[].subject` | string | `finding-subject` text |
 | `values.findings[].location` | object | finding `location` |
@@ -614,8 +596,7 @@ listed in this table, and each JSON string represents a `text`.
 | `values.findings[].location.span.from` | integer (`>= 0`) | start boundary of the form `slice` in the vector file's text |
 | `values.findings[].location.span.to` | integer (`>= 0`) | end boundary of the form `slice` in the vector file's text |
 
-When `values` is `{}`, a `conforming-program` returns no finding of any
-of these three classes (`reject-invalid-inputs`). Otherwise,
+For a `conforming-program` under `give-form-pin-findings`,
 `values.findings` holds each `dangling-form-finding`,
 `invalid-form-finding`, and `suspect-form-finding` (`tree-finding`) of
 `input.files`.
@@ -625,20 +606,20 @@ of these three classes (`reject-invalid-inputs`). Otherwise,
 multiple lines ([dangling-form-finding](sinter:#dangling-form-finding@r1),
 [invalid-form-finding](sinter:#invalid-form-finding@r1),
 [suspect-form-finding](sinter:#suspect-form-finding@r1)) and with
-escaped `"` and `\` characters in a
+punctuation characters in a
 [form pin](sinter:data-forms#form-pin@r1) label
 ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
 {"form":"#form-pins-vector@r1","group":"form-pins","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"d.md":"# D\n@design d@v1\n\n## Ok\n@schema ok@v1\nOne.\n\n## Old\n@schema old@v2\nTwo.\n\n## R\n@req r@v1\nMust hold.\n","d.test-vectors.jsonl":"{\"form\":\"#ok@v1\",\"group\":\"g1\",\"input\":\"a\",\"result\":\"ok\"}\n{\"form\":\"#old@v1\",\"group\":\"g2\",\"input\":\"b\",\"result\":\"ok\"}\n{\"form\":\"#missing@v1\",\"group\":\"g3\",\"input\":\"c\",\"result\":\"ok\"}\n{\"form\":\"#r@v1\",\"group\":\"g4\",\"input\":\"d\",\"result\":\"ok\"}\n"},"vector-files":[["d","d.test-vectors.jsonl"]]},"note":"multi-line vector file reports suspect-form, dangling-form, and invalid-form with exact line spans","values":{"findings":[{"class":"dangling-form","location":{"path":"d.test-vectors.jsonl","span":{"from":124,"to":135}},"subject":"d.test-vectors.jsonl@L3C10"},{"class":"invalid-form","location":{"path":"d.test-vectors.jsonl","span":{"from":186,"to":191}},"subject":"d.test-vectors.jsonl@L4C10"},{"class":"suspect-form","location":{"path":"d.test-vectors.jsonl","span":{"from":66,"to":73}},"subject":"d.test-vectors.jsonl@L2C10"}]}}
-{"form":"#form-pins-vector@r1","group":"form-pins","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"d.md":"# D\n@design d@v1\n\n## Q\n@schema q@v\"1\\2\nShape.\n","d.test-vectors.jsonl":"{\"form\":\"#q@v\\\"1\\\\2\",\"group\":\"g1\",\"input\":\"a\",\"result\":\"ok\"}\n{\"form\":\"#q@v\\\"0\\\\0\",\"group\":\"g2\",\"input\":\"b\",\"result\":\"ok\"}\n"},"vector-files":[["d","d.test-vectors.jsonl"]]},"note":"form pin label with quote and backslash escapes matches exact label and reports suspect-form with escaped span length","values":{"findings":[{"class":"suspect-form","location":{"path":"d.test-vectors.jsonl","span":{"from":70,"to":80}},"subject":"d.test-vectors.jsonl@L2C10"}]}}
+{"form":"#form-pins-vector@r1","group":"form-pins","input":{"external-namespaces":["gh"],"file-readers":[["*.md"]],"files":{"d.md":"# D\n@design d@v1\n\n## Q\n@schema q@r1.2-rc+1\nShape.\n","d.test-vectors.jsonl":"{\"form\":\"#q@r1.2-rc+1\",\"group\":\"g1\",\"input\":\"a\",\"result\":\"ok\"}\n{\"form\":\"#q@r1.0-rc+0\",\"group\":\"g2\",\"input\":\"b\",\"result\":\"ok\"}\n"},"vector-files":[["d","d.test-vectors.jsonl"]]},"note":"form pin label with punctuation characters matches exact label and reports suspect-form with exact span length","values":{"findings":[{"class":"suspect-form","location":{"path":"d.test-vectors.jsonl","span":{"from":72,"to":84}},"subject":"d.test-vectors.jsonl@L2C10"}]}}
 ```
 
 #### Retired form-pin vectors
 
 @schema retired-forms-vector@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     text#{
         byte-sequence@r1, code-point-order@r1, slice@r1, span@r1,
         text@r1, utf-8-text@r1, valid-utf-8@r1,
@@ -677,7 +658,7 @@ only the members listed in this table, and each JSON string represents a
 
 | field | type | meaning |
 |---|---|---|
-| `input.files` | object | vector files of the `tree`, mapping each file's valid `path` to its content `byte-sequence` (`utf-8-text` string when `valid-utf-8`, or `{"bytes": "<hex-text>"}` otherwise) |
+| `input.files` | object | vector files of the `tree`, mapping each file's valid `path` to its content `byte-sequence` (`utf-8-text` string when `valid-utf-8`, or `{"hex": "<hex-text>"}` otherwise) |
 | `input.items[]` | array of objects | `declared-item`s of the tree |
 | `input.items[].kind` | string | declared-item kind: `"design"`, `"spec"`, `"schema"`, `"req"`, `"atom"`, `"term"`, or `"decision"` |
 | `input.items[].name` | string | `item-name` of the declared item |
@@ -685,9 +666,9 @@ only the members listed in this table, and each JSON string represents a
 | `input.items[].spec` | string (optional) | `item-name` of the `spec` that holds the item (`containment`, `tree-containment`); absent when no spec holds the item |
 | `input.items[].in-force` | boolean | `true` when in force (`in-force-item`), `false` when retired (`retired-item`) |
 | `input.items[].has-successor` | boolean | `true` when the item has one or more `successor`s in the tree, `false` otherwise |
-| `input.vector-files` | array of 2-string arrays (optional) | binding of `vector-files` (valid or invalid), holding `[target-name, file-path]` pairs (element order has no meaning); absent when `vector-files` is unbound |
-| `input.historical-paths` | array of strings (optional) | binding of `historical-paths` (`path-set`, valid or invalid), holding its path set members in order; absent when `historical-paths` is unbound |
-| `values.findings[]` | array of objects (optional) | present when `vector-files` and `historical-paths` (when present) are valid; absent (`values` is `{}`) when either is invalid; sorted in `code-point-order` of `subject` |
+| `input.vector-files` | array of 2-string arrays (optional) | valid binding of `vector-files`, holding `[target-name, file-path]` pairs (element order has no meaning); absent when `vector-files` is unbound |
+| `input.historical-paths` | array of strings (optional) | valid binding of `historical-paths` (`path-set`), holding its path set members in order; absent when `historical-paths` is unbound |
+| `values.findings[]` | array of objects | all `retired-form-finding` entries of the tree, sorted in `code-point-order` of `subject` |
 | `values.findings[].subject` | string | `finding-subject` text |
 | `values.findings[].location` | object | finding `location` |
 | `values.findings[].location.path` | string | valid `path` of the vector file |
@@ -696,20 +677,21 @@ only the members listed in this table, and each JSON string represents a
 | `values.findings[].location.span.to` | integer (`>= 0`) | end boundary of the form `slice` in the vector file's text |
 | `values.findings[].ackable` | boolean | `true` when the finding is `ackable` (`ackable-finding`), `false` otherwise |
 
-When `values` is `{}`, a `conforming-program` returns no finding of the
-`finding-class` `retired-form` (`reject-invalid-inputs`). Otherwise,
-`values.findings` holds each `retired-form-finding` of the tree.
+For a `conforming-program` under `give-retired-form-findings`,
+`values.findings` holds each `retired-form-finding` of the
+`finding-class` `retired-form` of the tree.
 
 @example Sample lines testing
 [give-retired-form-findings](sinter:#give-retired-form-findings@r1) and
 [retired-form-finding](sinter:#retired-form-finding@r1) on a retired
-schema with no [successor](sinter:lifecycle#successor@r1) and on an
-invalid [historical-paths](sinter:lifecycle#historical-paths@r1) binding
+schema with no [successor](sinter:lifecycle#successor@r1) and on a
+vector file negated out of
+[historical-paths](sinter:lifecycle#historical-paths@r1)
 ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
 {"form":"#retired-forms-vector@r1","group":"retired-forms","input":{"files":{"docs/d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"items":[{"has-successor":false,"in-force":true,"kind":"design","name":"d"},{"design":"d","has-successor":false,"in-force":false,"kind":"schema","name":"d#q"}],"vector-files":[["d","docs/d.test-vectors.jsonl"]]},"note":"retired schema with no successor gives ackable retired-form finding when historical-paths is unbound","values":{"findings":[{"ackable":true,"location":{"path":"docs/d.test-vectors.jsonl","span":{"from":9,"to":14}},"subject":"docs/d.test-vectors.jsonl@L1C10"}]}}
-{"form":"#retired-forms-vector@r1","group":"retired-forms","input":{"files":{"docs/d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"historical-paths":["!archive/**"],"items":[{"has-successor":false,"in-force":true,"kind":"design","name":"d"},{"design":"d","has-successor":false,"in-force":false,"kind":"schema","name":"d#q"}],"vector-files":[["d","docs/d.test-vectors.jsonl"]]},"note":"invalid historical-paths binding gives empty values","values":{}}
+{"form":"#retired-forms-vector@r1","group":"retired-forms","input":{"files":{"archive/live.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"historical-paths":["archive/**","!archive/live.test-vectors.jsonl"],"items":[{"has-successor":false,"in-force":true,"kind":"design","name":"d"},{"design":"d","has-successor":false,"in-force":false,"kind":"schema","name":"d#q"}],"vector-files":[["d","archive/live.test-vectors.jsonl"]]},"note":"vector file negated out of historical-paths still produces retired-form finding","values":{"findings":[{"ackable":true,"location":{"path":"archive/live.test-vectors.jsonl","span":{"from":9,"to":14}},"subject":"archive/live.test-vectors.jsonl@L1C10"}]}}
 ```
 
 ## Verification coverage
@@ -783,7 +765,7 @@ A `tree` that has no evidence has no `tree-finding` of the class
 @cites {
     approval#{approval-kinds@r1, persons@r1},
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         give-results-over-canonical-objects@r1,
         read-defined-encodings@r1,
     },
@@ -805,16 +787,11 @@ when a conforming program (`give-results-over-canonical-objects`,
 `unverified-vector-finding` (`tree-finding`) of `T` and must return no
 other finding of that class.
 
-When the `tree-object-store` of `T`, `approval-kinds`, `file-readers`,
-`external-namespaces`, `runner-profiles`, or (when bound) `vector-files`
-or `persons` is invalid, a conforming program must return no finding of
-the class `unverified-vector` (`reject-invalid-inputs`).
-
 ### Test vectors
 
 @schema coverage-vector@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     text#{
         byte-sequence@r1, code-point-order@r1, text@r1, utf-8-text@r1,
         valid-utf-8@r1,
@@ -855,28 +832,27 @@ table, and each JSON string represents a `text`.
 | field | type | meaning |
 |---|---|---|
 | `input.evidence` | boolean | `true` when the `tree` has evidence (`tree-evidence`); `false` when it has no evidence |
-| `input.files` | object | vector files of the `tree`, mapping each file's valid `path` to its content `byte-sequence` (`utf-8-text` string when `valid-utf-8`, or `{"bytes": "<hex-text>"}` otherwise) |
+| `input.files` | object | vector files of the `tree`, mapping each file's valid `path` to its content `byte-sequence` (`utf-8-text` string when `valid-utf-8`, or `{"hex": "<hex-text>"}` otherwise) |
 | `input.items[]` | array of objects | `declared-item`s of the tree, indexed from `0` |
 | `input.items[].kind` | string | declared-item kind: `"design"`, `"spec"`, `"schema"`, `"req"`, `"atom"`, `"term"`, or `"decision"` |
 | `input.items[].name` | string | `item-name` of the declared item |
 | `input.items[].design` | string (optional) | `item-name` of the `design` that holds the item (`containment`, `tree-containment`); absent when no design holds the item |
 | `input.items[].spec` | string (optional) | `item-name` of the `spec` that holds the item (`containment`, `tree-containment`); absent when no spec holds the item |
 | `input.items[].in-force` | boolean | `true` when in force (`in-force-item`), `false` when retired (`retired-item`) |
-| `input.vector-files` | array of 2-string arrays (optional) | binding of `vector-files` (valid or invalid), holding `[target-name, file-path]` pairs (element order has no meaning); absent when `vector-files` is unbound |
+| `input.vector-files` | array of 2-string arrays (optional) | valid binding of `vector-files`, holding `[target-name, file-path]` pairs (element order has no meaning); absent when `vector-files` is unbound |
 | `input.tests[]` | array of objects | `test`s of the tree, indexed from `0` |
 | `input.tests[].outcome` | string (optional) | `tree-outcome` of that test (`"passed"`, `"failed"`, or `"not run"`); absent (`{}`) when that test has no outcome |
 | `input.verifies[]` | array of objects | `tree-edge`s of the kind `verifies` (`verifies-edge`) of the tree |
 | `input.verifies[].source` | integer (`>= 0`) | 0-based index in `input.tests` of the `test` that is the `edge-source` of that edge |
 | `input.verifies[].cited` | integer (`>= 0`) | 0-based index in `input.items` of the cited item of that edge |
 | `input.verifies[].fits` | boolean | `true` when the edge fits its kind (`edge`, `verifies-edge`) in the tree, `false` otherwise |
-| `values.findings[]` | array of objects (optional) | present when `vector-files` (when present) is valid; absent (`values` is `{}`) when `vector-files` is invalid; sorted in `code-point-order` of `subject` |
+| `values.findings[]` | array of objects | all `unverified-vector-finding` entries of the tree, sorted in `code-point-order` of `subject` |
 | `values.findings[].subject` | string | `finding-subject` text |
 | `values.findings[].path` | string (optional) | valid `path` of the finding's `location` (with no span); absent when two or more valid vector files pin that schema in force |
 
-When `values` is `{}`, a `conforming-program` returns no finding of the
-`finding-class` `unverified-vector` (`reject-invalid-inputs`).
-Otherwise, `values.findings` holds each `unverified-vector-finding` of
-the tree.
+For a `conforming-program` under `give-unverified-vector-findings`,
+`values.findings` holds each `unverified-vector-finding` of the
+`finding-class` `unverified-vector` of the tree.
 
 @example Sample lines testing
 [give-unverified-vector-findings](sinter:#give-unverified-vector-findings@r1)
