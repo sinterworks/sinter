@@ -199,7 +199,7 @@ In the schema table:
 | `"decision"` | declared item | `name` (string that is a `slug`, required), `label` (string that is a `label`, required), `text` (string, required), `status` (set of status words, optional; absent when empty) | no | `about` (1: `"name"`, matching member `name`); citation edges | no |
 | `"example"` | example | `index` (integer `>= 1`, required), `text` (string, required) | no | `about` (1: `"name"`, naming the parent declared item's `"name"` object); `cites` (any computed identity kind) | no |
 | `"name"` | computed identity | `name` (string that matches `identifiers#name`, required) | no | none | no |
-| `"pin"` | computed identity | `name` (string that matches `identifiers#name`, required), `label` (string that is a `label`, required), `target-kind` (string equal to any declared-item kind, optional) | no | none | no |
+| `"pin"` | computed identity | `name` (string that matches `identifiers#name`, required), `label` (string that is a `label`, required) | no | none | no |
 | `"ext"` | computed identity | `external-ref` (string that matches `external-ref` of `identifiers#external-id`, required) | no | none | no |
 | `"approval"` | record | `by` (string, required), `subject` (string that is a `slug` or a `full-name`, optional), `ts` (string, optional); no `agent` | yes | `judges` (1: any declared-item kind); `revises` (`"approval"`, `"decline"`) | yes |
 | `"decline"` | record | `by` (string, required), `reason` (string, optional), `subject` (string that is a `slug` or a `full-name`, optional), `ts` (string, optional); no `agent` | yes | `judges` (1: any declared-item kind); `revises` (`"approval"`, `"decline"`) | yes |
@@ -280,10 +280,10 @@ the extension-record rule of `object-kind`.
 [canonical forms](sinter:data-forms#canonical-form@r1) and its `to`
 values in [content-ID](sinter:identifiers#content-id@r1) form (targeting
 the `"name"` object for `billing#amount` and the `"pin"` object for
-`billing#amount` at `r1` with `target-kind` `"term"`):
+`billing#amount` at `r1`):
 
 ```json
-{"edges":[{"kind":"about","to":"name:6b0304008f2b8f613ff8a27edbf38909"},{"kind":"cites","to":"pin:7defbb175171ebce0027a45bb821b857"}],"index":1,"kind":"example","text":"Amount 100 passes.","v":1}
+{"edges":[{"kind":"about","to":"name:6b0304008f2b8f613ff8a27edbf38909"},{"kind":"cites","to":"pin:9a80a4483d702aa97fa88130c76ffd93"}],"index":1,"kind":"example","text":"Amount 100 passes.","v":1}
 ```
 
 #### Object
@@ -348,9 +348,6 @@ member `id` and no final line feed.
 
 @term content-id@r1
 @cites {
-    data-forms#{
-        canonical-byte-sequence@r1, hash@r1, id-prefix@r1, hash-id@r1,
-    },
     text#slice@r1,
     identifiers#content-id@r1,
     #{object@r1, object-kind@r1, content-hash@r1},
@@ -359,15 +356,12 @@ member `id` and no final line feed.
 The **content ID** of an object is the text that joins the object's
 object kind word (`object-kind`), `:`, and the text of slice `(0, 32)`
 (`text#slice`) of its `content-hash`: `<kind>:<first 32 hex digits of
-its content hash>`. For every core object kind in `object-kind`, the
-content ID equals the hash ID (`data-forms#hash-id`) of the canonical
-byte sequence (`data-forms#canonical-byte-sequence`) of its canonical
-object with ID prefix (`data-forms#id-prefix`) `<kind>:` and length
-`32`. For every core object kind and every extension record kind, the
-content ID matches the content-ID form for its object kind word and is a
-content ID in the sense of `identifiers#content-id`. The prefix
-`<kind>:` is not part of the canonical byte sequence hashed for the
-content hash; the member `kind` is part of that canonical byte sequence.
+its content hash>`. For every core object kind and every extension
+record kind, the content ID matches the content-ID form for its object
+kind word and is a content ID in the sense of `identifiers#content-id`.
+The prefix `<kind>:` is not part of the canonical byte sequence hashed
+for the content hash; the member `kind` is part of that canonical byte
+sequence.
 
 @example The `"name"` [object](sinter:#object@r1)
 `{"kind":"name","name":"billing#amount","v":1}`
@@ -656,18 +650,9 @@ sequences and one content ID:
   `"example"` objects, and `items` edges of `"spec"` objects name a
   `"name"` object. The presence of a `"name"` object never implies that
   a current declared-item object of that name exists in a tree.
-- **`"pin"`**
-  (`{"kind":"pin","label":<label>,"name":<name>,"target-kind":<kind>,"v":1}`
-  when `target-kind` is present, or
-  `{"kind":"pin","label":<label>,"name":<name>,"v":1}` when
-  `target-kind` is absent): stands for a pinned citation in the text
-  encoding naming declared-item name `<name>` at revision label
-  `<label>`. When compiled in a tree `T`, the optional string member
-  `target-kind` is present and equals the declared-item object kind word
-  (`"design"`, `"spec"`, `"schema"`, `"req"`, `"atom"`, `"term"`, or
-  `"decision"`) of the unique declared item of name `<name>` in `T` when
-  `T` holds exactly one declared item of name `<name>`, and is absent
-  when `T` holds zero or two or more declared items of name `<name>`.
+- **`"pin"`** (`{"kind":"pin","label":<label>,"name":<name>,"v":1}`):
+  stands for a pinned citation in the text encoding naming declared-item
+  name `<name>` at revision label `<label>`.
 - **`"ext"`** (`{"external-ref":<ref>,"kind":"ext","v":1}`): stands for
   an external item and carries no written kind word (`kind-word`).
 
@@ -959,11 +944,11 @@ An **exact pin** is a citation entry or an inline citation whose
 revision is a `label` (`identifiers#label`); its name and its label are
 its name and its revision.
 
-In canonical form, each target of a citation edge in a tree `T` is the
-content ID of a computed identity object (`computed-identity`):
+In canonical form, each target of a citation edge is the content ID of a
+computed identity object (`computed-identity`):
 
 - **Exact pin `(n, l)`:** the content ID of the `"pin"` computed
-  identity object for `(n, l)` in `T` (`computed-identity`).
+  identity object for `(n, l)` (`computed-identity`).
 - **Unpinned citation (`@*`):** the content ID of the `"name"` computed
   identity object for that name.
 - **External target:** the content ID of the `"ext"` computed identity
@@ -1009,10 +994,7 @@ term `billing#amount@r1` and a requirement `billing#limit-amount@r2`
 - `@cites #{amount@r1}` on `billing#limit-amount` is an exact pin whose
   canonical target is the [content ID](sinter:#content-id@r1) of the
   `"pin"` [computed identity](sinter:#computed-identity@r1) object
-  `{"kind":"pin","label":"r1","name":"billing#amount","target-kind":"term","v":1}`.
-  Changing `billing#amount` from `@term` to `@req` changes `target-kind`
-  to `"req"` and therefore changes the content hash of
-  `billing#limit-amount`.
+  `{"kind":"pin","label":"r1","name":"billing#amount","v":1}`.
 - `@cites billing#amount@*` targets the `"name"` computed identity
   object for `billing#amount`.
 - An [inline citation](sinter:identifiers#inline-citation@r1)
@@ -1040,7 +1022,7 @@ a label yields a pinned edge.
 A citation edge targeting a `"name"` object (`@*`) is not pinned and
 relates its source to its cited item at every revision of that item. A
 pinned edge relates its source to its cited item at the `"pin"` object's
-`label` (and its `target-kind`, when present).
+`label`.
 
 #### Cites edge
 
@@ -1541,9 +1523,12 @@ A **state input** of a repository is one of these:
 @cites {
     conformance#{conforming-program@r1, input@r1},
     #{
-        state-input@r1, item@r1, edge@r1, subject-of-approval@r1,
-        suspect-edge@r1, deprecated-item@r1, approval-state@r1,
-        effective-supersedes-edge@r1, retired-item@r1,
+        finding-class@r1, state-input@r1, item@r1, edge@r1,
+        subject-of-approval@r1, record@r1, object-kind@r1,
+        content-id@r1, judgment@r1, void-statement@r1, topic@r1,
+        person@r1, parameter@r1, suspect-edge@r1, deprecated-item@r1,
+        approval-state@r1, effective-supersedes-edge@r1,
+        retired-item@r1,
     },
 }
 
@@ -1555,37 +1540,14 @@ inputs that meet both of these conditions:
   when the program returns those states;
 - no other process changes either input while the program runs.
 
-### Treating equivalent records alike
+Other than through the `content-id` of the record that holds it, no
+value of any of these `record` members affects a state that a conforming
+program returns or a core finding (`finding-class`):
 
-@req treat-records-alike@r1
-@cites {
-    conformance#{conforming-program@r1, input@r1},
-    #{
-        item@r1, edge@r1, subject-of-approval@r1, record@r1,
-        object-kind@r1, content-id@r1, judgment@r1, void-statement@r1,
-        topic@r1, person@r1, agent@r1, parameter@r1, suspect-edge@r1,
-        deprecated-item@r1, approval-state@r1,
-        effective-supersedes-edge@r1, retired-item@r1,
-    },
-}
-
-A conforming program must return the same states for each item, edge,
-and subject of approval for which the program returns states, for two
-inputs that meet both of these conditions:
-
-- one input turns into the other by changing only one or more of the
-  following on records (keeping each changed record valid under
-  `object-kind`), together with the matching update of every content ID
-  (in edges and object file paths, and transitively for every record
-  whose edges change) that names each changed record:
-  - the `ts` values of records;
-  - the `subject` values of `"approval"` and `"decline"` judgments;
-  - the `reason` values of `"decline"` judgments and `"void"`
-    statements;
-  - members of records that no row of `object-kind` names (other than
-    `agent` and `id`);
-  - the `by` values of judgments and voids where each changed `by`
-    remains either inside the bound list of persons whose judgments and
-    voids count or outside that list (or any `by` when no list is
-    bound);
-- no other process changes either input while the program runs.
+- `ts` on any record;
+- `subject` on an `"approval"` or `"decline"` `judgment`;
+- `reason` on a `"decline"` judgment or a `void-statement`;
+- any member of a record that no row of `object-kind` names; and
+- `by` on a judgment or void, beyond whether that `by` equals a text in
+  a bound list of `person` names whose judgments and voids count
+  (`topic`, `parameter`).
