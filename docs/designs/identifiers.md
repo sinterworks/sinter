@@ -698,7 +698,7 @@ extern-line  = indent %s"@extern" gap kind-word ":" part-name rest
 These productions define the syntax of an `@ack` line:
 
 ```
-ack-line     = indent %s"@ack" gap ack-class [ gap subject ] gap
+ack-line     = indent %s"@ack" gap ack-class gap subject gap
                hash-prefix *WSP
 ack-class    = class-word / namespace-name "/" class-word
 class-word   = %x61-7A *( %x61-7A / DIGIT )
@@ -824,7 +824,7 @@ under that binding and its extracted values as follows:
 |---|---|---|
 | `tag-line-kind` | every valid tag line | `"declaration"`, `"citation"`, `"status tag"`, `"directive"`, or `"example tag"`: the one that the tag line is |
 | `inline-description` | declaration, citation, status tag, `@extern` line, or example tag | its `inline-description` (can be empty) |
-| `subject` | `@ack` line | text that `subject` matches, or empty text when the match uses no `subject` |
+| `subject` | `@ack` line | text that `subject` matches |
 | `hash-prefix` | `@ack` line | text that `hash-prefix` matches |
 
 | field | condition | value |
@@ -877,7 +877,7 @@ order for citations):
 | `tag-word` | string | tag word of the line |
 | `tag-line-kind` | string | `"declaration"`, `"citation"`, `"status tag"`, `"directive"`, or `"example tag"` |
 | `inline-description` | string | inline description (can be `""`; absent for `@ack`) |
-| `subject` | string | `@ack` subject (can be `""`) |
+| `subject` | string | `@ack` subject |
 | `hash-prefix` | string | `@ack` hash prefix |
 | `entries` | array of objects | citation entries in order (citations only) |
 | `kind-word` | string | leading kind word |
