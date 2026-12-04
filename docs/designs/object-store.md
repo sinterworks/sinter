@@ -5,8 +5,7 @@
 @design object-store@r1
 @cites {
     conformance@r1, text@r1, identifiers@r1, files@r1, data-forms@r1,
-    ontology@r1, findings@r1, changes@r1, gitdoc/git-config, rfc/3339,
-    rfc/5234, rfc/7405,
+    ontology@r1, findings@r1, changes@r1, rfc/3339, rfc/5234, rfc/7405,
 }
 The `.sinter/objects/` object store holds durable core statements and extension records as content-addressed canonical JSON files in a tree.
 
@@ -196,144 +195,15 @@ meets [store-object-file](sinter:#store-object-file@r1) but fails its
 row of [object-kind](sinter:ontology#object-kind@r1) and is a broken
 store file.
 
-#### Invalid-store-file finding
-
-@atom invalid-store-file-finding@r1
-@cites {
-    gitdoc/git-config,
-    conformance#input@r1,
-    findings#{
-        finding-part@r1, finding-subject@r1, location@r1, message@r1,
-        mark@r1, related-message@r1, ackable-finding@r1,
-        path-finding-subject@r1,
-    },
-    files#{directory@r1, directory-tree@r1, file-kind@r1, path@r1},
-    changes#{
-        commit@r1, commit-file@r1, working-tree@r1, git-configuration@r1,
-        ignored-path@r1,
-    },
-    data-forms#hex-text@r1,
-    ontology#{finding-class@r1, tree@r1},
-    text#{
-        byte-sequence@r1, valid-utf-8@r1, utf-8-encoding@r1,
-        utf-8-text@r1,
-    },
-    #{store-file@r1, valid-object-file@r1},
-}
-
-A byte path `bp` (`byte-sequence`) is a **guarded path** when at least
-one of these four conditions holds:
-
-- `bp` equals the `utf-8-encoding` of `.sinter`;
-- `bp` equals the `utf-8-encoding` of `.sinter/objects`;
-- `bp` equals the `utf-8-encoding` of `.sinter/local`; or
-- `bp` starts with the `utf-8-encoding` of `.sinter/objects/`.
-
-Three disjoint conditions produce findings (`finding-part`) of the
-`finding-class` `invalid-store-file`:
-
-1. **Invalid store file in a tree:** A `tree` has one **store-file
-   finding** of the `finding-class` `invalid-store-file` for each
-   `store-file` of the tree that is not a `valid-object-file`. Each such
-   finding has these `finding-part` values:
-   - **tree:** that `tree`;
-   - **finding class:** `invalid-store-file`;
-   - **subject:** the `path-finding-subject` of the valid `path` of
-     that store file (`finding-subject`);
-   - **location:** the valid `path` of that store file alone, with no
-     span (`location`);
-   - **mark and ackability:** no `mark`, and not ackable
-     (`ackable-finding`);
-   - **message:** a `message` stating what is wrong — stating that the
-     file has a newer form when that store file is a newer object file,
-     and not stating that the file has a newer form when that store
-     file is a broken store file;
-   - **related messages:** any `related-message` values that the
-     program returns.
-
-2. **Disallowed git tree entry in a commit:** For a `commit` `c` whose
-   git tree object is `G`, `c` has one **git-tree-entry finding** of the
-   `finding-class` `invalid-store-file` for each distinct guarded path
-   `bp` of an entry `E` among the entries of `G` (`commit-file`) that
-   meets either of these two conditions:
-   - `bp` equals the `utf-8-encoding` of `.sinter`, `.sinter/objects`,
-     or `.sinter/local`, and `E` is not a tree entry (its mode is not
-     `40000` — for example, a regular-file entry, a symbolic-link entry,
-     or a submodule entry); or
-   - `bp` starts with the `utf-8-encoding` of `.sinter/objects/`, and
-     `E` is a symbolic-link entry (mode `120000`), `E` is a submodule
-     entry (mode `160000`), or the name of `E` is not `valid-utf-8`.
-
-   Each such finding has the `tree` of `c`, finding class
-   `invalid-store-file`, subject (`finding-subject`) equal to the
-   `path-finding-subject` of the `utf-8-text` of `bp` when `bp` is the
-   `utf-8-encoding` of a valid `path` and otherwise `bytes:` followed
-   by the lowercase `hex-text` of `bp`, no `location`, no `mark`, is
-   not ackable (`ackable-finding`), a `message` stating what is wrong
-   (and not stating that the file has a newer form), and any
-   `related-message` values that the program returns (`finding-part`).
-
-3. **Disallowed directory entry in a working tree:** For a
-   `working-tree` `W`, let the **traversed store entries** of the
-   `directory-tree` rooted at the root directory of `W` be defined
-   recursively without following symbolic links (`file-kind`):
-   - each directory entry `E` of the root `directory` (with entry name
-     `n` and file `F`) whose byte path `bp = n` equals the
-     `utf-8-encoding` of `.sinter`; and
-   - for each traversed store entry whose byte path `bp` equals the
-     `utf-8-encoding` of `.sinter` or `.sinter/objects` or starts with
-     the `utf-8-encoding` of `.sinter/objects/`, whose file `F` is a
-     `directory`, and where `F` holds no directory entry whose entry
-     name equals the `utf-8-encoding` of `.git`, each directory entry
-     `E'` of `F` (with entry name `n'` and file `F'`), having byte path
-     `bp` followed by byte `0x2F` followed by `n'`.
-
-   `W` has one **working-tree-entry finding** of the `finding-class`
-   `invalid-store-file` for each distinct guarded path `bp` of a
-   traversed store entry (with entry name `n` and file `F`) that meets
-   either of these two conditions (regardless of whether any pattern
-   ignores that path under `ignored-path`):
-   - `bp` equals the `utf-8-encoding` of `.sinter`, `.sinter/objects`,
-     or `.sinter/local`, and either `F` is not a `directory`
-     (`file-kind`: a regular file, a symbolic link, or a file of another
-     kind such as a FIFO) or `F` is a `directory` holding a directory
-     entry whose entry name equals the `utf-8-encoding` of `.git`; or
-   - `bp` starts with the `utf-8-encoding` of `.sinter/objects/`, and
-     at least one of these four conditions holds: `F` is a symbolic link
-     (`file-kind`), `F` is a file of another kind such as a FIFO
-     (`file-kind`), `F` is a `directory` holding a directory entry whose
-     entry name equals the `utf-8-encoding` of `.git`, or `n` is not
-     `valid-utf-8`.
-
-   Each such finding has the `tree` of `W`, finding class
-   `invalid-store-file`, subject (`finding-subject`) equal to the
-   `path-finding-subject` of the `utf-8-text` of `bp` when `bp` is the
-   `utf-8-encoding` of a valid `path` and otherwise `bytes:` followed
-   by the lowercase `hex-text` of `bp`, no `location`, no `mark`, is
-   not ackable (`ackable-finding`), a `message` stating what is wrong
-   (and not stating that the file has a newer form), and any
-   `related-message` values that the program returns (`finding-part`).
-   When directory entries or file types needed to determine these
-   findings cannot be read from the directory tree, those entries or
-   file types are parts that the directory tree lacks under
-   `conformance#input`. When `core.precomposeUnicode` in the
-   `git-configuration` of `W` is true (under the boolean rules of
-   `git-config`) and an entry name inside `.sinter/objects/` is
-   `valid-utf-8` and holds a byte of `0x80` or greater, the
-   working-tree-entry findings for entries at or beneath that entry are
-   not specified.
-
 #### Tree object store
 
 @term tree-object-store@r1
 @cites {
     conformance#encoding@r1,
-    changes#{commit@r1, working-tree@r1},
+    changes#{commit@r1, commit-file@r1},
     ontology#{tree@r1, encoding@r1, object@r1, object-kind@r1},
-    #{
-        store-file@r1, valid-object-file@r1,
-        invalid-store-file-finding@r1,
-    },
+    text#{byte-sequence@r1, utf-8-encoding@r1},
+    #{store-file@r1, valid-object-file@r1},
 }
 
 The **object store** of a `tree` is the set of all store files
@@ -345,23 +215,31 @@ Under `conformance#encoding` and `ontology#encoding`, the object store
 of a checked `tree` `T` is one input in the `.sinter/objects/` encoding
 for objects of the object kinds that `ontology#object-kind` marks as
 allowed in `.sinter/objects/` (the three core record kinds and extension
-records). The object store of `T` is **valid** when all of these
-conditions hold, and **invalid** otherwise:
+records). For a `commit` `c`, an entry `E` among the entries of the git
+tree object of `c` (`commit-file`) with byte path `bp` (`byte-sequence`)
+is a **disallowed git tree entry** when either of these conditions
+holds:
 
-- every `store-file` of `T` is a `valid-object-file`;
-- when the program reads `T` from a `commit` `c`, `c` has no
-  git-tree-entry finding under `invalid-store-file-finding`; and
-- when the program reads `T` from a `working-tree` `W`, `W` has no
-  working-tree-entry finding under `invalid-store-file-finding`.
+- `bp` equals the `utf-8-encoding` of `.sinter` or `.sinter/objects`,
+  and `E` is not a tree entry (its mode is not `40000`); or
+- `bp` starts with the `utf-8-encoding` of `.sinter/objects/`, and `E`
+  is a symbolic-link entry (mode `120000`) or a submodule entry (mode
+  `160000`).
+
+The object store of `T` is **valid** when both of these conditions hold,
+and **invalid** otherwise:
+
+- every `store-file` of `T` is a `valid-object-file`; and
+- when the program reads `T` from a `commit` `c`, the git tree object
+  of `c` holds no disallowed git tree entry.
 
 Every requirement, atom, and term that refers to a `tree` `T` whose
 `tree-object-store` is valid (or invalid) evaluates validity together
-with the `commit` or `working-tree` from which the program reads `T`.
-When the program reads `T` from neither a `commit` nor a `working-tree`
-(for example, a tree that a test vector gives as a map from valid paths
-to contents), neither the commit condition nor the working-tree
-condition applies, so the object store of `T` is valid when every
-`store-file` of `T` is a `valid-object-file`.
+with the `commit` from which the program reads `T`. When the program
+does not read `T` from a `commit` (for example, a working tree or a tree
+given as a map from valid paths to contents), the commit condition does
+not apply, so the object store of `T` is valid when every `store-file`
+of `T` is a `valid-object-file`.
 
 When the object store of `T` is valid, the canonical `object`s that the
 object store holds are the canonical objects of its store files, each
@@ -399,84 +277,41 @@ and must return `"invalid"` otherwise.
 
 @req give-store-objects@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
-    changes#{
-        commit@r1, working-tree@r1, repository-read@r1,
-        undisturbed-read@r1,
+    conformance#{
+        conforming-program@r1, report@r1, reject-invalid-inputs@r1,
     },
+    changes#{commit@r1, working-tree@r1, repository-read@r1},
     ontology#{tree@r1, object@r1, content-id@r1},
     #{store-file@r1, valid-object-file@r1, tree-object-store@r1},
 }
 
 When the `tree-object-store` of a `tree` `T` (including the tree of a
-`commit` or `working-tree` read in an undisturbed `repository-read`
-(`undisturbed-read`)) is valid and a conforming program returns the
-canonical `object`s of that object store, the program must return the
-canonical object (`valid-object-file`) of each `store-file` of `T` once,
-with no extra object and no object from any file outside
-`.sinter/objects/` (such as inside `.sinter/local/`). When a conforming
-program returns a text as the `content-id` of a canonical object of that
-object store, the program must return the `content-id` of that canonical
-object.
+`commit` or `working-tree` read in a `repository-read`) is valid and a
+conforming program returns the canonical `object`s of that object store,
+the program must return the canonical object (`valid-object-file`) of
+each `store-file` of `T` once, with no extra object and no object from
+any file outside `.sinter/objects/` (such as inside `.sinter/local/`).
+When a conforming program returns a text as the `content-id` of a
+canonical object of that object store, the program must return the
+`content-id` of that canonical object.
 
-When the `tree-object-store` of `T` is invalid, a conforming program
-must return no canonical object of that object store
-(`reject-invalid-inputs`).
-
-### Returning store findings
-
-@req give-store-findings@r1
-@cites {
-    conformance#{
-        conforming-program@r1, report@r1, reject-invalid-inputs@r1,
-    },
-    changes#{
-        commit@r1, commit-file@r1, working-tree@r1, repository-read@r1,
-        undisturbed-read@r1,
-    },
-    ontology#tree@r1,
-    findings#finding-part@r1,
-    #{
-        tree-object-store@r1, store-file@r1,
-        invalid-store-file-finding@r1,
-    },
-}
-
-Whether the `tree-object-store` of a `tree` is valid or invalid, when a
-conforming program returns the `invalid-store-file` findings for the
-`store-file`s of that tree, the program must return each store-file
-finding (`invalid-store-file-finding`, `finding-part`) that the tree has
-once, with no extra store-file finding of that class.
-
-When a conforming program checks the git entries (`commit-file`) of a
-`commit` `c` in an undisturbed `repository-read` (`undisturbed-read`),
-the program must return each git-tree-entry finding
-(`invalid-store-file-finding`, `finding-part`) that `c` has once, with
-no extra git-tree-entry finding of that class.
-
-When a conforming program checks the directory entries of a
-`working-tree` `W` in an undisturbed `repository-read`
-(`undisturbed-read`), the program must return each working-tree-entry
-finding (`invalid-store-file-finding`, `finding-part`) that `W` has
-once, with no extra working-tree-entry finding of that class.
-
-When the `tree-object-store` of a `tree` is invalid, its
-`invalid-store-file` findings (its store-file findings together with any
-git-tree-entry findings when that tree is the tree of a commit, or any
-working-tree-entry findings when that tree is the tree of a working
-tree) are the `report` of the invalid object store under
-`reject-invalid-inputs`, and the run continues after returning that
-report.
+When the `tree-object-store` of `T` is invalid, the object store of `T`
+is an invalid input (`reject-invalid-inputs`). The `report` of that
+input identifies at least one failing store path or disallowed git tree
+entry. That report states that a newer release is required when, and
+only when, the identified store file is a newer object file
+(`valid-object-file`).
 
 ### Test vectors
 
 Test vectors for this design live in
 [`object-store.test-vectors.jsonl`](object-store.test-vectors.jsonl)
-as a [test-vector set](sinter:data-forms#test-vector-set@r1). Only group
-`working-tree-store-entries` uses `needs`. Groups `object-paths` and
-`store-object-files` omit `values`; groups `tree-stores`,
-`store-entries`, `working-tree-store-entries`, `store-checks`, and
-`uncommitted-store` omit `result`.
+as a [test-vector set](sinter:data-forms#test-vector-set@r1). No group
+uses `needs`. Groups `object-paths` and `store-object-files` omit
+`values`; groups `store-checks` and `uncommitted-store` omit `result`;
+group `tree-stores` carries both `result` and `values`, and group
+`store-entries` carries `values` when `result` is `"failed"` and omits
+`values` when `result` is `"ok"`.
 
 #### Object path vectors
 
@@ -530,12 +365,12 @@ is a `vector-line` whose meaning follows `vector-meaning`.
 | field | type | meaning |
 |---|---|---|
 | `input.path` | string | store `path` of the `store-file` |
-| `input.content` | string or `{"bytes": string}` | content `byte-sequence` of the `store-file`: its `utf-8-text` when `valid-utf-8`, or `{"bytes": <hex-text>}` when not `valid-utf-8` |
+| `input.content` | string or `{"hex": string}` | content `byte-sequence` of the `store-file`: its `utf-8-text` when `valid-utf-8`, or `{"hex": <hex-text>}` when not `valid-utf-8` |
 | `result` | string | `"valid"` when the `store-file` meets `store-object-file`, `"invalid"` otherwise |
 
 The `input` object holds only the members listed in this table. Each
-`{"bytes": <hex-text>}` object holds only `bytes`. A content value uses
-that object only for a byte sequence that is not `valid-utf-8`.
+`{"hex": <hex-text>}` object holds only `hex`. A content value uses that
+object only for a byte sequence that is not `valid-utf-8`.
 
 @example Sample lines testing
 [validate-store-object-files](sinter:#validate-store-object-files@r1)
@@ -555,6 +390,7 @@ disallowed kind `example`
 
 @schema tree-store-vector@r1
 @cites {
+    conformance#conforming-program@r1,
     files#path@r1,
     text#{
         byte-sequence@r1, valid-utf-8@r1, utf-8-text@r1,
@@ -564,50 +400,46 @@ disallowed kind `example`
         hex-text@r1, json-value@r1, vector-line@r1, group-schema@r1,
         vector-meaning@r1,
     },
-    ontology#{tree@r1, object@r1, content-id@r1, finding-class@r1},
-    findings#{finding-part@r1, finding-subject@r1, location@r1},
+    ontology#{tree@r1, object@r1, content-id@r1},
     #{
-        tree-object-store@r1, valid-object-file@r1,
-        invalid-store-file-finding@r1, give-store-objects@r1,
-        give-store-findings@r1,
+        store-file@r1, tree-object-store@r1, valid-object-file@r1,
+        give-store-objects@r1,
     },
 }
 
 `tree-store-vector` is a `group-schema` for group `tree-stores` and
-tests `give-store-objects` and `give-store-findings`. Each line is a
-`vector-line` whose meaning follows `vector-meaning`.
+tests `give-store-objects`. Each line is a `vector-line` whose meaning
+follows `vector-meaning`.
 
 | field | type | meaning |
 |---|---|---|
-| `input.files` | object | input `tree`, mapping each file's valid `path` to its content `byte-sequence` (`utf-8-text` string when `valid-utf-8`, or `{"bytes": <hex-text>}` otherwise) |
-| `values.findings[]` | array of objects | all store-file findings (`invalid-store-file-finding`) of the tree, sorted in `code-point-order` of `subject` |
-| `values.findings[].class` | string | `finding-class`: `"invalid-store-file"` |
-| `values.findings[].subject` | string | `finding-subject` text |
-| `values.findings[].location.path` | string | valid `path` of the file (`location` with no span) |
-| `values.findings[].newer-form` | boolean | `true` for a newer object file (`valid-object-file`), `false` for a broken store file |
-| `values.objects` | object (optional) | present exactly when the `tree-object-store` is valid, mapping each canonical `object`'s `content-id` to that canonical object (`json-value` object); absent when the store is invalid (no canonical object returned) |
+| `input.files` | object | input `tree`, mapping each file's valid `path` to its content `byte-sequence` (`utf-8-text` string when `valid-utf-8`, or `{"hex": <hex-text>}` otherwise) |
+| `result` | string | `"ok"` when the `tree-object-store` is valid, `"failed"` when the store is invalid and the run ends |
+| `values.objects` | object (optional) | present when `result` is `"ok"`, mapping each canonical `object`'s `content-id` to that canonical object (`json-value` object); absent when `result` is `"failed"` |
+| `values.failing[]` | array of objects (optional) | present when `result` is `"failed"`: every invalid `store-file` of the tree, sorted in `code-point-order` of `path` (the report of the run names at least one of them); absent when `result` is `"ok"` |
+| `values.failing[].path` | string | valid `path` of the failing `store-file` |
+| `values.failing[].newer-form` | boolean | `true` for a newer object file (`valid-object-file`), `false` for a broken store file |
 
-Each `input`, `values`, `values.findings[]`, and
-`values.findings[].location` object holds only the members listed for it
-in this table. Each `{"bytes": <hex-text>}` object holds only `bytes`. A
-file content value uses that object only for a byte sequence that is not
-`valid-utf-8`. The file map `input.files` carries no commit or
-working-tree entries, so no git-tree-entry finding or working-tree-entry
-finding applies under `tree-object-store`. Each finding in
-`values.findings` has the `finding-part` values defined by
-`invalid-store-file-finding` for its store-file class (`newer-form`
-matches whether that store file is a newer object file).
+Each `input`, `values`, and `values.failing[]` object holds only the
+members listed for it in this table. Each `{"hex": <hex-text>}` object
+holds only `hex`, used only for a byte sequence that is not
+`valid-utf-8`. The file map `input.files` carries no commit entries, so
+the commit condition of `tree-object-store` does not apply. When
+`result` is `"failed"`, a `conforming-program` under
+`give-store-objects` ends the run, returns no canonical object, writes
+nothing durable, and returns a conformance report naming at least one
+entry in `values.failing`, stating that a newer release is required
+when, and only when, that entry has `newer-form` equal to `true`.
 
 @example Sample lines testing
-[give-store-objects](sinter:#give-store-objects@r1) and
-[give-store-findings](sinter:#give-store-findings@r1) on an `"approval"`
+[give-store-objects](sinter:#give-store-objects@r1) on an `"approval"`
 carrying `agent` and on a newer-form store file
-([invalid-store-file-finding](sinter:#invalid-store-file-finding@r1),
+([valid-object-file](sinter:#valid-object-file@r1),
 [vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#tree-store-vector@r1","group":"tree-stores","input":{"files":{".sinter/objects/3f/3f9539594dd0b898eb4d2456d260781c.json":"{\"agent\":\"helper-bot\",\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"judges\",\"to\":\"req:f6259f147d032738f64394a0796087a3\"}],\"kind\":\"approval\",\"v\":1}"}},"note":"approval carrying agent fails valid-object-file and triggers invalid-store-file","values":{"findings":[{"class":"invalid-store-file","location":{"path":".sinter/objects/3f/3f9539594dd0b898eb4d2456d260781c.json"},"newer-form":false,"subject":".sinter/objects/3f/3f9539594dd0b898eb4d2456d260781c.json"}]}}
-{"form":"#tree-store-vector@r1","group":"tree-stores","input":{"files":{".sinter/objects/b6/b663d1683af4c9455df2932217a5b383.json":"{ \"kind\": \"approval\", \"v\": 2, \"x\": { \"y\": 1 } }\n"}},"note":"widened non-canonical v:2 JSON object at matching object path counts as newer form","values":{"findings":[{"class":"invalid-store-file","location":{"path":".sinter/objects/b6/b663d1683af4c9455df2932217a5b383.json"},"newer-form":true,"subject":".sinter/objects/b6/b663d1683af4c9455df2932217a5b383.json"}]}}
+{"form":"#tree-store-vector@r1","group":"tree-stores","input":{"files":{".sinter/objects/3f/3f9539594dd0b898eb4d2456d260781c.json":"{\"agent\":\"helper-bot\",\"by\":\"Ada Lovelace <ada@example.com>\",\"edges\":[{\"kind\":\"judges\",\"to\":\"req:f6259f147d032738f64394a0796087a3\"}],\"kind\":\"approval\",\"v\":1}"}},"note":"approval carrying agent fails valid-object-file and fails the run","result":"failed","values":{"failing":[{"newer-form":false,"path":".sinter/objects/3f/3f9539594dd0b898eb4d2456d260781c.json"}]}}
+{"form":"#tree-store-vector@r1","group":"tree-stores","input":{"files":{".sinter/objects/b6/b663d1683af4c9455df2932217a5b383.json":"{ \"kind\": \"approval\", \"v\": 2, \"x\": { \"y\": 1 } }\n"}},"note":"widened non-canonical v:2 JSON object at matching object path counts as newer form","result":"failed","values":{"failing":[{"newer-form":true,"path":".sinter/objects/b6/b663d1683af4c9455df2932217a5b383.json"}]}}
 ```
 
 #### Store-entry vectors
@@ -615,120 +447,50 @@ carrying `agent` and on a newer-form store file
 @schema store-entry-vector@r1
 @cites {
     conformance#conforming-program@r1,
-    changes#{
-        commit@r1, commit-file@r1, repository-read@r1,
-        undisturbed-read@r1,
-    },
+    changes#{commit@r1, commit-file@r1, repository-read@r1},
     data-forms#{
-        json-value@r1, hex-text@r1, vector-line@r1, group-schema@r1,
+        json-value@r1, vector-line@r1, group-schema@r1,
         vector-meaning@r1,
     },
-    findings#{finding-part@r1, finding-subject@r1},
-    text#{
-        byte-sequence@r1, valid-utf-8@r1, utf-8-encoding@r1,
-        code-point-order@r1,
-    },
-    #{invalid-store-file-finding@r1, give-store-findings@r1},
+    files#path@r1,
+    text#{code-point-order@r1, utf-8-encoding@r1},
+    #{tree-object-store@r1, give-store-objects@r1},
 }
 
 `store-entry-vector` is a `group-schema` for group `store-entries` and
-tests `give-store-findings`. Each line is a `vector-line` whose meaning
+tests `give-store-objects`. Each line is a `vector-line` whose meaning
 follows `vector-meaning`.
 
 | field | type | meaning |
 |---|---|---|
 | `input.entries[]` | array of objects | entries listed by the git tree object of the checked `commit` (`commit-file`), with no two entries sharing a byte path |
-| `input.entries[].name` | string or `{"bytes": string}` | entry name `byte-sequence`: a JSON string when it is `valid-utf-8` (representing its `utf-8-encoding`), or `{"bytes": <hex-text>}` otherwise |
+| `input.entries[].name` | string | entry name `path` segment (representing its `utf-8-encoding`) |
 | `input.entries[].mode` | string | octal entry mode: `"40000"` for a tree entry, `"100644"`, `"100664"`, or `"100755"` for a regular-file entry, `"120000"` for a symbolic-link entry, or `"160000"` for a submodule entry |
 | `input.entries[].entries` | array of objects (tree entries only) | nested entries of the named git tree object in the same form; present on `"40000"` entries and absent on other entries |
-| `values.findings[]` | array of objects | all git-tree-entry findings (`invalid-store-file-finding`) of the commit, sorted in `code-point-order` of `subject` |
-| `values.findings[].class` | string | `"invalid-store-file"` |
-| `values.findings[].subject` | string | `finding-subject` text |
+| `result` | string | `"ok"` when the commit holds no disallowed git tree entry under `tree-object-store`, `"failed"` when it holds at least one disallowed git tree entry |
+| `values.failing[]` | array of objects (optional) | present when `result` is `"failed"`: every disallowed git tree entry of the commit, sorted in `code-point-order` of `path` (the report of the run names at least one of them); `values` is absent when `result` is `"ok"` |
+| `values.failing[].path` | string | valid `path` of the disallowed git tree entry |
 
-Each `json-value` object in `input` and `values` holds only the members
-listed in this table, and each `{"bytes": <hex-text>}` object holds only
-`bytes`. When a `conforming-program` checks the git entries of that
-commit in an undisturbed `repository-read` under `give-store-findings`,
-it returns each finding in `values.findings` once (each with no
-location, no mark, and not ackable under `finding-part`), and no other
-git-tree-entry finding of that class.
+Each `json-value` object in `input`, `values`, and `values.failing[]`
+holds only the members listed for it in this table. Every regular-file
+entry inside `.sinter/objects/` in a vector of this group represents a
+valid object file so that only the commit git-tree-entry rule of
+`tree-object-store` decides the outcome. When a `conforming-program`
+reads that commit in a `repository-read` under `give-store-objects`,
+`result` is `"failed"` when the commit holds any disallowed git tree
+entry; the program ends the run, returns no canonical object, writes
+nothing durable, and returns a conformance report identifying at least
+one entry in `values.failing`.
 
 @example Sample lines testing
-[give-store-findings](sinter:#give-store-findings@r1) and
-[invalid-store-file-finding](sinter:#invalid-store-file-finding@r1)
-for a symbolic link and a non-UTF-8 entry name inside `.sinter/objects/`
-encoded as [hex-text](sinter:data-forms#hex-text@r1)
+[give-store-objects](sinter:#give-store-objects@r1) and
+[tree-object-store](sinter:#tree-object-store@r1) for a regular store
+file and a symbolic link inside `.sinter/objects/`
 ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#store-entry-vector@r1","group":"store-entries","input":{"entries":[{"entries":[{"entries":[{"mode":"120000","name":"bad-link"}],"mode":"40000","name":"objects"}],"mode":"40000","name":".sinter"}]},"note":"symbolic link inside .sinter/objects/ is reported as invalid-store-file","values":{"findings":[{"class":"invalid-store-file","subject":".sinter/objects/bad-link"}]}}
-{"form":"#store-entry-vector@r1","group":"store-entries","input":{"entries":[{"entries":[{"entries":[{"mode":"100644","name":{"bytes":"ff"}}],"mode":"40000","name":"objects"}],"mode":"40000","name":".sinter"}]},"note":"non-UTF-8 entry name inside .sinter/objects/ uses bytes:<hex> subject","values":{"findings":[{"class":"invalid-store-file","subject":"bytes:2e73696e7465722f6f626a656374732fff"}]}}
-```
-
-#### Working-tree store-entry vectors
-
-@schema working-tree-store-entry-vector@r1
-@cites {
-    gitdoc/git-config,
-    conformance#conforming-program@r1,
-    files#{directory-tree@r1, directory-tree-object@r1},
-    changes#{
-        working-tree@r1, git-configuration@r1, git-directory@r1,
-        commit@r1, repository-read@r1, undisturbed-read@r1,
-    },
-    data-forms#{
-        json-value@r1, vector-line@r1, group-schema@r1,
-        vector-meaning@r1,
-    },
-    findings#{finding-part@r1, finding-subject@r1},
-    text#{byte-sequence@r1, valid-utf-8@r1, code-point-order@r1},
-    #{invalid-store-file-finding@r1, give-store-findings@r1},
-}
-
-`working-tree-store-entry-vector` is a `group-schema` for group
-`working-tree-store-entries` and tests `give-store-findings`. Each line
-is a `vector-line` whose meaning follows `vector-meaning`.
-
-| field | type | meaning |
-|---|---|---|
-| `input.directory-tree` | `directory-tree-object` | `directory-tree` rooted at the working tree's root directory; every `.git` directory holds `entries: []` and every `.git` regular file holds `content: []` |
-| `values.findings[]` | array of objects | all working-tree-entry findings (`invalid-store-file-finding`) of the working tree, sorted in `code-point-order` of `subject` |
-| `values.findings[].class` | string | `"invalid-store-file"` |
-| `values.findings[].subject` | string | `finding-subject` text |
-| `needs` | array of strings (optional) | need names from the needs table of this group |
-
-Each `json-value` object in `input`, `values`, and `values.findings[]`
-holds only the members listed in this table. The git repository holds no
-`commit`, and when the root directory holds no `.git` entry, its
-`git-directory` sits outside `input.directory-tree`. Each vector
-represents an undisturbed `repository-read` (`undisturbed-read`) of the
-`working-tree` while a file system stores the directory tree of
-`input.directory-tree` for the program's process. When a
-`conforming-program` checks the directory entries of that working tree
-under `give-store-findings`, it returns each finding in
-`values.findings` once (each with no location, no mark, and not ackable
-under `finding-part`), and no other working-tree-entry finding of that
-class.
-
-Only these two need names are valid in `needs` for group
-`working-tree-store-entries`:
-
-| need | environment condition | when a vector carries this need |
-|---|---|---|
-| `names-kept` | The file system keeps every entry name of `input.directory-tree` byte for byte without modification (such as Unicode normalization), and `core.precomposeUnicode` in the working tree's `git-configuration` is not true (`git-config`). | An entry name in `input.directory-tree` is `valid-utf-8` and holds a byte (`byte-sequence`) `>= 0x80`. |
-| `non-utf-8-names` | The file system keeps every non-UTF-8 entry name of `input.directory-tree` byte for byte. | An entry name in `input.directory-tree` is not `valid-utf-8`. |
-
-@example Sample lines testing
-[give-store-findings](sinter:#give-store-findings@r1) and
-[invalid-store-file-finding](sinter:#invalid-store-file-finding@r1)
-on a symbolic link at `.sinter/local` and a FIFO special file inside
-`.sinter/objects/`
-([directory-tree-object](sinter:files#directory-tree-object@r1),
-[vector-line](sinter:data-forms#vector-line@r1)):
-
-```json
-{"form":"#working-tree-store-entry-vector@r1","group":"working-tree-store-entries","input":{"directory-tree":{"entries":[{"file":{"entries":[{"file":{"reference":"2e2e2f2e2e","type":"symbolic link"},"name":"6c6f63616c"}],"type":"directory"},"name":"2e73696e746572"}],"type":"directory"}},"note":"symbolic link at .sinter/local in a working tree is reported as invalid-store-file","values":{"findings":[{"class":"invalid-store-file","subject":".sinter/local"}]}}
-{"form":"#working-tree-store-entry-vector@r1","group":"working-tree-store-entries","input":{"directory-tree":{"entries":[{"file":{"entries":[{"file":{"entries":[{"file":{"type":"FIFO special file"},"name":"70697065"}],"type":"directory"},"name":"6f626a65637473"}],"type":"directory"},"name":"2e73696e746572"}],"type":"directory"}},"note":"FIFO special file inside .sinter/objects/ in a working tree is reported as invalid-store-file","values":{"findings":[{"class":"invalid-store-file","subject":".sinter/objects/pipe"}]}}
+{"form":"#store-entry-vector@r1","group":"store-entries","input":{"entries":[{"entries":[{"entries":[{"entries":[{"mode":"100644","name":"0f17c8dd86ac60f052972d0be8ace0c2.json"}],"mode":"40000","name":"0f"}],"mode":"40000","name":"objects"}],"mode":"40000","name":".sinter"}]},"note":"regular store file in a commit passes store-entry check","result":"ok"}
+{"form":"#store-entry-vector@r1","group":"store-entries","input":{"entries":[{"entries":[{"entries":[{"mode":"120000","name":"bad-link"}],"mode":"40000","name":"objects"}],"mode":"40000","name":".sinter"}]},"note":"symbolic link inside .sinter/objects/ fails the store-entry check","result":"failed","values":{"failing":[{"path":".sinter/objects/bad-link"}]}}
 ```
 
 ## Store checks
@@ -745,14 +507,14 @@ withdrawn files, unaccepted statements, and statement conflicts.
 
 @term accepted-record@r1
 @cites {
-    conformance#{design@r1, input@r1},
+    conformance#design@r1,
     identifiers#content-id@r1,
     changes#base-comparison@r1,
     ontology#{
         statement@r1, void-statement@r1, object-withdrawal@r1,
         object-kind@r1, content-id@r1, edge@r1, topic@r1, tree@r1,
     },
-    #tree-object-store@r1,
+    #valid-object-file@r1,
 }
 
 The **acceptance rule** of a kind of `statement` is the condition,
@@ -761,16 +523,11 @@ kind is accepted in a `tree`. A statement of a kind for which no design
 defines an acceptance rule is not accepted.
 
 The acceptance rule of the kind `"void"` (`void-statement`) is as
-follows. For a `tree` `T` whose object store (`tree-object-store`) is
-valid, let `V` be a `"void"` object in `T`, and let `U` be the set of
-canonical objects held by the valid `input`s of the check:
+follows. For a `tree` `T`, let `V` be a `"void"` object that a
+`valid-object-file` of `T` holds, and let `U` be the set of canonical
+objects of the valid object files of `T` and, when the check compares
+`T` with a base `tree` `B` under `base-comparison`, of `B`.
 
-- the valid object store of `T`; and
-- whenever the check compares `T` with a base `tree` `B` under
-  `base-comparison`, `B` is not a missing part, and the object store of
-  `B` is valid, the valid object store of `B`.
-
-When the object store of `T` is invalid, no `"void"` is accepted in `T`.
 `V` is accepted in `T` when, and only when, both of these conditions
 hold:
 
@@ -789,21 +546,21 @@ effect on objects in `.sinter/objects/`, replaced judgments, and latest
 statements, follow `ontology#object-withdrawal`,
 `ontology#void-statement`, and `ontology#topic`.
 
-@example Suppose a valid
-[object store](sinter:#tree-object-store@r1) of base tree `B` holds the
-`"decline"` object `decline:35c32fbebc90a4befce808bf093d3826`, whose
+@example Suppose base tree `B` holds a
+[valid object file](sinter:#valid-object-file@r1) for the `"decline"`
+object `decline:35c32fbebc90a4befce808bf093d3826`, whose
 [edges](sinter:ontology#edge@r1) are `judges` targeting
 `req:f6259f147d032738f64394a0796087a3` and `revises` targeting
-`approval:a0d922e6a5b4a9bbe4095e4f38888ca1`. In a valid head tree `T`,
-a `"void"` ([void-statement](sinter:ontology#void-statement@r1))
-holding `withdraws` targeting `decline:35c32fbebc90a4befce808bf093d3826`
-and the copied `revises` edge targeting
-`approval:a0d922e6a5b4a9bbe4095e4f38888ca1` satisfies both conditions
-and is accepted in `T`. A `"void"` withdrawing that same `"decline"`
-with only the `withdraws` edge omits the copied `revises` edge while
-`U` holds the `"decline"`, so condition 2 fails and that `"void"` is
-not accepted in `T`. When `U` does not hold the withdrawn `"decline"`,
-both `"void"` objects satisfy condition 1 under
+`approval:a0d922e6a5b4a9bbe4095e4f38888ca1`. In head tree `T`, a
+`"void"` ([void-statement](sinter:ontology#void-statement@r1)) held by a
+valid object file with `withdraws` targeting
+`decline:35c32fbebc90a4befce808bf093d3826` and the copied `revises` edge
+targeting `approval:a0d922e6a5b4a9bbe4095e4f38888ca1` satisfies both
+conditions and is accepted in `T`. A `"void"` withdrawing that same
+`"decline"` with only the `withdraws` edge omits the copied `revises`
+edge while `U` holds the `"decline"`, so condition 2 fails and that
+`"void"` is not accepted in `T`. When `U` does not hold the withdrawn
+`"decline"`, both `"void"` objects satisfy condition 1 under
 [object-kind](sinter:ontology#object-kind@r1) and are accepted in `T`.
 
 #### Altered-store-file finding
@@ -817,18 +574,20 @@ both `"void"` objects satisfy condition 1 under
     },
     files#path@r1,
     changes#base-comparison@r1,
-    ontology#{finding-class@r1, tree@r1, content-id@r1, object-withdrawal@r1},
+    ontology#{
+        finding-class@r1, tree@r1, content-id@r1, object-withdrawal@r1,
+    },
     #{store-file@r1, valid-object-file@r1, tree-object-store@r1},
 }
 
-For a base `tree` `B` and a head `tree` `H` (`base-comparison`), `H` has
-one finding (`finding-part`) of the `finding-class` `altered-store-file`
-for each `store-file` `F` of `B` (with valid `path` `p` and content `b`)
-such that `H` does not hold a `store-file` at `p` with content `b`,
-except when `H` holds no file at `p`, the `tree-object-store` of `H` is
-valid, `F` is a `valid-object-file`, and a counting void
-(`object-withdrawal`) in `H` names the `content-id` of the canonical
-object of `F` with its `withdraws` edge.
+For a base `tree` `B` and a head `tree` `H` (`base-comparison`) whose
+`tree-object-store`s are valid, `H` has one finding (`finding-part`) of
+the `finding-class` `altered-store-file` for each `store-file` `F` of
+`B` (with valid `path` `p` and content `b`) such that `H` does not hold
+a `store-file` at `p` with content `b`, except when `H` holds no file
+at `p` and a counting void (`object-withdrawal`) in `H` names the
+`content-id` of the canonical object (`valid-object-file`) of `F` with
+its `withdraws` edge.
 
 Each finding has tree `H`, finding class `altered-store-file`, subject
 (`finding-subject`) equal to the `path-finding-subject` of `p`,
@@ -853,7 +612,7 @@ ackable (`ackable-finding`), a `message` stating what is wrong, and any
 }
 
 For a base `tree` `B` and a head `tree` `H` (`base-comparison`) whose
-`tree-object-store` is valid, `H` has one finding (`finding-part`) of
+`tree-object-store`s are valid, `H` has one finding (`finding-part`) of
 the `finding-class` `withdrawn-store-file` for each `valid-object-file`
 `F` of `H` (with valid `path` `p` and content `b`) such that `B` does
 not hold a `store-file` at `p` with content `b` and the canonical object
@@ -922,11 +681,10 @@ Each finding has tree `T`, finding class `statement-conflict`, subject
 @req give-store-check-findings@r1
 @cites {
     conformance#{
-        conforming-program@r1, report@r1, reject-invalid-inputs@r1,
-        report-missing-parts@r1,
+        conforming-program@r1, report@r1, report-missing-parts@r1,
     },
-    changes#{base-comparison@r1, default-branch-name@r1},
-    ontology#{tree@r1, parameter@r1, void-statement@r1, content-id@r1},
+    changes#base-comparison@r1,
+    ontology#{tree@r1, void-statement@r1},
     findings#finding-part@r1,
     #{
         tree-object-store@r1, accepted-record@r1,
@@ -935,41 +693,28 @@ Each finding has tree `T`, finding class `statement-conflict`, subject
     },
 }
 
-When a conforming program runs any of these three checks, the program
-must return each finding (`finding-part`) that the bullet of that check
-names once, and must return no other such finding:
+When a conforming program runs any of these three checks on trees whose
+`tree-object-store`s are valid, the program must return each finding
+(`finding-part`) that the bullet of that check names once, and must
+return no other such finding:
 
 - **Altered store files:** comparing a base `tree` `B` and a head `tree`
-  `H` (`base-comparison`), whether the `tree-object-store` of `B` or `H`
-  is valid or invalid, each `altered-store-file-finding` that `H` has
-  relative to `B`.
+  `H` (`base-comparison`), each `altered-store-file-finding` that `H`
+  has relative to `B`.
 - **Withdrawn store files:** comparing a base `tree` `B` and a head
-  `tree` `H` (`base-comparison`) whose `tree-object-store` is valid,
-  each `withdrawn-store-file-finding` that `H` has relative to `B`.
-- **Void acceptance:** on a `tree` `T` whose `tree-object-store` is
-  valid (where `T` and `B` are the head tree and base tree of
-  `base-comparison` when the check compares against a base), each
-  `unaccepted-statement-finding` that `T` has for a `"void"` statement
-  (`void-statement`, `accepted-record`).
+  `tree` `H` (`base-comparison`), each `withdrawn-store-file-finding`
+  that `H` has relative to `B`.
+- **Void acceptance:** on a `tree` `T` (where `T` and `B` are the head
+  tree and base tree of `base-comparison` when the check compares
+  against a base), each `unaccepted-statement-finding` that `T` has for
+  a `"void"` statement (`void-statement`, `accepted-record`).
 
 When a check compares against a base tree `B` under `base-comparison`
-and `B` is a missing part, the program must end the run, return a
-`report` stating that the base tree is missing (`report-missing-parts`),
-return no finding of **Altered store files**, **Withdrawn store files**,
-or **Void acceptance**, return no other result of that run, and write
-nothing durable. When a check compares against a base under
-`base-comparison` and either the binding of the `parameter`
-`default-branch-name` is invalid or a provided base commit is invalid,
-the program must end the run, report the invalid input
-(`reject-invalid-inputs`), return no finding of **Altered store files**,
-**Withdrawn store files**, or **Void acceptance**, return no `report`
-stating that the base tree is missing, return no other result of that
-run, and write nothing durable. When a check of a `tree` `T` uses no
-`base-comparison`, the program runs only **Void acceptance** on `T`, and
-must return no finding of **Altered store files** or **Withdrawn store
-files**. For any check that requires a valid `tree-object-store`, when
-that object store is invalid, the program must return no finding of that
-check (`reject-invalid-inputs`).
+and `B` is a missing part (`report-missing-parts`), the `report` of that
+missing part states that the base tree is missing. When a check of a
+`tree` `T` uses no `base-comparison`, the program runs only **Void
+acceptance** on `T`, and must return no finding of **Altered store
+files** or **Withdrawn store files**.
 
 ### Reporting uncommitted store changes
 
@@ -978,16 +723,15 @@ check (`reject-invalid-inputs`).
     conformance#conforming-program@r1,
     changes#{
         working-tree@r1, head-commit@r1, commit-file@r1,
-        working-tree-file@r1, repository-read@r1, undisturbed-read@r1,
+        working-tree-file@r1, repository-read@r1,
     },
     #store-file@r1,
 }
 
 When a conforming program checks a `working-tree` of a git repository in
-an undisturbed `repository-read` (`undisturbed-read`), the program must
-return one notice (in any form that identifies the fact) stating that
-the working tree holds uncommitted store changes whenever either of
-these conditions holds:
+a `repository-read`, the program must return one notice (in any form
+that identifies the fact) stating that the working tree holds
+uncommitted store changes whenever either of these conditions holds:
 
 - the working tree has a `head-commit` `h`, and the set of `store-file`s
   (valid paths and content byte sequences) of the tree of the working
@@ -1036,12 +780,13 @@ notice.
 (a `test-vector-set`) and tests `give-store-check-findings`. Each line
 is a `vector-line` whose meaning follows `vector-meaning`, omitting
 `needs` and `result`. Each vector provides a head `tree` `H` and an
-optional base `tree` `B`, with no list of persons bound.
+optional base `tree` `B`, each with a valid `tree-object-store` and
+with no list of persons bound.
 
 | field | type | meaning |
 |---|---|---|
-| `input.base` | object (optional) | base `tree` `B`, mapping each valid `path` to its content `byte-sequence` (a JSON string representing its `utf-8-encoding` when `valid-utf-8`, or `{"bytes": <hex-text>}` otherwise); absent for a single-tree check of `H` with no base comparison |
-| `input.head` | object | head `tree` `H`, in the same path-to-content map form as `input.base` |
+| `input.base` | object (optional) | base `tree` `B` with a valid `tree-object-store`, mapping each valid `path` to its content `byte-sequence` (a JSON string representing its `utf-8-encoding` when `valid-utf-8`, or `{"hex": <hex-text>}` otherwise); absent for a single-tree check of `H` with no base comparison |
+| `input.head` | object | head `tree` `H` with a valid `tree-object-store`, in the same path-to-content map form as `input.base` |
 | `values.findings[]` | array of objects | all findings of the three checked classes (`altered-store-file-finding`, `withdrawn-store-file-finding`, and `unaccepted-statement-finding` for `"void"`), sorted in `code-point-order` of `class` then `subject` |
 | `values.findings[].class` | string | `finding-class`: `"altered-store-file"`, `"withdrawn-store-file"`, or `"unaccepted-statement"` |
 | `values.findings[].subject` | string | `finding-subject` text |
@@ -1049,18 +794,16 @@ optional base `tree` `B`, with no list of persons bound.
 
 Each `input`, `values`, `values.findings[]`, and
 `values.findings[].location` object holds only the members listed for it
-in this table, and each `{"bytes": <hex-text>}` object holds only
-`bytes`. The file maps `B` and `H` carry no commit or working-tree
-entries, so neither has a git-tree-entry finding or a working-tree-entry
-finding under `tree-object-store`. When `input.base` is present, a
-`conforming-program` running any of the three checks of
-`give-store-check-findings` on `(B, H)` (with `T` equal to `H` for
-**Void acceptance**) returns each finding of that check in
+in this table, and each `{"hex": <hex-text>}` object holds only `hex`.
+The file maps `B` and `H` carry no commit entries, so the commit
+condition of `tree-object-store` does not apply. When `input.base` is present, a `conforming-program` running any of the three
+checks of `give-store-check-findings` on `(B, H)` (with `T` equal to
+`H` for **Void acceptance**) returns each finding of that check in
 `values.findings` once (each with no mark and not ackable under
 `finding-part`), and no other finding of that check. When `input.base`
-is absent, a `conforming-program` running single-tree **Void acceptance**
-on `T` equal to `H` (with no base comparison) returns each finding in
-`values.findings` once, and no other finding of that check.
+is absent, a `conforming-program` running single-tree **Void
+acceptance** on `T` equal to `H` (with no base comparison) returns each
+finding in `values.findings` once, and no other finding of that check.
 
 @example Sample lines testing
 [give-store-check-findings](sinter:#give-store-check-findings@r1) for
@@ -1084,7 +827,7 @@ and
     files#path@r1,
     changes#{
         working-tree@r1, head-commit@r1, commit-file@r1,
-        working-tree-file@r1, repository-read@r1, undisturbed-read@r1,
+        working-tree-file@r1, repository-read@r1,
     },
     data-forms#{
         hex-text@r1, test-vector-set@r1, vector-line@r1,
@@ -1104,17 +847,16 @@ line is a `vector-line` whose meaning follows `vector-meaning`, omitting
 
 | field | type | meaning |
 |---|---|---|
-| `input.head` | object (optional) | `tree` of the `head-commit` (`commit-file`), mapping each valid `path` to its content `byte-sequence` (a JSON string representing its `utf-8-encoding` when `valid-utf-8`, or `{"bytes": <hex-text>}` otherwise); absent when the `working-tree` has no head commit |
+| `input.head` | object (optional) | `tree` of the `head-commit` (`commit-file`), mapping each valid `path` to its content `byte-sequence` (a JSON string representing its `utf-8-encoding` when `valid-utf-8`, or `{"hex": <hex-text>}` otherwise); absent when the `working-tree` has no head commit |
 | `input.work` | object | `tree` of the `working-tree` (`working-tree-file`), in the same path-to-content map form as `input.head` |
 | `values.notice` | boolean | `true` when `report-uncommitted-statements` requires the notice of uncommitted store changes (for differing `store-file` sets, or no head commit with at least one store file), `false` otherwise |
 
 Each `input` and `values` object holds only the members listed for it in
-this table, and each `{"bytes": <hex-text>}` object holds only `bytes`.
-When a `conforming-program` checks that working tree in an undisturbed
-`repository-read` (`undisturbed-read`) under
-`report-uncommitted-statements`, the program returns the notice when
-`values.notice` is `true`, and returns no such notice when
-`values.notice` is `false`.
+this table, and each `{"hex": <hex-text>}` object holds only `hex`.
+When a `conforming-program` checks that working tree in a
+`repository-read` under `report-uncommitted-statements`, the program
+returns the notice when `values.notice` is `true`, and returns no such
+notice when `values.notice` is `false`.
 
 @example Sample lines testing
 [report-uncommitted-statements](sinter:#report-uncommitted-statements@r1)
@@ -1175,7 +917,7 @@ environment of a process of that execution holds an agent marker.
     },
     data-forms#canonical-byte-sequence@r1,
     ontology#{tree@r1, object@r1, object-kind@r1},
-    text#{byte-sequence@r1, utf-8-encoding@r1},
+    text#byte-sequence@r1,
     #{object-path@r1, tree-object-store@r1},
 }
 
@@ -1184,42 +926,39 @@ invalid, when a conforming program attempts to write a canonical
 `object` `O` (of an object kind that `ontology#object-kind` marks as
 allowed in `.sinter/objects/`) to the object store of that working tree,
 let `D` be the directory named by path segment 3 of the `object-path` of
-`O` (`path`, `path-resolution`). The program must satisfy these three
-conditions in the `directory-tree` of that working tree (where a failure
-notice for `O` is one output identifying that the program could not
-write `O`, in any form such as a text, a structured output, an exit
-status, or an error value):
+`O` (`path`, `path-resolution`). A report that the program could not
+write `O` can take any form that identifies that fact (such as a text, a
+structured output, an exit status, or an error value); one report can
+cover several objects, and a program that ends the run at the first
+blocked object meets this requirement. The program must satisfy these
+three conditions in the `directory-tree` of that working tree:
 
 1. **Writing a new file:** When none of `.sinter`, `.sinter/objects`,
-   and `D` is a regular file, a symbolic link, a file of another kind
-   (`file-kind`), or a `directory` holding a directory entry whose entry
-   name equals the `utf-8-encoding` of `.git`, no directory entry
-   (`directory`) stands at the object path of `O`, and no other
-   requirement (`design`) that binds the program forbids writing a file
-   for `O`, the program must write the `canonical-byte-sequence` of `O`
-   (with no member `id`) as a regular file at the object path of `O`,
-   creating `.sinter`, `.sinter/objects`, and `D` when absent. When
-   another requirement that binds the program forbids writing a file for
-   `O`, or when the system (`input`) refuses that write or does not
-   complete it (for example, for a missing write permission, a read-only
-   file system, a full disk, or an I/O error), the program must write no
-   file for `O` and must return one failure notice for `O`.
+   and `D` is a regular file, a symbolic link, or a file of another kind
+   (`file-kind`), no directory entry (`directory`) stands at the object
+   path of `O`, and no other requirement (`design`) that binds the
+   program forbids writing a file for `O`, the program must write the
+   `canonical-byte-sequence` of `O` (with no member `id`) as a regular
+   file at the object path of `O`, creating `.sinter`,
+   `.sinter/objects`, and `D` when absent. When another requirement that
+   binds the program forbids writing a file for `O`, or when the system
+   (`input`) refuses that write or does not complete it (for example,
+   for a missing write permission, a read-only file system, a full disk,
+   or an I/O error), the program must write no file for `O` and must
+   report that it could not write `O`.
 2. **Existing equal file:** When `.sinter`, `.sinter/objects`, and `D`
-   are directories holding no directory entry whose entry name equals
-   the `utf-8-encoding` of `.git`, and a regular file already stands at
-   the object path of `O` whose content `byte-sequence` equals the
+   are directories, and a regular file already stands at the object path
+   of `O` whose content `byte-sequence` equals the
    `canonical-byte-sequence` of `O`, the program must leave that regular
-   file unchanged and must return no failure notice for `O`.
+   file unchanged and must not report that it could not write `O`.
 3. **Blocking path:** When `.sinter`, `.sinter/objects`, or `D` is a
-   regular file, a symbolic link, a file of another kind, or a
-   `directory` holding a directory entry whose entry name equals the
-   `utf-8-encoding` of `.git`, or when `.sinter`, `.sinter/objects`, and
-   `D` are directories holding no `.git` entry and either a regular file
-   whose content differs from the `canonical-byte-sequence` of `O` or a
-   symbolic link, a directory, or a file of another kind stands at the
-   object path of `O`, the program must change nothing at that blocking
-   path, must write no file for `O`, and must return one failure notice
-   for `O`.
+   regular file, a symbolic link, or a file of another kind, or when
+   `.sinter`, `.sinter/objects`, and `D` are directories and either a
+   regular file whose content differs from the `canonical-byte-sequence`
+   of `O` or a symbolic link, a directory, or a file of another kind
+   stands at the object path of `O`, the program must change nothing at
+   that blocking path, must write no file for `O`, and must report that
+   it could not write `O`.
 
 ### Writing only accepted records
 
@@ -1227,13 +966,14 @@ status, or an error value):
 @cites {
     rfc/3339,
     conformance#conforming-program@r1,
+    files#file-kind@r1,
     text#text@r1,
     changes#base-comparison@r1,
     ontology#{
-        tree@r1, object-kind@r1, record@r1, statement@r1,
+        tree@r1, object-kind@r1, content-id@r1, record@r1, statement@r1,
         void-statement@r1,
     },
-    #{tree-object-store@r1, accepted-record@r1},
+    #{object-path@r1, valid-object-file@r1, accepted-record@r1},
 }
 
 A conforming program must write a `record` in `.sinter/objects/` only
@@ -1243,16 +983,26 @@ A conforming program must write a `statement` (`"approval"`,
 `"decline"`, or `"void"`) in `.sinter/objects/` of a `tree` only when
 all three of these conditions hold:
 
-- any member `ts` that the statement carries is a `text` matching the
-  `date-time` rule of `rfc/3339` with uppercase `T`, time offset `Z`,
-  and no fraction of a second (such as `2026-10-31T14:05:09Z`);
-- that statement is accepted (`accepted-record`) in the tree that
-  results from the write (with any valid base tree under
-  `base-comparison`); and
-- when that statement is a `void-statement`, the valid object store
-  (`tree-object-store`) of the tree in which the write takes place, or
-  of any valid base tree under `base-comparison`, holds the
-  withdrawable object that its `withdraws` edge names.
+- any member `ts` that the statement carries is a `text` matching, as a
+  narrowing of `rfc/3339`, the `date-time` rule and calendar
+  restrictions (`rfc/3339#section-5.6` and `rfc/3339#section-5.7`) with
+  uppercase `T`, time offset `Z`, no fraction of a second, and seconds
+  from `00` to `59` (no leap second `60`, such as
+  `2026-10-31T14:05:09Z`);
+- when that statement is not a `void-statement`, that statement is
+  accepted (`accepted-record`) in the tree that results from the write
+  (with any base tree under `base-comparison`); and
+- when that statement is a `void-statement` whose `withdraws` edge names
+  content ID `w` (`content-id`), let `p` be the `object-path` formed
+  from the 32 hex digits of `w`: before the write, and without following
+  any symbolic link (`file-kind`), either a `valid-object-file` whose
+  canonical object `X` has `content-id` equal to `w` stands at `p` in
+  that tree, or no directory entry stands at `p` and no ancestor of `p`
+  is a file other than a directory and the base tree under
+  `base-comparison` holds such a `valid-object-file` at `p`; and when
+  `X` is an `"approval"`, a `"decline"`, or an extension record with `v`
+  equal to `1`, the `"void"` object's set of `revises` edges equals
+  `X`'s set of `revises` edges (`accepted-record`).
 
 ### Writing no core statements in agent executions
 
@@ -1266,21 +1016,6 @@ all three of these conditions hold:
 In an agent execution (`agent-marker`), a conforming program must never
 write a `statement` (`"approval"`, `"decline"`, or `"void"`) file in
 `.sinter/objects/`.
-
-### Keeping tracker data out of the store
-
-@req keep-tracker-data-out@r1
-@cites {
-    conformance#{conforming-program@r1, safety-obligation@r1},
-    identifiers#external-id@r1,
-    changes#commit@r1,
-    ontology#{external-item@r1, record@r1},
-}
-
-A conforming program must never write a `record` in `.sinter/objects/`
-that holds data read from a service that holds `external-item`s (such as
-the title or the status of an issue), other than an `external-id` or the
-content of a git object (`commit`).
 
 ### Limiting store writes
 
