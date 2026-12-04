@@ -25,7 +25,6 @@
  paths
  tag_inputs
  test_vectors
- text
  tree_inputs
  tree_items
  wildmatch)
