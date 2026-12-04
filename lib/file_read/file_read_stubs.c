@@ -6,6 +6,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -23,10 +24,11 @@ static value open_at(int directory, value name, int flags) {
   char *copy = caml_stat_strdup(String_val(name));
   caml_enter_blocking_section();
   int handle = openat(directory, copy, flags);
+  int error = handle == -1 ? errno : 0;
   caml_leave_blocking_section();
   caml_stat_free(copy);
   if (handle == -1) {
-    caml_uerror("openat", name);
+    caml_unix_error(error, "openat", name);
   }
   CAMLreturn(Val_int(handle));
 }
@@ -49,13 +51,15 @@ CAMLprim value sinter_file_read_kind_at(value directory, value name) {
   CAMLparam2(directory, name);
   struct stat status;
   caml_unix_check_path(name, "fstatat");
+  int fd = Int_val(directory);
   char *copy = caml_stat_strdup(String_val(name));
   caml_enter_blocking_section();
-  int outcome = fstatat(Int_val(directory), copy, &status, AT_SYMLINK_NOFOLLOW);
+  int outcome = fstatat(fd, copy, &status, AT_SYMLINK_NOFOLLOW);
+  int error = outcome == -1 ? errno : 0;
   caml_leave_blocking_section();
   caml_stat_free(copy);
   if (outcome == -1) {
-    caml_uerror("fstatat", name);
+    caml_unix_error(error, "fstatat", name);
   }
   switch (status.st_mode & S_IFMT) {
   case S_IFDIR:
@@ -80,17 +84,20 @@ static int unsupported(int error) {
 
 CAMLprim value sinter_file_read_check_search(value directory) {
   CAMLparam1(directory);
+  int fd = Int_val(directory);
   const char *call = "faccessat";
   caml_enter_blocking_section();
-  int outcome = faccessat(Int_val(directory), ".", X_OK, AT_EACCESS);
-  if (outcome == -1 && unsupported(errno)) {
+  int outcome = faccessat(fd, ".", X_OK, AT_EACCESS);
+  int error = outcome == -1 ? errno : 0;
+  if (outcome == -1 && unsupported(error)) {
     struct stat status;
     call = "fstatat";
-    outcome = fstatat(Int_val(directory), ".", &status, AT_SYMLINK_NOFOLLOW);
+    outcome = fstatat(fd, ".", &status, AT_SYMLINK_NOFOLLOW);
+    error = outcome == -1 ? errno : 0;
   }
   caml_leave_blocking_section();
   if (outcome == -1) {
-    caml_uerror(call, Nothing);
+    caml_unix_error(error, call, Nothing);
   }
   CAMLreturn(Val_unit);
 }
@@ -105,53 +112,72 @@ static void free_names(char **names, size_t count) {
 CAMLprim value sinter_file_read_list(value directory) {
   CAMLparam1(directory);
   CAMLlocal3(list, name, cell);
-  int copy = fcntl(Int_val(directory), F_DUPFD_CLOEXEC, 0);
-  if (copy == -1) {
-    caml_uerror("fcntl", Nothing);
-  }
-  DIR *listing = fdopendir(copy);
-  if (listing == NULL) {
-    int error = errno;
-    close(copy);
-    caml_unix_error(error, "fdopendir", Nothing);
-  }
-  rewinddir(listing);
+  int fd = Int_val(directory);
   char **names = NULL;
   size_t count = 0;
   size_t room = 0;
   int error = 0;
-  for (;;) {
-    errno = 0;
-    struct dirent *entry = readdir(listing);
-    if (entry == NULL) {
+  const char *call = NULL;
+  caml_enter_blocking_section();
+  DIR *listing = NULL;
+  int copy = fcntl(fd, F_DUPFD_CLOEXEC, 0);
+  if (copy == -1) {
+    error = errno;
+    call = "fcntl";
+  } else {
+    listing = fdopendir(copy);
+    if (listing == NULL) {
       error = errno;
-      break;
+      call = "fdopendir";
+      close(copy);
     }
-    if (count == room) {
-      size_t larger = room == 0 ? 64 : 2 * room;
-      char **grown = realloc(names, larger * sizeof *names);
-      if (grown == NULL) {
-        error = ENOMEM;
+  }
+  if (listing != NULL) {
+    rewinddir(listing);
+    for (;;) {
+      errno = 0;
+      struct dirent *entry = readdir(listing);
+      if (entry == NULL) {
+        error = errno;
+        call = "readdir";
         break;
       }
-      names = grown;
-      room = larger;
+      if (count == room) {
+        if (room > SIZE_MAX / (2 * sizeof *names)) {
+          error = ENOMEM;
+          call = "readdir";
+          break;
+        }
+        size_t larger = room == 0 ? 64 : 2 * room;
+        char **grown = realloc(names, larger * sizeof *names);
+        if (grown == NULL) {
+          error = ENOMEM;
+          call = "readdir";
+          break;
+        }
+        names = grown;
+        room = larger;
+      }
+      names[count] = strdup(entry->d_name);
+      if (names[count] == NULL) {
+        error = ENOMEM;
+        call = "readdir";
+        break;
+      }
+      count++;
     }
-    names[count] = strdup(entry->d_name);
-    if (names[count] == NULL) {
-      error = ENOMEM;
-      break;
-    }
-    count++;
+    closedir(listing);
   }
-  closedir(listing);
+  caml_leave_blocking_section();
   if (error != 0) {
     free_names(names, count);
-    caml_unix_error(error, "readdir", Nothing);
+    caml_unix_error(error, call, Nothing);
   }
   list = Val_emptylist;
   for (size_t i = 0; i < count; i++) {
     name = caml_copy_string(names[i]);
+    free(names[i]);
+    names[i] = NULL;
     cell = caml_alloc_small(2, Tag_cons);
     Field(cell, 0) = name;
     Field(cell, 1) = list;
