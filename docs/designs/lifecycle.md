@@ -5,8 +5,7 @@
 @design lifecycle@r1
 @cites {
     conformance@r1, text@r1, files@r1, data-forms@r1, identifiers@r1,
-    ontology@r1, object-store@r1, changes@r1, findings@r1, documents@r1,
-    approval@r1,
+    ontology@r1, object-store@r1, findings@r1, documents@r1, approval@r1,
 }
 Lifecycle checks trace in-force successors of retired declared items and return findings for retired references, edge cycles, and deleted decision records.
 
@@ -252,7 +251,7 @@ Otherwise, that finding is not ackable.
 @req give-successors@r1
 @cites {
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         give-results-over-canonical-objects@r1,
         read-defined-encodings@r1,
     },
@@ -273,17 +272,12 @@ or bound to a valid binding, when a conforming program returns the
 program must return each `successor` of `x` in `T` once and must return
 no other item.
 
-When the `tree-object-store` of `T` or any binding of `approval-kinds`,
-`file-readers`, `external-namespaces`, `historical-paths`, or `persons`
-is invalid, a conforming program must return no successor for `x`
-(`reject-invalid-inputs`).
-
 ### Returning `retired` findings
 
 @req give-retired-findings@r1
 @cites {
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         give-results-over-canonical-objects@r1,
         read-defined-encodings@r1,
     },
@@ -304,11 +298,6 @@ findings of the `finding-class` `retired` of `T`
 (`give-results-over-canonical-objects`, `read-defined-encodings`), the
 program must return each `retired-finding` (`finding-part`) of `T` once
 and must return no other finding of the class `retired` for `T`.
-
-When the `tree-object-store` of `T` or any binding of `approval-kinds`,
-`file-readers`, `external-namespaces`, `historical-paths`, or `persons`
-is invalid, a conforming program must return no finding of the class
-`retired` for `T` (`reject-invalid-inputs`).
 
 ### Test vectors
 
@@ -383,7 +372,7 @@ retired design with an in-force exit
 
 @schema retired-vector@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     text#{text@r1, code-point-order@r1},
     files#{path@r1, path-set@r1},
     data-forms#{
@@ -418,7 +407,7 @@ the run.
 
 | field | type | meaning |
 |---|---|---|
-| `input.historical-paths` | array of strings | binding of `historical-paths` (`path-set`, valid or invalid), holding its path set members in order |
+| `input.historical-paths` | array of strings | valid binding of `historical-paths` (`path-set`), holding its path set members in order |
 | `input.edges` | array of objects | citation edges of the tree (`tree-edge`) |
 | `input.edges[].kind` | string | edge kind: `"cites"`, `"satisfies"`, `"verifies"`, `"refines"`, or `"supersedes"` |
 | `input.edges[].fits` | boolean | `true` when the edge fits its kind (`edge`), `false` otherwise |
@@ -429,29 +418,27 @@ the run.
 | `input.edges[].cited-has-successor` | boolean (optional) | present when `cited-kind` is `"declared"` (absent for `"external"`): `true` when that declared item has one or more `successor`s, `false` otherwise |
 | `input.edges[].path` | string | valid `path` of the `read-file` of the edge (never inside `.sinter/`) |
 | `input.edges[].subject` | string | `edge-finding-subject` when `source-kind` is `"declared"` or `"example"` (targeting a `computed-identity` object: `"pin"`, `"name"`, or `"ext"`), or `position-subject` when `source-kind` is `"other"` |
-| `values.findings` | array of objects (optional) | present when `input.historical-paths` is a valid `path-set` (one element per `retired-finding` of the tree, in `code-point-order` of `subject`); absent (`values` is `{}`) when `input.historical-paths` is invalid |
+| `values.findings` | array of objects | one element per `retired-finding` of the tree, in `code-point-order` of `subject` |
 | `values.findings[].subject` | string | finding subject (`finding-part`) |
 | `values.findings[].ackable` | boolean | `true` when the finding is `ackable` (`ackable-finding`), `false` otherwise |
 
 Each object in `input` and `values` holds only the members listed in
-this table. When `values` is `{}`, a `conforming-program` returns no
-finding of the `finding-class` `retired` for the tree
-(`reject-invalid-inputs`). When `values` is not `{}` and a conforming
-program returns the `retired` findings of the tree under
-`give-retired-findings`, the program returns one `retired` finding per
-element of `values.findings`, with its `subject` and `ackable` value,
-and returns no other finding of that class.
+this table. When a `conforming-program` returns findings of the
+`finding-class` `retired` for the tree under `give-retired-findings`,
+the program returns one `retired` finding per element of
+`values.findings`, with its `subject` and `ackable` value, and returns
+no other finding of that class.
 
 @example Sample lines testing
 [give-retired-findings](sinter:#give-retired-findings@r1) and
 [retired-finding](sinter:#retired-finding@r1) on an `example` object
-source ([example-block](sinter:documents#example-block@r1)) and on an
-invalid [historical-paths](sinter:#historical-paths@r1) binding
-([vector-line](sinter:data-forms#vector-line@r1)):
+source ([example-block](sinter:documents#example-block@r1)) and on
+[historical-paths](sinter:#historical-paths@r1) suppression with
+negation ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
 {"form":"#retired-vector@r1","group":"retired","input":{"edges":[{"cited-has-successor":true,"cited-in-force":false,"cited-kind":"declared","fits":true,"kind":"cites","path":"docs/guide.md","source-in-force":true,"source-kind":"example","subject":"example:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee cites pin:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],"historical-paths":[]},"note":"inline citation inside an example block of an in-force item to a retired item gives a finding","values":{"findings":[{"ackable":false,"subject":"example:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee cites pin:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}}
-{"form":"#retired-vector@r1","group":"retired","input":{"edges":[{"cited-has-successor":true,"cited-in-force":false,"cited-kind":"declared","fits":true,"kind":"cites","path":"docs/guide.md","source-kind":"other","subject":"docs/guide.md@L3C1"}],"historical-paths":["!docs/archive/**"]},"note":"invalid historical-paths binding gives empty values","values":{}}
+{"form":"#retired-vector@r1","group":"retired","input":{"edges":[{"cited-has-successor":true,"cited-in-force":false,"cited-kind":"declared","fits":true,"kind":"cites","path":"docs/archive/log.md","source-kind":"other","subject":"docs/archive/log.md@L2C1"},{"cited-has-successor":true,"cited-in-force":false,"cited-kind":"declared","fits":true,"kind":"cites","path":"docs/archive/live.md","source-kind":"other","subject":"docs/archive/live.md@L2C1"}],"historical-paths":["docs/archive/**","!docs/archive/live.md"]},"note":"historical paths suppress findings in matching files, while negation keeps live files","values":{"findings":[{"ackable":false,"subject":"docs/archive/live.md@L2C1"}]}}
 ```
 
 ## Edge cycles
@@ -547,7 +534,7 @@ handling:
 @req give-cycle-findings@r1
 @cites {
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         give-results-over-canonical-objects@r1,
         read-defined-encodings@r1,
     },
@@ -565,15 +552,11 @@ valid binding, when a conforming program returns the findings of the
 `cycle-finding` (`tree-finding`) that `T` has under those inputs, and
 must return no other finding of the class `cycle`.
 
-When any binding of `file-readers`, `external-namespaces`, or
-`historical-paths` is invalid, a conforming program must return no
-finding of the class `cycle` for `T` (`reject-invalid-inputs`).
-
 ### Test vectors
 
 @schema cycles-vector@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     text#{text@r1, code-point-order@r1, position@r1, span@r1},
     files#{path@r1, path-set@r1},
     data-forms#{
@@ -608,7 +591,7 @@ process changes the inputs during the run, and `input.items` and
 
 | field | type | meaning |
 |---|---|---|
-| `input.historical-paths` | array of strings | binding of `historical-paths` (`path-set`, valid or invalid), holding its path set members in order |
+| `input.historical-paths` | array of strings | valid binding of `historical-paths` (`path-set`), holding its path set members in order |
 | `input.items` | array of objects | `declared-item`s of the `tree`, indexed from `1` (`index`) |
 | `input.items[].name` | string | `item-name` of the declared item |
 | `input.items[].kind` | string | declared item kind (`"design"`, `"spec"`, `"schema"`, `"req"`, `"atom"`, `"term"`, or `"decision"`, matching the object kind word of `id` under `object-kind`) |
@@ -621,7 +604,7 @@ process changes the inputs during the run, and `input.items` and
 | `input.edges[].fits` | boolean | `true` when the edge fits its kind (`ontology#edge`) in the tree, `false` otherwise |
 | `input.edges[].source` | integer (`>= 1`) | 1-based `index` in `input.items` of the source of the edge |
 | `input.edges[].cited` | integer (`>= 1`) | 1-based `index` in `input.items` of the cited item of the edge |
-| `values.findings` | array of objects (optional) | present when `input.historical-paths` is a valid `path-set` (one element per `cycle` finding of the tree (`cycle-finding`), in `code-point-order` of `subject`); absent (`values` is `{}`) when `input.historical-paths` is invalid |
+| `values.findings` | array of objects | one element per `cycle` finding of the tree (`cycle-finding`), in `code-point-order` of `subject` |
 | `values.findings[].subject` | string | `finding-subject` of the finding |
 | `values.findings[].path` | string | valid `path` of the finding's `location` |
 | `values.findings[].line` | integer (`>= 1`) | 1-based line number of the start `position` of the finding's `location` (`span`) |
@@ -630,27 +613,24 @@ process changes the inputs during the run, and `input.items` and
 Each `json-value` object in `input` and `values` holds only the members
 listed in this table, and each JSON string represents a `text`.
 
-When `values` is `{}`, a `conforming-program` returns no finding of the
-class `cycle` for the tree under `give-cycle-findings`
-(`reject-invalid-inputs`). When `values` is not `{}` and a conforming
-program returns findings of the class `cycle` of the tree under those
-bindings, the program returns one finding of that class for each element
-of `values.findings`, with its `subject`, and no other finding of that
-class; when the program returns a finding's `location`, that location
-has the `path` and start `position` given by `line` and `column` that
-the element states.
+When a `conforming-program` returns findings of the class `cycle` of the
+tree under `give-cycle-findings` with those bindings, the program
+returns one finding of that class for each element of `values.findings`,
+with its `subject`, and no other finding of that class; when the program
+returns a finding's `location`, that location has the `path` and start
+`position` given by `line` and `column` that the element states.
 
 @example Sample lines testing
 [give-cycle-findings](sinter:#give-cycle-findings@r1) and
 [cycle-finding](sinter:#cycle-finding@r1) on a mixed
 [supersedes](sinter:ontology#supersedes-edge@r1) and
-[refines](sinter:ontology#refines-edge@r1) cycle and on an invalid
-binding of [historical-paths](sinter:#historical-paths@r1)
+[refines](sinter:ontology#refines-edge@r1) cycle and on anchor
+suppression under [historical-paths](sinter:#historical-paths@r1)
 ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
 {"form":"#cycles-vector@r1","group":"cycles","input":{"edges":[{"cited":2,"fits":true,"kind":"supersedes","source":1},{"cited":1,"fits":true,"kind":"refines","source":2}],"historical-paths":[],"items":[{"column":1,"id":"req:000000000000000000000000000001cd","kind":"req","line":5,"name":"d#r1","path":"docs/d.md"},{"column":1,"id":"req:000000000000000000000000000001ce","kind":"req","line":12,"name":"d#r2","path":"docs/d.md"},{"column":1,"id":"design:000000000000000000000000000001cf","kind":"design","line":2,"name":"d","path":"docs/d.md"}]},"note":"mixed cycle of one supersedes edge and one refines edge","values":{"findings":[{"column":1,"line":5,"path":"docs/d.md","subject":"d#r1"}]}}
-{"form":"#cycles-vector@r1","group":"cycles","input":{"edges":[{"cited":1,"fits":true,"kind":"supersedes","source":1}],"historical-paths":["docs/**","docs/**"],"items":[{"column":1,"id":"decision:00000000000000000000000000000227","kind":"decision","line":2,"name":"d1","path":"docs/d1.md"}]},"note":"invalid historical-paths binding gives empty values","values":{}}
+{"form":"#cycles-vector@r1","group":"cycles","input":{"edges":[{"cited":2,"fits":true,"kind":"supersedes","source":1},{"cited":1,"fits":true,"kind":"supersedes","source":2},{"cited":4,"fits":true,"kind":"supersedes","source":3},{"cited":3,"fits":true,"kind":"supersedes","source":4}],"historical-paths":["docs/old/**"],"items":[{"column":1,"id":"decision:0000000000000000000000000000021d","kind":"decision","line":2,"name":"a1","path":"docs/old/a1.md"},{"column":1,"id":"decision:0000000000000000000000000000021e","kind":"decision","line":2,"name":"a2","path":"docs/a2.md"},{"column":1,"id":"decision:0000000000000000000000000000021f","kind":"decision","line":2,"name":"b1","path":"docs/b1.md"},{"column":1,"id":"decision:00000000000000000000000000000220","kind":"decision","line":2,"name":"b2","path":"docs/old/b2.md"}]},"note":"historical file on anchor suppresses cycle, while historical file on non-anchor keeps cycle","values":{"findings":[{"column":1,"line":2,"path":"docs/b1.md","subject":"b1"}]}}
 ```
 
 ## Decision permanence
@@ -712,7 +692,7 @@ set and produces no `deleted-decision` finding.
 @req give-deleted-decision-findings@r1
 @cites {
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         give-results-over-canonical-objects@r1,
         read-defined-encodings@r1,
     },
@@ -731,63 +711,11 @@ program must return each `deleted-decision-finding` (`tree-finding`)
 that `T` has against `B` once, and must return no other finding of that
 class.
 
-When `file-readers`, `external-namespaces`, or (when bound)
-`historical-paths` is invalid, a conforming program must return no
-`deleted-decision` finding (`reject-invalid-inputs`).
-
-### Comparing against a base tree for deleted decisions
-
-@req compare-for-deleted-decisions@r1
-@cites {
-    conformance#{
-        conforming-program@r1, report@r1, reject-invalid-inputs@r1,
-        report-missing-parts@r1,
-    },
-    identifiers#external-namespaces@r1,
-    ontology#{finding-class@r1, tree@r1, parameter@r1},
-    changes#{
-        default-branch-name@r1, base-comparison@r1, commit-file@r1,
-        working-tree-file@r1, repository-read@r1, undisturbed-read@r1,
-    },
-    documents#file-readers@r1,
-    #{historical-paths@r1, give-deleted-decision-findings@r1},
-}
-
-For a head `tree` `H` and base `tree` `B` determined by
-`base-comparison` in a git repository under valid bindings of the
-`parameter`s `default-branch-name`, `file-readers`, and
-`external-namespaces`, and `historical-paths` unbound or bound to a
-valid binding, when every `repository-read` from which a conforming
-program resolves `base-comparison` and reads the files of `H` and `B`
-(`commit-file`, `working-tree-file`) is undisturbed
-(`undisturbed-read`):
-
-- **When `B` is not a missing part:** When returning the findings of
-  the `finding-class` `deleted-decision` for that comparison, the
-  program must return the findings that `give-deleted-decision-findings`
-  obliges for `H` against `B`, and must not return a `report` stating
-  that the base tree is missing under `report-missing-parts`.
-- **When `B` is a missing part under `base-comparison`:** When the
-  program would return the findings of the `finding-class`
-  `deleted-decision` for that comparison, the program must end the run,
-  return a `report` stating that the base tree is missing
-  (`report-missing-parts`), return no finding of the class
-  `deleted-decision`, return no other result of that run, and write
-  nothing durable.
-
-When a provided base commit is invalid under `base-comparison`, or when
-`default-branch-name`, `file-readers`, `external-namespaces`, or (when
-bound) `historical-paths` is invalid, a conforming program must end the
-run, report the invalid input (`reject-invalid-inputs`), return no
-`deleted-decision` findings, return no `report` stating that the base
-tree is missing, return no other result of that run, and write nothing
-durable.
-
 ### Test vectors
 
 @schema deleted-decisions-vector@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     text#{text@r1, code-point-order@r1},
     files#path-set@r1,
     data-forms#{
@@ -820,34 +748,30 @@ process changes the inputs during the run. Each JSON string represents a
 
 | field | type | meaning |
 |---|---|---|
-| `input.historical-paths` | array of strings | binding of `historical-paths` (`path-set`, valid or invalid): path set members in order |
+| `input.historical-paths` | array of strings | valid binding of `historical-paths` (`path-set`): path set members in order |
 | `input.base` | array of objects | sequence of `declared-item`s of the base `tree` |
 | `input.tree` | array of objects | sequence of `declared-item`s of the target `tree` |
 | `input.base[].name`, `input.tree[].name` | string | `item-name` of the declared item |
 | `input.base[].kind`, `input.tree[].kind` | string | object kind word of the declared item: one of `"design"`, `"spec"`, `"schema"`, `"req"`, `"atom"`, `"term"`, and `"decision"` |
 | `input.base[].set`, `input.tree[].set` | string (optional) | `name-set` of the declared item when it belongs to one: `"shared"` for the shared set, `"design:"` followed by the `item-name` of the `design` item for that design's set, or `"spec:"` followed by the `item-name` of the top-level specification for that specification's set; absent when the item belongs to no name set |
-| `values.findings` | array of strings (optional) | present when `input.historical-paths` is a valid `path-set` (`finding-subject` values of all `deleted-decision-finding` (`tree-finding`) findings of `input.tree` against `input.base`, each once, in `code-point-order`); absent (`values` is `{}`) when `input.historical-paths` is invalid |
+| `values.findings` | array of strings | `finding-subject` values of all `deleted-decision-finding` (`tree-finding`) findings of `input.tree` against `input.base`, each once, in `code-point-order` |
 
 The `json-value` objects `input`, `values`, and each element of
 `input.base` and `input.tree` hold only the members listed in this
-table. When `values` is `{}`, a `conforming-program` returns no finding
-of the `finding-class` `deleted-decision` (`reject-invalid-inputs`).
-When `values` is not `{}` and a conforming program returns the findings
-of the `finding-class` `deleted-decision` of `input.tree` against
-`input.base` under those bindings, the program returns one
-`deleted-decision-finding` with no `location` for each subject in
-`values.findings` and returns no other finding of that class.
+table. When a `conforming-program` returns the findings of the
+`finding-class` `deleted-decision` of `input.tree` against `input.base`
+under `give-deleted-decision-findings` with those bindings, the program
+returns one `deleted-decision-finding` with no `location` for each
+subject in `values.findings` and returns no other finding of that class.
 
 @example Sample lines testing
 [give-deleted-decision-findings](sinter:#give-deleted-decision-findings@r1)
 and [deleted-decision-finding](sinter:#deleted-decision-finding@r1) on a
-deleted decision record, under a valid wildcard
-[historical-paths](sinter:#historical-paths@r1) binding, and under an
-invalid `historical-paths` binding
+deleted decision record and under a valid wildcard
+[historical-paths](sinter:#historical-paths@r1) binding
 ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
 {"form":"#deleted-decisions-vector@r1","group":"deleted-decisions","input":{"base":[{"kind":"decision","name":"rust-bridge","set":"shared"}],"historical-paths":[],"tree":[]},"note":"deleted decision record gives one finding","values":{"findings":["rust-bridge"]}}
 {"form":"#deleted-decisions-vector@r1","group":"deleted-decisions","input":{"base":[{"kind":"decision","name":"rust-bridge","set":"shared"}],"historical-paths":["**"],"tree":[]},"note":"historical paths never remove deleted-decision findings because they have no location","values":{"findings":["rust-bridge"]}}
-{"form":"#deleted-decisions-vector@r1","group":"deleted-decisions","input":{"base":[{"kind":"decision","name":"rust-bridge","set":"shared"}],"historical-paths":["!docs/**"],"tree":[]},"note":"invalid historical-paths binding gives empty values","values":{}}
 ```
