@@ -48,6 +48,11 @@ let () =
       ("wasm engine", Test_wasm_engine.tests);
       ("wasm stores", Test_store.tests);
       ("text", Test_text.tests);
+      ("identifier lines", Test_identifier_lines.tests);
+      ("inline citations", Test_inline_citations.tests);
+      ("canonical entries", Test_canonical_entries.tests);
+      ("markdown limits", Test_markdown_limits.tests);
+      ("slug form", Test_slug_form.tests);
       ("hashes", Test_hashes.tests);
       ("vector reader", Test_vector_reader.tests);
       ("architecture", Test_architecture.tests);

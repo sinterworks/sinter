@@ -2,8 +2,8 @@
 (* Copyright 2026 The Sinter Authors *)
 
 open Sinter_identifiers
-open Test_identifier_patterns
 open Test_identifier_lines
+open Test_inline_citations
 open Sinter_inline_citations
 module Gen = QCheck2.Gen
 
@@ -42,7 +42,7 @@ let inline_targets binding text =
       match link.result with
       | Inline_citation.Valid { target; _ } -> Some target
       | _ -> None)
-    (Inline_citation.read binding (text_of text))
+    (read_unlimited binding (text_of text))
 
 let targets_of binding text =
   match citation_entries binding text with
@@ -64,75 +64,50 @@ let give_forms (vector : Vectors.vector) =
   let forms = forms ?slug (targets_of binding text) kind_words in
   `Assoc [ ("values", `Assoc [ ("forms", `List (List.map str forms)) ]) ]
 
-(* @verifies identifiers[canonical-entries]
+(* @verifies identifiers#{canonical-entry-vector@r1, give-canonical-entries@r1}
    Each vector reads the citation entries of its citation, or the target of its
    inline citation, and compares the canonical form of each with its slug and
    kind word against the form that the vector gives. *)
 let canonical_entry_vectors =
-  Vectors.group set ~name:"canonical-entries" ~form:"#canonical-entry-vector=v1"
+  Vectors.group set ~name:"canonical-entries" ~form:"#canonical-entry-vector@r1"
     give_forms
 
-type expected =
-  | Named of { name : string; suffix : string }
-  | Content_id of string
+let expected_form ?slug kind_word name =
+  let name =
+    match slug with
+    | Some slug when slug <> "" && name.[0] = '#' -> slug ^ name
+    | _ -> name
+  in
+  let kind =
+    match kind_word with
+    | Some word -> Kind_word.to_string word ^ ":"
+    | None -> ""
+  in
+  kind ^ name
 
-let expected_form ?slug kind_word = function
-  | Content_id id -> id
-  | Named { name; suffix } ->
-      let name =
-        match slug with
-        | Some slug when slug <> "" && name.[0] = '#' -> slug ^ name
-        | _ -> name
-      in
-      let kind =
-        match kind_word with
-        | Some word -> Kind_word.to_string word ^ ":"
-        | None -> ""
-      in
-      kind ^ name ^ suffix
-
-let canonical_suffix_gen allowed star index =
-  let open Gen in
-  if not allowed then
-    map (fun revision -> ("=" ^ revision, "")) (revision_gen star)
-  else
-    oneof
-      [
-        map (fun revision -> ("=" ^ revision, "")) (revision_gen star);
-        return (Printf.sprintf "[grp-%d]" index, Printf.sprintf "[grp-%d]" index);
-        return ("[*]", "[*]");
-      ]
-
-let single_entry_gen rules index =
+let single_entry_gen ~star index =
   let open Gen in
   let* kind = kind_gen
   and* slug = slug_gen index
   and* part = unique_segment index
-  and* content_id = content_id_gen index in
-  let* suffix_text, canonical_suffix =
-    canonical_suffix_gen rules.selections rules.star index
-  in
-  let* shape = int_range 0 4 in
+  and* revision = revision_gen star in
+  let* shape = int_range 0 3 in
   let* external_part = bool in
-  let internal name =
-    ( kind_prefix kind ^ name ^ suffix_text,
-      Named { name; suffix = canonical_suffix } )
-  in
+  let internal name = (kind_prefix kind ^ name ^ "@" ^ revision, name) in
   return
     (match shape with
     | 0 -> internal slug
     | 1 -> internal (slug ^ "#" ^ part)
     | 2 -> internal ("#" ^ part)
-    | 3 ->
+    | _ ->
         let id =
           "gh/"
           ^ string_of_int (index + 1)
           ^ if external_part then "#" ^ part else ""
         in
-        (kind_prefix kind ^ id, Named { name = id; suffix = "" })
-    | _ -> (content_id, Content_id content_id))
+        (kind_prefix kind ^ id, id))
 
-let scoped_entries_gen rules index =
+let scoped_entries_gen ~star index =
   let open Gen in
   let* kind = kind_gen and* slug = slug_gen index and* with_slug = bool in
   let* count = int_range 1 3 and* trailing = bool in
@@ -142,11 +117,9 @@ let scoped_entries_gen rules index =
     flatten_list
       (List.init count (fun k ->
            let* part = unique_segment (1000 + (index * 10) + k) in
-           let* suffix_text, canonical_suffix =
-             canonical_suffix_gen rules.selections rules.star k
-           in
+           let* revision = revision_gen star in
            let name = (if with_slug then slug else "") ^ "#" ^ part in
-           return (part ^ suffix_text, Named { name; suffix = canonical_suffix })))
+           return (part ^ "@" ^ revision, name)))
   in
   return
     ( kind_prefix kind
@@ -162,14 +135,14 @@ let canonical_citation_gen =
   let* word =
     one_of [ "@cites"; "@verifies"; "@refines"; "@satisfies"; "@supersedes" ]
   in
-  let rules = rules_of word in
+  let star = String.equal word "@cites" in
   let* count = int_range 1 4 and* shape = int_range 0 2 in
   let* space = list_space_gen in
   let* target, entries =
     match shape with
     | 0 ->
-        map (fun (text, entry) -> (text, [ entry ])) (single_entry_gen rules 0)
-    | 1 -> scoped_entries_gen rules 0
+        map (fun (text, entry) -> (text, [ entry ])) (single_entry_gen ~star 0)
+    | 1 -> scoped_entries_gen ~star 0
     | _ ->
         let* elements =
           flatten_list
@@ -178,8 +151,8 @@ let canonical_citation_gen =
                    [
                      map
                        (fun (text, entry) -> (text, [ entry ]))
-                       (single_entry_gen rules k);
-                     scoped_entries_gen rules k;
+                       (single_entry_gen ~star k);
+                     scoped_entries_gen ~star k;
                    ]))
         in
         return
@@ -207,13 +180,10 @@ let same_forms (text, slug, entries, kind_words) =
   (Printf.eprintf "have: %s\n" (String.concat ", " have);
    false)
 
-(* @verifies identifiers#give-canonical-entries=v1
-   The citations come from the grammar, with every shape of citation entry
-   including content ids, a slug or none, and a kind word or none for each
-   entry; the form that each entry must give follows the steps of the term
-   canonical-entry, so a content id altered by a slug or kind word, a slug put
-   before a name that does not start with `#`, a revision or a kind word of the
-   entry left in the form, or a lost vector selection fails. *)
+(* @verifies identifiers#give-canonical-entries@r1
+   The citations come from the grammar, with every shape of citation entry,
+   a slug or none, and a kind word or none for each entry; the form that each
+   entry gives follows the steps of the term canonical-entry. *)
 let citations_give_their_canonical_forms =
   property ~count:1000
     ~name:"each citation entry gives the canonical form of the design"
@@ -224,7 +194,7 @@ let inline_label_gen =
     [
       Gen.return "*";
       Gen.map
-        (fun digits -> "v" ^ digits)
+        (fun digits -> "r" ^ digits)
         (word_gen "0123456789" (Gen.int_range 1 3));
     ]
 
@@ -234,21 +204,17 @@ let inline_target_gen =
   and* slug = slug_gen 0
   and* part = unique_segment 1
   and* label = inline_label_gen
-  and* content_id = content_id_gen 0
-  and* shape = int_range 0 4
+  and* shape = int_range 0 3
   and* external_part = bool in
-  let internal name =
-    (kind_prefix kind ^ name ^ "=" ^ label, Named { name; suffix = "" })
-  in
+  let internal name = (kind_prefix kind ^ name ^ "@" ^ label, name) in
   return
     (match shape with
     | 0 -> internal slug
     | 1 -> internal (slug ^ "#" ^ part)
     | 2 -> internal ("#" ^ part)
-    | 3 ->
+    | _ ->
         let id = "rfc/8259" ^ if external_part then "#" ^ part else "" in
-        (kind_prefix kind ^ id, Named { name = id; suffix = "" })
-    | _ -> (content_id, Content_id content_id))
+        (kind_prefix kind ^ id, id))
 
 let inline_citation_gen =
   let open Gen in
@@ -262,79 +228,28 @@ let inline_citation_gen =
   in
   return (text, slug, [ entry ], [ kind_word ])
 
-(* @verifies identifiers#give-canonical-entries=v1
+(* @verifies identifiers#give-canonical-entries@r1
    The inline citations come from the grammar of their destination, with a slug
-   or none and a kind word or none; the form that the target must give follows
-   the steps of the term canonical-entry from the name, the external id, or the
-   content id of the destination, so a content id altered by a slug or kind
-   word, a revision or a kind word of the destination left in the form, or a
-   slug put before a name that does not start with `#`, fails. *)
+   or none and a kind word or none; the form that the target gives follows
+   the steps of the term canonical-entry. *)
 let inline_citations_give_their_canonical_forms =
   property ~count:500
     ~name:
       "the target of an inline citation gives the canonical form of the design"
     ~print:print_citation inline_citation_gen same_forms
 
-let entry text = List.hd (targets_of standard_binding text)
+let entry text =
+  match targets_of standard_binding text with
+  | first :: _ -> first
+  | [] -> Alcotest.failf "no target in %S" text
 
 let slug_is_taken_as_a_text () =
   Alcotest.(check string)
     "a text that is not a slug goes where a slug goes" "a b#notation"
-    (Canonical.entry ~slug:"a b" (entry "@cites #notation=v1"));
+    (Canonical.entry ~slug:"a b" (entry "@cites #notation@r1"));
   Alcotest.(check string)
     "the empty slug is no slug" "#notation"
-    (Canonical.entry ~slug:"" (entry "@cites #notation=v1"))
-
-(* @verifies identifiers#give-canonical-entries=v1
-   The canonical form of a content id is that content id itself regardless of
-   the slug and kind word, while an overlapping kind word with a 32-hex-digit
-   slug and a revision takes the caller's kind word as a named target. *)
-let content_id_canonical_forms () =
-  let hex = "0123456789abcdef0123456789abcdef" in
-  let req_id = "req:" ^ hex in
-  let task_id = "task-def:" ^ hex in
-  List.iter
-    (fun (label, target, want) ->
-      Alcotest.(check string)
-        (label ^ " with no slug or kind word")
-        want (Canonical.entry target);
-      Alcotest.(check string)
-        (label ^ " with slug only")
-        want
-        (Canonical.entry ~slug:"docs" target);
-      Alcotest.(check string)
-        (label ^ " with kind word only")
-        want
-        (Canonical.entry ~kind_word:Kind_word.Spec target);
-      Alcotest.(check string)
-        (label ^ " with slug and kind word")
-        want
-        (Canonical.entry ~slug:"docs" ~kind_word:Kind_word.Spec target);
-      Alcotest.(check string)
-        (label ^ " with empty slug and kind word")
-        want
-        (Canonical.entry ~slug:"" ~kind_word:Kind_word.Term target))
-    [
-      ("citation overlapping content id", entry ("@cites " ^ req_id), req_id);
-      ("citation non-kind content id", entry ("@cites " ^ task_id), task_id);
-      ( "inline overlapping content id",
-        entry ("[x](sinter:" ^ req_id ^ ")"),
-        req_id );
-      ( "inline non-kind content id",
-        entry ("[x](sinter:" ^ task_id ^ ")"),
-        task_id );
-    ];
-  Alcotest.(check string)
-    "32-hex slug with overlapping kind word and revision takes caller kind word"
-    ("spec:" ^ hex)
-    (Canonical.entry ~slug:"docs" ~kind_word:Kind_word.Spec
-       (entry ("@cites " ^ req_id ^ "=v1")));
-  Alcotest.(check string)
-    "inline 32-hex slug with overlapping kind word and revision takes caller \
-     kind word"
-    ("spec:" ^ hex)
-    (Canonical.entry ~slug:"docs" ~kind_word:Kind_word.Spec
-       (entry ("[x](sinter:" ^ req_id ^ "=v1)")))
+    (Canonical.entry ~slug:"" (entry "@cites #notation@r1"))
 
 let long_targets n =
   let long letter = String.make n letter in
@@ -344,23 +259,15 @@ let long_targets n =
         kind_word = Some Kind_word.Req;
         slug = None;
         part_name = Some (long 'p');
-        suffix = Target.Vector_selection (Target.Group (long 'g'));
-      };
-    Target.Internal
-      {
-        kind_word = None;
-        slug = Some (long 's');
-        part_name = Some (long 'p');
-        suffix = Target.Vector_selection Target.Every_vector;
+        revision = long 'r';
       };
     Target.Internal
       {
         kind_word = Some Kind_word.Atom;
         slug = Some (long 's');
         part_name = Some (long 'p');
-        suffix = Target.Revision (long 'r');
+        revision = long 'r';
       };
-    Target.Content_id (long 'c');
     Target.External
       {
         kind_word = None;
@@ -382,10 +289,11 @@ let vector_groups = [ canonical_entry_vectors ]
 let tests =
   Vectors.tests "identifiers" vector_groups
   @ [
+      Vectors.covers "identifiers" set
+        (Test_identifier_lines.vector_groups
+       @ Test_inline_citations.vector_groups @ vector_groups);
       Alcotest.test_case "a slug is taken as a text" `Quick
         slug_is_taken_as_a_text;
-      Alcotest.test_case "content ids give themselves as canonical forms" `Quick
-        content_id_canonical_forms;
       Alcotest.test_case "the work grows with the length of the form" `Quick
         forms_grow_with_their_length;
       citations_give_their_canonical_forms;

@@ -20,7 +20,6 @@
   items_reference
   set_vectors
   test_branch_names
-  test_canonical_entries
   test_code_tag_texts
   test_commit_graphs
   test_data_forms_toml
@@ -30,16 +29,12 @@
   test_finding_parts
   test_git_model
   test_grammars
-  test_identifier_lines
-  test_inline_citations
   test_json_lines
-  test_markdown_limits
   test_markdown_tag_texts
   test_origins
   test_pack_descriptor
   test_packs
   test_parse_tree
-  test_slug_form
   test_tag_inputs
   test_test_vector_file_name
   test_test_vectors
@@ -65,6 +60,9 @@
   sinter_text
   sinter_paths
   sinter_file_read
+  sinter_identifiers
+  sinter_markdown_limits
+  sinter_inline_citations
   sinter_hashes
   sinter_toml
   sinter_xml
@@ -82,7 +80,16 @@
 (executable
  (name gen_diff_vectors)
  (modules gen_diff_vectors)
- (libraries sinter_text sinter_xml sinter_paths sinter_file_read unix yojson))
+ (libraries
+  sinter_text
+  sinter_paths
+  sinter_file_read
+  sinter_identifiers
+  sinter_markdown_limits
+  sinter_inline_citations
+  sinter_xml
+  unix
+  yojson))
 
 (subdir
  cases/scan-prints-the-facts-of-the-repository/tree

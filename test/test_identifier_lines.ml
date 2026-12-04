@@ -3,21 +3,44 @@
 
 open Sinter_text
 open Sinter_identifiers
-open Test_identifier_patterns
 module Gen = QCheck2.Gen
 
-let uchars_of_string string =
-  let rec go index acc =
-    if index >= String.length string then List.rev acc
-    else
-      let decode = String.get_utf_8_uchar string index in
-      go
-        (index + Uchar.utf_decode_length decode)
-        (Uchar.utf_decode_uchar decode :: acc)
-  in
-  go 0 []
+let set = Vectors.read "identifiers"
+let str text = `String text
 
-let text_of string = Text.of_uchars (uchars_of_string string)
+let property ?(count = 1000) ~name ~print generator check =
+  QCheck_alcotest.to_alcotest ~speed_level:`Quick
+    (QCheck2.Test.make ~count ~name ~print generator check)
+
+let one_of items = Gen.oneof_list items
+let concat parts = String.concat "" parts
+
+let chars alphabet =
+  List.init (String.length alphabet) (fun i -> String.make 1 alphabet.[i])
+
+let json_member name = function
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with
+      | Some value -> value
+      | None -> Alcotest.failf "missing JSON member %S" name)
+  | other ->
+      Alcotest.failf "not a JSON object: %s" (Yojson.Basic.to_string other)
+
+let json_string = function
+  | `String text -> text
+  | other ->
+      Alcotest.failf "not a JSON string: %s" (Yojson.Basic.to_string other)
+
+let names_of_json = function
+  | `List items -> List.map json_string items
+  | other ->
+      Alcotest.failf "not a JSON array: %s" (Yojson.Basic.to_string other)
+
+let text_of string =
+  match Text.decode string with
+  | Ok text -> text
+  | Error _ -> Alcotest.failf "invalid UTF-8 in test input: %S" string
+
 let optional name = function Some text -> [ (name, str text) ] | None -> []
 
 let slug_values slug =
@@ -30,28 +53,19 @@ let kind_values = function
   | Some word -> [ ("kind-word", str (Kind_word.to_string word)) ]
   | None -> []
 
-let selection_values = function
-  | Target.Group name -> [ ("group-name", str name) ]
-  | Target.Every_vector -> [ ("every-vector", `Bool true) ]
-
-let suffix_values = function
-  | Target.Revision revision -> [ ("revision", str revision) ]
-  | Target.Vector_selection selection -> selection_values selection
-
 let target_values = function
-  | Target.Internal { kind_word; slug; part_name; suffix } ->
+  | Target.Internal { kind_word; slug; part_name; revision } ->
       kind_values kind_word @ optional_slug slug
       @ optional "part-name" part_name
-      @ suffix_values suffix
+      @ [ ("revision", str revision) ]
   | Target.External { kind_word; namespace_name; id; part_name } ->
       kind_values kind_word
       @ [ ("namespace-name", str namespace_name); ("id", str id) ]
       @ optional "part-name" part_name
-  | Target.Content_id id -> [ ("content-id", str id) ]
 
 let tag_values tag =
   let word = ("tag-word", str (Tag_word.to_string (Tag_line.tag_word tag))) in
-  let kind name = ("type-of-tag-line", str name) in
+  let kind name = ("tag-line-kind", str name) in
   let description text = ("inline-description", str text) in
   match tag with
   | Tag_line.Declaration { slug; part_name; revision; inline_description; _ } ->
@@ -82,6 +96,8 @@ let tag_values tag =
       [ word; kind "directive" ]
       @ slug_values slug
       @ [ ("subject", str subject); ("hash-prefix", str hash_prefix) ]
+  | Tag_line.Example { inline_description } ->
+      [ word; kind "example tag"; description inline_description ]
 
 let line_result_json = function
   | Tag_line.Not_a_tag_line ->
@@ -102,7 +118,7 @@ let line_result_json = function
       `Assoc [ ("result", str "valid"); ("values", `Assoc (tag_values tag)) ]
 
 let standard_binding =
-  match Binding.make [ ("gh", "[1-9][0-9]*"); ("rfc", "[1-9][0-9]*") ] with
+  match Binding.make [ "gh"; "rfc" ] with
   | Ok binding -> binding
   | Error _ -> Alcotest.fail "the binding of the vectors is valid"
 
@@ -112,9 +128,17 @@ let line_inputs binding string =
     (Tag_line.read binding (text_of string))
 
 let read_input (vector : Vectors.vector) =
-  match Binding.make (pairs_of_json (json_member "binding" vector.input)) with
+  match Binding.make (names_of_json (json_member "binding" vector.input)) with
   | Ok binding -> (binding, json_string (json_member "text" vector.input))
   | Error _ -> Alcotest.fail "the binding of the vector is valid"
+
+let give_binding (vector : Vectors.vector) =
+  let result =
+    match Binding.make (names_of_json vector.input) with
+    | Ok _ -> "valid"
+    | Error _ -> "invalid"
+  in
+  `Assoc [ ("result", str result); ("values", `Assoc []) ]
 
 let give_line (vector : Vectors.vector) =
   let binding, text = read_input vector in
@@ -126,53 +150,56 @@ let give_continuation (vector : Vectors.vector) =
   let binding, text = read_input vector in
   `Assoc [ ("values", `Assoc [ ("inputs", `List (line_inputs binding text)) ]) ]
 
-(* @verifies identifiers[other-lines]
-   The test reads the text of each vector under its binding and fails when
-   the line result of a line that is not a tag line, or of a line with
-   another tag word, differs from the result and the values of the vector. *)
+(* @verifies identifiers#{binding-vector@r1, validate-bindings@r1}
+   Each vector supplies a candidate binding of `external-namespaces` and checks
+   that `Binding.make` returns `Ok` when every element matches `namespace-name`
+   and `Error` otherwise. *)
+let binding_vectors =
+  Vectors.group set ~name:"bindings" ~form:"#binding-vector@r1" give_binding
+
+(* @verifies identifiers#{tag-line-vector@r1, give-line-results@r1}
+   Each vector supplies a line that is not a tag line or carries a tag word
+   other than a Sinter tag word and checks the line result and tag word. *)
 let other_line_vectors =
-  Vectors.group set ~name:"other-lines" ~form:"#tag-line-vector=v1" give_line
+  Vectors.group set ~name:"other-lines" ~form:"#tag-line-vector@r1" give_line
 
-(* @verifies identifiers[declarations]
-   @verifies identifiers#declaration-line=v1
-   The test reads the text of each vector under its binding and fails when
-   the line result of a declaration, or its slug, part name, revision, and
-   inline description, differ from the vector. *)
+(* @verifies identifiers#{tag-line-vector@r1, give-line-results@r1}
+   Each vector supplies a declaration line and checks the line result and
+   extracted slug, part name, revision, and inline description. *)
 let declaration_vectors =
-  Vectors.group set ~name:"declarations" ~form:"#tag-line-vector=v1" give_line
+  Vectors.group set ~name:"declarations" ~form:"#tag-line-vector@r1" give_line
 
-(* @verifies identifiers[citations]
-   @verifies identifiers#tag-line-vector=v1
-   The test reads the text of each vector under its binding, including
-   three-pair bindings, and fails when the line result of a citation, or the
-   values of its citation entries (including `content-id`) and its inline
-   description, differ from the vector. *)
+(* @verifies identifiers#{tag-line-vector@r1, give-line-results@r1}
+   Each vector supplies a citation line and checks the line result, citation
+   entries in order, and inline description. *)
 let citation_vectors =
-  Vectors.group set ~name:"citations" ~form:"#tag-line-vector=v1" give_line
+  Vectors.group set ~name:"citations" ~form:"#tag-line-vector@r1" give_line
 
-(* @verifies identifiers[status-tags]
-   @verifies identifiers#status-line=v1
-   The test reads the text of each vector under its binding and fails when
-   the line result of a status tag, or its inline description, differs from
-   the vector. *)
+(* @verifies identifiers#{tag-line-vector@r1, give-line-results@r1}
+   Each vector supplies a status tag line and checks the line result and
+   inline description. *)
 let status_tag_vectors =
-  Vectors.group set ~name:"status-tags" ~form:"#tag-line-vector=v1" give_line
+  Vectors.group set ~name:"status-tags" ~form:"#tag-line-vector@r1" give_line
 
-(* @verifies identifiers[directives]
-   @verifies identifiers#{extern-line=v1, ack-line=v1}
-   The test reads the text of each vector under its binding and fails when
-   the line result of an `@extern` or an `@ack` line, or its values, differ
-   from the vector. *)
+(* @verifies identifiers#{tag-line-vector@r1, give-line-results@r1}
+   Each vector supplies an `@extern` or `@ack` directive line and checks the
+   line result and extracted values. *)
 let directive_vectors =
-  Vectors.group set ~name:"directives" ~form:"#tag-line-vector=v1" give_line
+  Vectors.group set ~name:"directives" ~form:"#tag-line-vector@r1" give_line
 
-(* @verifies identifiers[continuation-lines]
-   The test reads the text of each vector under its binding and fails when
-   the inputs that its lines make, with the continuation lines of each
-   citation, differ from the inputs of the vector. *)
+(* @verifies identifiers#{tag-line-vector@r1, give-line-results@r1}
+   Each vector supplies an `@example` line and checks the line result and
+   inline description. *)
+let example_vectors =
+  Vectors.group set ~name:"examples" ~form:"#tag-line-vector@r1" give_line
+
+(* @verifies identifiers#{continuation-line-vector@r1, give-line-results@r1}
+   Each vector supplies a multi-line text starting with a tag line and checks
+   which lines join a citation as continuation lines and which form separate
+   line inputs. *)
 let continuation_line_vectors =
   Vectors.group set ~name:"continuation-lines"
-    ~form:"#continuation-line-vector=v1" give_continuation
+    ~form:"#continuation-line-vector@r1" give_continuation
 
 let check_json name want have =
   if not (Vectors.equal_json want have) then
@@ -208,8 +235,8 @@ let line_valid kind tag values =
     [
       ("result", str "valid");
       ( "values",
-        `Assoc
-          (("tag-word", str tag) :: ("type-of-tag-line", str kind) :: values) );
+        `Assoc (("tag-word", str tag) :: ("tag-line-kind", str kind) :: values)
+      );
     ]
 
 let line_invalid tag =
@@ -227,6 +254,7 @@ let not_tag = `Assoc [ ("result", str "not a tag line"); ("values", `Assoc []) ]
 let desc text = ("inline-description", str text)
 let decl tag values = line_valid "declaration" tag values
 let status tag text = line_valid "status tag" tag [ desc text ]
+let example_tag text = line_valid "example tag" "@example" [ desc text ]
 
 let cites ?(tag = "@cites") ?(text = "") entries =
   line_valid "citation" tag
@@ -241,8 +269,6 @@ let part text = ("part-name", str text)
 let ns text = ("custom-namespace", str text)
 let kind text = ("kind-word", str text)
 let ext name id = [ ("namespace-name", str name); ("id", str id) ]
-let every_vector = ("every-vector", `Bool true)
-let cid text = ("content-id", str text)
 
 let ack slug_text subject hash =
   line_valid "directive" "@ack"
@@ -251,62 +277,66 @@ let ack slug_text subject hash =
 
 let line_cases =
   [
-    ("@cites  docs=v1", [ cites [ [ slug "docs"; rev "v1" ] ] ]);
-    ("@req a=v1 ", [ decl "@req" [ slug "a"; rev "v1"; desc "" ] ]);
-    ("@req a=v1 b  c ", [ decl "@req" [ slug "a"; rev "v1"; desc "b  c " ] ]);
+    ("@cites  docs@r1", [ cites [ [ slug "docs"; rev "r1" ] ] ]);
+    ("@req a@r1 ", [ decl "@req" [ slug "a"; rev "r1"; desc "" ] ]);
+    ("@req a@r1 b  c ", [ decl "@req" [ slug "a"; rev "r1"; desc "b  c " ] ]);
     ("   ", [ not_tag ]);
     ("", []);
-    ("x@req a=v1", [ not_tag ]);
-    ("@req a.b_c-d=v1", [ decl "@req" [ slug "a.b_c-d"; rev "v1"; desc "" ] ]);
-    ("@req a#b=v1", [ decl "@req" [ slug "a"; part "b"; rev "v1"; desc "" ] ]);
-    ( "@req a/b#c.d=v1",
-      [ decl "@req" [ slug "a/b"; ns "a"; part "c.d"; rev "v1"; desc "" ] ] );
-    ("@decision a#b=v1", [ line_invalid "@decision" ]);
-    ("@finding-class a#b=v1", [ other "@finding-class" ]);
-    ("@atom a=v1", [ decl "@atom" [ slug "a"; rev "v1"; desc "" ] ]);
-    ( "@atom a/b#c=v1 note",
-      [ decl "@atom" [ slug "a/b"; ns "a"; part "c"; rev "v1"; desc "note" ] ]
+    ("x@req a@r1", [ not_tag ]);
+    ("@req a.b_c-d@r1", [ decl "@req" [ slug "a.b_c-d"; rev "r1"; desc "" ] ]);
+    ("@req a#b@r1", [ decl "@req" [ slug "a"; part "b"; rev "r1"; desc "" ] ]);
+    ( "@req a/b#c.d@r1",
+      [ decl "@req" [ slug "a/b"; ns "a"; part "c.d"; rev "r1"; desc "" ] ] );
+    ("@decision a#b@r1", [ line_invalid "@decision" ]);
+    ("@finding-class a#b@r1", [ other "@finding-class" ]);
+    ("@atom a@r1", [ decl "@atom" [ slug "a"; rev "r1"; desc "" ] ]);
+    ( "@atom a/b#c@r1 note",
+      [ decl "@atom" [ slug "a/b"; ns "a"; part "c"; rev "r1"; desc "note" ] ]
     );
-    ("@atom #c=v1", [ line_invalid "@atom" ]);
+    ("@atom #c@r1", [ line_invalid "@atom" ]);
     ("@atom a", [ line_invalid "@atom" ]);
-    ("@atom a=*", [ line_invalid "@atom" ]);
-    ("@atom gh/42=v1", [ line_invalid "@atom" ]);
-    ("@atom atom:a=v1", [ line_invalid "@atom" ]);
+    ("@atom a@*", [ line_invalid "@atom" ]);
+    ("@atom gh/42@r1", [ line_invalid "@atom" ]);
+    ("@atom atom:a@r1", [ line_invalid "@atom" ]);
     ("@atom a[offsets]", [ line_invalid "@atom" ]);
-    ("@schema a=v1", [ decl "@schema" [ slug "a"; rev "v1"; desc "" ] ]);
-    ( "@schema a/b#c=v1 note",
-      [ decl "@schema" [ slug "a/b"; ns "a"; part "c"; rev "v1"; desc "note" ] ]
+    ("@schema a@r1", [ decl "@schema" [ slug "a"; rev "r1"; desc "" ] ]);
+    ( "@schema a/b#c@r1 note",
+      [ decl "@schema" [ slug "a/b"; ns "a"; part "c"; rev "r1"; desc "note" ] ]
     );
-    ("@schema #c=v1", [ line_invalid "@schema" ]);
+    ("@schema #c@r1", [ line_invalid "@schema" ]);
     ("@schema a", [ line_invalid "@schema" ]);
-    ("@schema a=*", [ line_invalid "@schema" ]);
-    ("@schema gh=v1", [ line_invalid "@schema" ]);
-    ("@schema schema:a=v1", [ line_invalid "@schema" ]);
+    ("@schema a@*", [ line_invalid "@schema" ]);
+    ("@schema gh@r1", [ line_invalid "@schema" ]);
+    ("@schema schema:a@r1", [ line_invalid "@schema" ]);
     ("@schema a[*]", [ line_invalid "@schema" ]);
-    ( "@design a.b/c=v1",
-      [ decl "@design" [ slug "a.b/c"; ns "a.b"; rev "v1"; desc "" ] ] );
-    ( "@spec a/b#c=v1",
-      [ decl "@spec" [ slug "a/b"; ns "a"; part "c"; rev "v1"; desc "" ] ] );
+    ( "@design a.b/c@r1",
+      [ decl "@design" [ slug "a.b/c"; ns "a.b"; rev "r1"; desc "" ] ] );
+    ("@spec a/b@r1", [ decl "@spec" [ slug "a/b"; ns "a"; rev "r1"; desc "" ] ]);
+    ( "@spec a/b#c@r1",
+      [ decl "@spec" [ slug "a/b"; ns "a"; part "c"; rev "r1"; desc "" ] ] );
     ("@term a/b", [ decl "@term" [ slug "a/b"; ns "a"; desc "" ] ]);
-    ("@term a=v1 b", [ decl "@term" [ slug "a"; rev "v1"; desc "b" ] ]);
-    ("@req a=v1#x", [ line_invalid "@req" ]);
-    ("@req a=v}1", [ line_invalid "@req" ]);
-    ("@req a=v#1", [ line_invalid "@req" ]);
-    ("@req a==v1", [ line_invalid "@req" ]);
-    ("@req a=v1\r", [ line_invalid "@req" ]);
-    ("@req a=v1\r\n", [ decl "@req" [ slug "a"; rev "v1"; desc "" ] ]);
-    ( "@req a=v1 \xef\xbb\xbf",
-      [ decl "@req" [ slug "a"; rev "v1"; desc "\xef\xbb\xbf" ] ] );
-    ("x\n\xef\xbb\xbf@req a=v1", [ not_tag; not_tag ]);
-    ("@req_x a=v1", [ line_invalid "@req" ]);
-    ("@cites=", [ line_invalid "@cites" ]);
+    ("@term a@r1 b", [ decl "@term" [ slug "a"; rev "r1"; desc "b" ] ]);
+    ("@req a=r1", [ line_invalid "@req" ]);
+    ("@req a@r1#x", [ line_invalid "@req" ]);
+    ("@req a@r}1", [ line_invalid "@req" ]);
+    ("@req a@r#1", [ line_invalid "@req" ]);
+    ("@req a@@r1", [ line_invalid "@req" ]);
+    ("@req a@r\"1", [ line_invalid "@req" ]);
+    ("@req a@r\\1", [ line_invalid "@req" ]);
+    ("@req a@r1\r", [ line_invalid "@req" ]);
+    ("@req a@r1\r\n", [ decl "@req" [ slug "a"; rev "r1"; desc "" ] ]);
+    ( "@req a@r1 \xef\xbb\xbf",
+      [ decl "@req" [ slug "a"; rev "r1"; desc "\xef\xbb\xbf" ] ] );
+    ("x\n\xef\xbb\xbf@req a@r1", [ not_tag; not_tag ]);
+    ("@req_x a@r1", [ line_invalid "@req" ]);
+    ("@cites@", [ line_invalid "@cites" ]);
     ("@", [ other "@" ]);
-    ("@@req a=v1", [ other "@" ]);
-    ("@REQ a=v1", [ other "@REQ" ]);
-    ( "a\n@req a=v1\n\n@x",
+    ("@@req a@r1", [ other "@" ]);
+    ("@REQ a@r1", [ other "@REQ" ]);
+    ( "a\n@req a@r1\n\n@x",
       [
         not_tag;
-        decl "@req" [ slug "a"; rev "v1"; desc "" ];
+        decl "@req" [ slug "a"; rev "r1"; desc "" ];
         not_tag;
         other "@x";
       ] );
@@ -314,106 +344,58 @@ let line_cases =
     ("@deferred", [ other "@deferred" ]);
     ("@rejected reason", [ other "@rejected" ]);
     ("@cites GH/42", [ line_invalid "@cites" ]);
-    ("@cites x/gh/42=v1", [ cites [ [ slug "x/gh/42"; ns "x/gh"; rev "v1" ] ] ]);
+    ("@cites x/gh/42@r1", [ cites [ [ slug "x/gh/42"; ns "x/gh"; rev "r1" ] ] ]);
     ("@cites req:gh/42", [ cites [ kind "req" :: ext "gh" "42" ] ]);
-    ("@cites req:gh=v1", [ line_invalid "@cites" ]);
-    ("@cites gh/x", [ line_invalid "@cites" ]);
+    ("@cites req:gh@r1", [ line_invalid "@cites" ]);
+    ("@cites gh/42@r1", [ line_invalid "@cites" ]);
+    ("@cites gh/x", [ cites [ ext "gh" "x" ] ]);
+    ("@cites gh/a\"b", [ line_invalid "@cites" ]);
+    ("@cites gh/a\\b", [ line_invalid "@cites" ]);
+    ("@cites gh/a^b", [ line_invalid "@cites" ]);
     ("@cites gh/42 x", [ cites ~text:"x" [ ext "gh" "42" ] ]);
     ( "@verifies gh/42#x",
       [ cites ~tag:"@verifies" [ ext "gh" "42" @ [ part "x" ] ] ] );
     ("@supersedes gh/42", [ cites ~tag:"@supersedes" [ ext "gh" "42" ] ]);
     ("@satisfies rfc/1", [ cites ~tag:"@satisfies" [ ext "rfc" "1" ] ]);
     ("@cites gh/42 gh/43", [ cites ~text:"gh/43" [ ext "gh" "42" ] ]);
-    ( "@cites {#a=v1, gh/42#a}",
-      [ cites [ [ part "a"; rev "v1" ]; ext "gh" "42" @ [ part "a" ] ] ] );
-    ( "@cites {#a=v1,#a[x],#a[y-1],#a[*]}",
-      [
-        cites
-          [
-            [ part "a"; rev "v1" ];
-            [ part "a"; ("group-name", str "x") ];
-            [ part "a"; ("group-name", str "y-1") ];
-            [ part "a"; every_vector ];
-          ];
-      ] );
-    ("@cites {#a[x], req:#a[x]}", [ line_invalid "@cites" ]);
-    ("@cites {#a[*], spec:#a[*]}", [ line_invalid "@cites" ]);
-    ("@cites {a#{b[x]}, a#b[x]}", [ line_invalid "@cites" ]);
-    ("@cites a#{b[x], b[x]}", [ line_invalid "@cites" ]);
-    ("@cites a#{b[*], b[*]}", [ line_invalid "@cites" ]);
-    ( "@cites {a#{b[x], b[*]}}",
-      [
-        cites
-          [
-            [ slug "a"; part "b"; ("group-name", str "x") ];
-            [ slug "a"; part "b"; every_vector ];
-          ];
-      ] );
+    ( "@cites {#a@r1, gh/42#a}",
+      [ cites [ [ part "a"; rev "r1" ]; ext "gh" "42" @ [ part "a" ] ] ] );
     ("@cites atom:gh/42", [ cites [ kind "atom" :: ext "gh" "42" ] ]);
     ( "@cites schema:rfc/8259#s",
       [ cites [ (kind "schema" :: ext "rfc" "8259") @ [ part "s" ] ] ] );
-    ("@cites atom:gh=v1", [ line_invalid "@cites" ]);
-    ("@cites schema:gh=v1", [ line_invalid "@cites" ]);
+    ("@cites atom:gh@r1", [ line_invalid "@cites" ]);
+    ("@cites schema:gh@r1", [ line_invalid "@cites" ]);
     ("@cites finding-class:gh/42", [ line_invalid "@cites" ]);
-    ("@cites {#a=v1, #a=*}", [ line_invalid "@cites" ]);
-    ("@cites {a=v1, a=v2}", [ line_invalid "@cites" ]);
-    ("@cites { docs=v1 , }", [ cites [ [ slug "docs"; rev "v1" ] ] ]);
-    ( "@cites {docs=v1}  desc",
-      [ cites ~text:"desc" [ [ slug "docs"; rev "v1" ] ] ] );
-    ( "@cites {docs=v1}\tdesc",
-      [ cites ~text:"desc" [ [ slug "docs"; rev "v1" ] ] ] );
-    ("@cites docs=v1 ,", [ cites ~text:"," [ [ slug "docs"; rev "v1" ] ] ]);
-    ("@cites #{a=v1} x", [ cites ~text:"x" [ [ part "a"; rev "v1" ] ] ]);
-    ( "@cites spec:a/b#{c=v1}",
-      [ cites [ [ kind "spec"; slug "a/b"; ns "a"; part "c"; rev "v1" ] ] ] );
-    ("@cites {a=v1},{b=v1}", [ line_invalid "@cites" ]);
-    ("@supersedes docs=v3#*", [ line_invalid "@supersedes" ]);
-    ("@supersedes {docs=v3#*}", [ line_invalid "@supersedes" ]);
-    ("@cites docs=v3#*", [ line_invalid "@cites" ]);
-    ("@verifies docs=v3#*", [ line_invalid "@verifies" ]);
-    ("@refines docs=v3#*", [ line_invalid "@refines" ]);
-    ("@supersedes #a=v1#*", [ line_invalid "@supersedes" ]);
-    ("@supersedes a#b=v1#*", [ line_invalid "@supersedes" ]);
-    ("@supersedes docs=v3#", [ line_invalid "@supersedes" ]);
-    ("@satisfies docs=v3#*", [ line_invalid "@satisfies" ]);
-    ("@cites {a#, b=v1}", [ line_invalid "@cites" ]);
-    ("@verifies {a=v1, b=*}", [ line_invalid "@verifies" ]);
-    ("@satisfies #a[1]=v1", [ line_invalid "@satisfies" ]);
-    ("@satisfies #a[x]", [ line_invalid "@satisfies" ]);
-    ("@satisfies a#{b[*]}", [ line_invalid "@satisfies" ]);
-    ("@refines #a[*]", [ line_invalid "@refines" ]);
-    ("@refines a#{b[x]}", [ line_invalid "@refines" ]);
-    ("@supersedes a#{b[x]}", [ line_invalid "@supersedes" ]);
-    ("@cites atom:a=v1", [ cites [ [ kind "atom"; slug "a"; rev "v1" ] ] ]);
-    ( "@cites decision:a=v1",
-      [ cites [ [ kind "decision"; slug "a"; rev "v1" ] ] ] );
-    ("@cites design:a=v1", [ cites [ [ kind "design"; slug "a"; rev "v1" ] ] ]);
-    ("@cites schema:a=v1", [ cites [ [ kind "schema"; slug "a"; rev "v1" ] ] ]);
-    ("@cites term:a=v1", [ cites [ [ kind "term"; slug "a"; rev "v1" ] ] ]);
-    ("@cites finding-class:a=v1", [ line_invalid "@cites" ]);
-    ("@cites a[x]", [ cites [ [ slug "a"; ("group-name", str "x") ] ] ]);
-    ("@cites a[*]", [ cites [ [ slug "a"; every_vector ] ] ]);
-    ( "@verifies a#{b[x-1], c[*]}",
-      [
-        cites ~tag:"@verifies"
-          [
-            [ slug "a"; part "b"; ("group-name", str "x-1") ];
-            [ slug "a"; part "c"; every_vector ];
-          ];
-      ] );
-    ("@cites a[1]=v1", [ line_invalid "@cites" ]);
-    ("@cites a[1]", [ line_invalid "@cites" ]);
-    ("@cites a[x]=v1", [ line_invalid "@cites" ]);
-    ("@cites a[*]=v1", [ line_invalid "@cites" ]);
-    ("@cites a[x][*]", [ line_invalid "@cites" ]);
-    ("@cites a[x][*]=v1", [ line_invalid "@cites" ]);
-    ("@cites a[ x]", [ line_invalid "@cites" ]);
-    ("@cites a[x-]", [ line_invalid "@cites" ]);
-    ("@cites a[-x]", [ line_invalid "@cites" ]);
-    ("@cites a[X]", [ line_invalid "@cites" ]);
-    ("@cites a[x--y]", [ line_invalid "@cites" ]);
-    ("@cites a#{b[x]=v1}", [ line_invalid "@cites" ]);
-    ("@verifies a#{b[x][*]}", [ line_invalid "@verifies" ]);
+    ("@cites {#a@r1, #a@*}", [ line_invalid "@cites" ]);
+    ("@cites {#a@r1, req:#a@r2}", [ line_invalid "@cites" ]);
+    ("@cites {a@r1, a@r2}", [ line_invalid "@cites" ]);
+    ("@cites { docs@r1 , }", [ cites [ [ slug "docs"; rev "r1" ] ] ]);
+    ( "@cites {docs@r1}  desc",
+      [ cites ~text:"desc" [ [ slug "docs"; rev "r1" ] ] ] );
+    ( "@cites {docs@r1}\tdesc",
+      [ cites ~text:"desc" [ [ slug "docs"; rev "r1" ] ] ] );
+    ("@cites docs@r1 ,", [ cites ~text:"," [ [ slug "docs"; rev "r1" ] ] ]);
+    ("@cites #{a@r1} x", [ cites ~text:"x" [ [ part "a"; rev "r1" ] ] ]);
+    ( "@cites spec:a/b#{c@r1}",
+      [ cites [ [ kind "spec"; slug "a/b"; ns "a"; part "c"; rev "r1" ] ] ] );
+    ("@cites {a@r1},{b@r1}", [ line_invalid "@cites" ]);
+    ("@cites a[x]", [ line_invalid "@cites" ]);
+    ("@cites a[*]", [ line_invalid "@cites" ]);
+    ("@verifies a[x]", [ line_invalid "@verifies" ]);
+    ("@verifies a[*]", [ line_invalid "@verifies" ]);
+    ("@verifies {a@r1, b@*}", [ line_invalid "@verifies" ]);
+    ("@satisfies #a@*", [ line_invalid "@satisfies" ]);
+    ("@refines #a@*", [ line_invalid "@refines" ]);
+    ("@supersedes #a@*", [ line_invalid "@supersedes" ]);
+    ("@cites atom:a@r1", [ cites [ [ kind "atom"; slug "a"; rev "r1" ] ] ]);
+    ( "@cites decision:a@r1",
+      [ cites [ [ kind "decision"; slug "a"; rev "r1" ] ] ] );
+    ("@cites design:a@r1", [ cites [ [ kind "design"; slug "a"; rev "r1" ] ] ]);
+    ("@cites schema:a@r1", [ cites [ [ kind "schema"; slug "a"; rev "r1" ] ] ]);
+    ("@cites term:a@r1", [ cites [ [ kind "term"; slug "a"; rev "r1" ] ] ]);
+    ("@cites finding-class:a@r1", [ line_invalid "@cites" ]);
+    ("@cites req:0123456789abcdef0123456789abcdef", [ line_invalid "@cites" ]);
+    ("@cites task:0123456789abcdef0123456789abcdef", [ line_invalid "@cites" ]);
     ( "@extern atom:x",
       [ line_valid "directive" "@extern" [ kind "atom"; part "x"; desc "" ] ] );
     ( "@extern schema:x",
@@ -432,40 +414,55 @@ let line_cases =
     ("@extern spec:gh/42", [ line_invalid "@extern" ]);
     ("@extern spec:#x", [ line_invalid "@extern" ]);
     ("@extern  ", [ line_invalid "@extern" ]);
-    ("@ack a 3f2a9c1g", [ line_invalid "@ack" ]);
+    ("@ack a x 3f2a9c1g", [ line_invalid "@ack" ]);
+    ("@ack a 3f2a9c1d", [ line_invalid "@ack" ]);
     ("@ack", [ line_invalid "@ack" ]);
+    ("@ack   ", [ line_invalid "@ack" ]);
     ("@ack\ta\tx\t3f2a9c1d", [ ack "a" "x" "3f2a9c1d" ]);
-    ("@ack a 0123456", [ line_invalid "@ack" ]);
+    ("@ack acme/retired x 3f2a9c1d", [ ack "acme/retired" "x" "3f2a9c1d" ]);
+    ("@ack sinter x 3f2a9c1d", [ ack "sinter" "x" "3f2a9c1d" ]);
+    ("@ack sinter/retired x 3f2a9c1d", [ line_invalid "@ack" ]);
+    ("@ack a/b/c x 3f2a9c1d", [ line_invalid "@ack" ]);
+    ("@ack Retired x 3f2a9c1d", [ line_invalid "@ack" ]);
+    ("@ack a x 0123456", [ line_invalid "@ack" ]);
     ("@deprecated  ", [ status "@deprecated" "" ]);
     ("@deferred  ", [ other "@deferred" ]);
     ("@deprecated:", [ line_invalid "@deprecated" ]);
+    ("@example", [ example_tag "" ]);
+    ("@example  ", [ example_tag "" ]);
+    ("@example  A note.  ", [ example_tag "A note.  " ]);
+    ("@example\tTabbed", [ example_tag "Tabbed" ]);
+    ("@example:", [ line_invalid "@example" ]);
   ]
 
 let continuation_cases =
   [
-    ( "@cites {#a=v1,\n  #b=v1} desc",
-      [ cites ~text:"desc" [ [ part "a"; rev "v1" ]; [ part "b"; rev "v1" ] ] ]
+    ( "@cites {#a@r1,\n  #b@r1} desc",
+      [ cites ~text:"desc" [ [ part "a"; rev "r1" ]; [ part "b"; rev "r1" ] ] ]
     );
-    ( "@cites {#a=v1,\n#b=v1}\n@req c=v1",
+    ( "@cites {#a@r1,\n#b@r1}\n@req c@r1",
       [
-        cites [ [ part "a"; rev "v1" ]; [ part "b"; rev "v1" ] ];
-        decl "@req" [ slug "c"; rev "v1"; desc "" ];
+        cites [ [ part "a"; rev "r1" ]; [ part "b"; rev "r1" ] ];
+        decl "@req" [ slug "c"; rev "r1"; desc "" ];
       ] );
     ("@extern {\nx}", [ line_invalid "@extern"; not_tag ]);
-    ("@cites\t{\n#a=v1}", [ cites [ [ part "a"; rev "v1" ] ] ]);
-    ( "@cites {#a=v1,\n#b=v1}\nx",
-      [ cites [ [ part "a"; rev "v1" ]; [ part "b"; rev "v1" ] ]; not_tag ] );
-    ( "@cites {#a=v1, #b=v1\n}",
-      [ cites [ [ part "a"; rev "v1" ]; [ part "b"; rev "v1" ] ] ] );
-    ("@cites {\n\t\n#a=v1}", [ line_invalid "@cites"; not_tag; not_tag ]);
-    ("@cites {\n#a=v1,\n#a=v2}", [ line_invalid "@cites" ]);
-    ("@cites {\n{#a=v1}}", [ line_invalid "@cites" ]);
-    ( "@req a=v1 desc\nmore",
-      [ decl "@req" [ slug "a"; rev "v1"; desc "desc" ]; not_tag ] );
-    ( "@cites {a=v1} desc\nmore",
-      [ cites ~text:"desc" [ [ slug "a"; rev "v1" ] ]; not_tag ] );
-    ( "@cites {a=v1} {\n#b=v1}",
-      [ cites ~text:"{" [ [ slug "a"; rev "v1" ] ]; not_tag ] );
+    ("@example {\nx}", [ example_tag "{"; not_tag ]);
+    ( "@cites {docs@r1,\n@example text",
+      [ line_invalid "@cites"; example_tag "text" ] );
+    ("@cites\t{\n#a@r1}", [ cites [ [ part "a"; rev "r1" ] ] ]);
+    ( "@cites {#a@r1,\n#b@r1}\nx",
+      [ cites [ [ part "a"; rev "r1" ]; [ part "b"; rev "r1" ] ]; not_tag ] );
+    ( "@cites {#a@r1, #b@r1\n}",
+      [ cites [ [ part "a"; rev "r1" ]; [ part "b"; rev "r1" ] ] ] );
+    ("@cites {\n\t\n#a@r1}", [ line_invalid "@cites"; not_tag; not_tag ]);
+    ("@cites {\n#a@r1,\n#a@r2}", [ line_invalid "@cites" ]);
+    ("@cites {\n{#a@r1}}", [ line_invalid "@cites" ]);
+    ( "@req a@r1 desc\nmore",
+      [ decl "@req" [ slug "a"; rev "r1"; desc "desc" ]; not_tag ] );
+    ( "@cites {a@r1} desc\nmore",
+      [ cites ~text:"desc" [ [ slug "a"; rev "r1" ] ]; not_tag ] );
+    ( "@cites {a@r1} {\n#b@r1}",
+      [ cites ~text:"{" [ [ slug "a"; rev "r1" ] ]; not_tag ] );
     ("@ack slug subj\n3f2a9c1d", [ line_invalid "@ack"; not_tag ]);
     ("@ack slug\n3f2a9c1d", [ line_invalid "@ack"; not_tag ]);
     ("@deprecated desc\nmore", [ status "@deprecated" "desc"; not_tag ]);
@@ -486,43 +483,60 @@ let line_ranges_of_continued_citations () =
   Alcotest.(check (list (pair int int)))
     "a citation over three lines, then a line"
     [ (1, 3); (4, 4) ]
-    (ranges "@cites {#a=v1,\n#b=v1,\n}\nx");
+    (ranges "@cites {#a@r1,\n#b@r1,\n}\nx");
   Alcotest.(check (list (pair int int)))
     "a citation that no line closes keeps its continuation lines"
     [ (1, 2) ]
-    (ranges "@cites {#a=v1,\n#b=v1");
+    (ranges "@cites {#a@r1,\n#b@r1");
   Alcotest.(check (list (pair int int)))
     "a blank line ends the citation"
     [ (1, 1); (2, 2); (3, 3) ]
-    (ranges "@cites {\n\n#a=v1}");
+    (ranges "@cites {\n\n#a@r1}");
   Alcotest.(check (list (pair int int)))
     "the lines after a byte order mark"
     [ (1, 2); (3, 3) ]
-    (ranges "\xef\xbb\xbf@cites {\n#a=v1}\n@req b=v1")
+    (ranges "\xef\xbb\xbf@cites {\n#a@r1}\n@req b@r1")
 
-(* @verifies identifiers#{declaration-line=v1, citation-line=v1, status-line=v1, extern-line=v1, ack-line=v1, give-line-results=v1}
-   Each example line gives the line result and values that the five line
-   schemas and input-match define for it. *)
 let line_examples =
   check_cases "the text"
     (fun string -> `List (line_inputs standard_binding string))
     line_cases
 
-(* @verifies identifiers#{citation-line=v1, ack-line=v1, give-line-results=v1}
-   Each multi-line example gives the inputs that its lines make, stopping
-   continuation lines outside list braces so a line feed never enters `rest` or
-   the `subject` of an `@ack` line. *)
 let continuation_examples =
   check_cases "the text"
     (fun string -> `List (line_inputs standard_binding string))
     continuation_cases
 
-(* @verifies identifiers#{use-one-binding=v1, give-line-results=v1}
-   Each call reads its text under the single binding that the caller passes,
-   and external targets depend on that binding alone. *)
+(* @verifies identifiers#validate-bindings@r1
+   `Binding.make` accepts finite sets of valid namespace names in any order
+   (including `sinter`), rejects malformed names and duplicates, and exposes
+   membership and sorted names. *)
+let binding_operations () =
+  Alcotest.(check (list string))
+    "empty binding has no names" []
+    (Binding.names Binding.empty);
+  Alcotest.(check bool)
+    "empty binding holds nothing" false
+    (Binding.mem Binding.empty "gh");
+  (match Binding.make [ "rfc"; "gh"; "sinter" ] with
+  | Ok b ->
+      Alcotest.(check (list string))
+        "names are sorted in code point order" [ "gh"; "rfc"; "sinter" ]
+        (Binding.names b);
+      Alcotest.(check bool) "gh is present" true (Binding.mem b "gh");
+      Alcotest.(check bool) "sinter is present" true (Binding.mem b "sinter");
+      Alcotest.(check bool) "jira is absent" false (Binding.mem b "jira")
+  | Error _ -> Alcotest.fail "valid binding rejected");
+  (match Binding.make [ "gh"; "GH" ] with
+  | Error (Binding.Malformed_namespace_name "GH") -> ()
+  | _ -> Alcotest.fail "expected Malformed_namespace_name for GH");
+  match Binding.make [ "gh"; "rfc"; "gh" ] with
+  | Error (Binding.Repeated_namespace_name "gh") -> ()
+  | _ -> Alcotest.fail "expected Repeated_namespace_name for gh"
+
 let one_binding_reads_each_text () =
   let jira =
-    match Binding.make [ ("jira", "[A-Z]+-[1-9][0-9]*") ] with
+    match Binding.make [ "jira" ] with
     | Ok binding -> binding
     | Error _ -> Alcotest.fail "the binding is valid"
   in
@@ -532,385 +546,36 @@ let one_binding_reads_each_text () =
   check "gh/42 is external under the standard binding" standard_binding
     "@cites gh/42"
     [ cites [ ext "gh" "42" ] ];
-  check "gh/42 is a slug under the empty binding" Binding.empty "@cites gh/42"
+  check "gh/42 is invalid under the empty binding" Binding.empty "@cites gh/42"
     [ line_invalid "@cites" ];
-  check "gh/42=v1 is a slug under the empty binding" Binding.empty
-    "@cites gh/42=v1"
-    [ cites [ [ slug "gh/42"; ns "gh"; rev "v1" ] ] ];
-  check "gh/42=v1 is a slug under another binding" jira "@cites gh/42=v1"
-    [ cites [ [ slug "gh/42"; ns "gh"; rev "v1" ] ] ];
+  check "gh/42@r1 is a slug under the empty binding" Binding.empty
+    "@cites gh/42@r1"
+    [ cites [ [ slug "gh/42"; ns "gh"; rev "r1" ] ] ];
+  check "gh/42@r1 is a slug under another binding" jira "@cites gh/42@r1"
+    [ cites [ [ slug "gh/42"; ns "gh"; rev "r1" ] ] ];
   check "jira/PROJ-1 is external under its binding" jira "@cites jira/PROJ-1"
     [ cites [ ext "jira" "PROJ-1" ] ];
-  (match Binding.make [ ("a", "[1-9]"); ("b", "[1-9]") ] with
+  (match Binding.make [ "a"; "b" ] with
   | Error _ -> Alcotest.fail "the binding is valid"
   | Ok two ->
       check "two external ids that differ only in their namespace" two
         "@cites {a/1, b/1}"
         [ cites [ ext "a" "1"; ext "b" "1" ] ]);
-  (match Binding.make [ ("x", "[!\"$%&'()*+.0-9:;<>?A-Z_`a-z|~-]+") ] with
+  (match Binding.make [ "x" ] with
   | Error _ -> Alcotest.fail "the binding is valid"
   | Ok wide ->
-      check "an id of every printable character that an id allows" wide
-        "@cites x/!\"$%&'()*+-.09:;<>?AZ_`az|~"
-        [ cites [ ext "x" "!\"$%&'()*+-.09:;<>?AZ_`az|~" ] ];
+      check "an id of every printable character that id-text allows" wide
+        "@cites x/!$%&'()*+-.09:;<>?AZ_`az|~"
+        [ cites [ ext "x" "!$%&'()*+-.09:;<>?AZ_`az|~" ] ];
+      check "an external id with a double quote is invalid" wide "@cites x/a\"b"
+        [ line_invalid "@cites" ];
       check "an external id with a backslash is invalid" wide "@cites x/a\\b"
         [ line_invalid "@cites" ];
-      check "an external id with a backslash and a part name is invalid" wide
-        "@cites x/a\\b#p"
-        [ line_invalid "@cites" ];
       check "an external id with a caret is invalid" wide "@cites x/a^b"
-        [ line_invalid "@cites" ];
-      check "an external id with a caret and a part name is invalid" wide
-        "@cites x/a^b#p"
         [ line_invalid "@cites" ]);
-  check "jira/proj-1 does not fit" jira "@cites jira/proj-1"
-    [ line_invalid "@cites" ];
-  check "@design gh=v1 is valid under the empty binding" Binding.empty
-    "@design gh=v1"
-    [ decl "@design" [ slug "gh"; rev "v1"; desc "" ] ]
-
-let object_kind_words =
-  [
-    "abandoned";
-    "approval";
-    "atom";
-    "decision";
-    "decline";
-    "delivered";
-    "design";
-    "done";
-    "ext";
-    "name";
-    "pin";
-    "plan";
-    "plan-def";
-    "progress";
-    "req";
-    "schema";
-    "scope";
-    "spec";
-    "task";
-    "task-def";
-    "term";
-    "vector-group";
-    "vector-group-def";
-    "vector-set";
-    "void";
-  ]
-
-let overlapping_kind_words =
-  [ "atom"; "decision"; "design"; "req"; "schema"; "spec"; "term" ]
-
-let non_kind_object_words =
-  List.filter
-    (fun word -> not (List.mem word overlapping_kind_words))
-    object_kind_words
-
-let is_hex_digit c = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
-
-let is_content_id text =
-  match String.index_opt text ':' with
-  | None -> false
-  | Some colon ->
-      let word = String.sub text 0 colon in
-      let rest_len = String.length text - colon - 1 in
-      rest_len = 32
-      && List.mem word object_kind_words
-      &&
-      let rec all_hex index =
-        index >= String.length text
-        || (is_hex_digit text.[index] && all_hex (index + 1))
-      in
-      all_hex (colon + 1)
-
-(* @verifies identifiers#{citation-line=v1, declaration-line=v1, extern-line=v1, give-line-results=v1, give-values=v1, give-no-other-values=v1}
-   Every content id of one of the twenty-five object kind words, `:`, and 32
-   lower-case hex digits is valid in all five citation words and yields only
-   the value `content-id`. Declarations, `@extern` lines, and scoped lists
-   reject content ids. A content id is never an external target under any
-   binding, while the seven kind words remain valid with 32-hex-digit slugs and
-   part names. *)
-let content_ids () =
-  let hex = "0123456789abcdef0123456789abcdef" in
-  let hex2 = "fedcba9876543210fedcba9876543210" in
-  let ns_hex = "abcdef0123456789abcdef0123456789" in
-  let check name binding text want =
-    check_json name (`List want) (`List (line_inputs binding text))
-  in
-  let citation_words =
-    [ "@cites"; "@verifies"; "@refines"; "@satisfies"; "@supersedes" ]
-  in
-  List.iter
-    (fun word ->
-      let id = word ^ ":" ^ hex in
-      List.iter
-        (fun tag ->
-          check
-            (Printf.sprintf "%s %s" tag id)
-            standard_binding
-            (Printf.sprintf "%s %s note" tag id)
-            [ cites ~tag ~text:"note" [ [ cid id ] ] ])
-        citation_words)
-    object_kind_words;
-  List.iter
-    (fun digit ->
-      let id = "req:" ^ String.make 32 digit in
-      check
-        (Printf.sprintf "boundary hex digit %C" digit)
-        standard_binding ("@cites " ^ id)
-        [ cites [ [ cid id ] ] ])
-    [ '0'; '9'; 'a'; 'f' ];
-  List.iter
-    (fun bad_char ->
-      List.iter
-        (fun pos ->
-          let bytes = Bytes.of_string hex in
-          Bytes.set bytes pos bad_char;
-          let text = "@cites task:" ^ Bytes.to_string bytes in
-          check
-            (Printf.sprintf "bad hex char %C at %d" bad_char pos)
-            standard_binding text
-            [ line_invalid "@cites" ])
-        [ 0; 15; 31 ])
-    [ '/'; ':'; '@'; 'A'; 'F'; '`'; 'g' ];
-  List.iter
-    (fun bad_len ->
-      let tail = String.make bad_len 'a' in
-      check
-        (Printf.sprintf "hex length %d" bad_len)
-        standard_binding ("@cites task:" ^ tail)
-        [ line_invalid "@cites" ];
-      check
-        (Printf.sprintf "overlapping kind word hex length %d" bad_len)
-        standard_binding ("@cites req:" ^ tail)
-        [ line_invalid "@cites" ])
-    [ 0; 1; 31; 33; 64 ];
-  List.iter
-    (fun bad_word ->
-      check
-        (Printf.sprintf "unknown object kind word %S" bad_word)
-        standard_binding
-        ("@cites " ^ bad_word ^ ":" ^ hex)
-        [ line_invalid "@cites" ])
-    [
-      "";
-      "object";
-      "unknown";
-      "Req";
-      "TASK";
-      "task_def";
-      "plan-";
-      "-plan";
-      "plan-d";
-      "plan-de";
-      "plan-defs";
-      "task-";
-      "vector";
-      "vector-group-";
-      "vector-sets";
-      "voids";
-      "reqs";
-    ];
-  List.iter
-    (fun kw ->
-      check
-        (Printf.sprintf "overlapping %s with revision" kw)
-        standard_binding
-        (Printf.sprintf "@cites %s:%s=v1" kw hex)
-        [ cites [ [ kind kw; slug hex; rev "v1" ] ] ];
-      check
-        (Printf.sprintf "overlapping %s with star" kw)
-        standard_binding
-        (Printf.sprintf "@cites %s:%s=*" kw hex)
-        [ cites [ [ kind kw; slug hex; rev "*" ] ] ];
-      check
-        (Printf.sprintf "overlapping %s with part" kw)
-        standard_binding
-        (Printf.sprintf "@cites %s:%s#p=v1" kw hex)
-        [ cites [ [ kind kw; slug hex; part "p"; rev "v1" ] ] ];
-      check
-        (Printf.sprintf "overlapping %s with vector group" kw)
-        standard_binding
-        (Printf.sprintf "@cites %s:%s[g]" kw hex)
-        [ cites [ [ kind kw; slug hex; ("group-name", str "g") ] ] ];
-      check
-        (Printf.sprintf "overlapping %s with every vector" kw)
-        standard_binding
-        (Printf.sprintf "@cites %s:%s[*]" kw hex)
-        [ cites [ [ kind kw; slug hex; every_vector ] ] ];
-      check
-        (Printf.sprintf "overlapping %s with scoped list" kw)
-        standard_binding
-        (Printf.sprintf "@cites %s:%s#{p=v1}" kw hex)
-        [ cites [ [ kind kw; slug hex; part "p"; rev "v1" ] ] ];
-      check
-        (Printf.sprintf "overlapping %s in @extern" kw)
-        standard_binding
-        (Printf.sprintf "@extern %s:%s" kw hex)
-        [ line_valid "directive" "@extern" [ kind kw; part hex; desc "" ] ];
-      check
-        (Printf.sprintf "overlapping %s with part and no revision is invalid" kw)
-        standard_binding
-        (Printf.sprintf "@cites %s:%s#p" kw hex)
-        [ line_invalid "@cites" ])
-    overlapping_kind_words;
-  List.iter
-    (fun okw ->
-      List.iter
-        (fun target ->
-          check
-            (Printf.sprintf "non-kind %s rejects %s" okw target)
-            standard_binding ("@cites " ^ target)
-            [ line_invalid "@cites" ])
-        [
-          okw ^ ":" ^ hex ^ "=v1";
-          okw ^ ":" ^ hex ^ "#p=v1";
-          okw ^ ":" ^ hex ^ "#p";
-          okw ^ ":" ^ hex ^ "[g]";
-          okw ^ ":" ^ hex ^ "[*]";
-          okw ^ ":foo=v1";
-          okw ^ ":gh/42";
-          okw ^ ":foo#{p=v1}";
-        ];
-      check
-        (Printf.sprintf "@extern rejects non-kind %s with part" okw)
-        standard_binding
-        (Printf.sprintf "@extern %s:x" okw)
-        [ line_invalid "@extern" ];
-      check
-        (Printf.sprintf "@extern rejects non-kind %s with 32 hex" okw)
-        standard_binding
-        (Printf.sprintf "@extern %s:%s" okw hex)
-        [ line_invalid "@extern" ])
-    non_kind_object_words;
-  List.iter
-    (fun decl_word ->
-      check
-        (Printf.sprintf "%s rejects req content id" decl_word)
-        standard_binding
-        (Printf.sprintf "%s req:%s" decl_word hex)
-        [ line_invalid decl_word ];
-      check
-        (Printf.sprintf "%s rejects task content id" decl_word)
-        standard_binding
-        (Printf.sprintf "%s task:%s" decl_word hex)
-        [ line_invalid decl_word ])
-    [ "@atom"; "@decision"; "@design"; "@req"; "@schema"; "@spec"; "@term" ];
-  check "extra kind word before content id is invalid" standard_binding
-    ("@cites req:req:" ^ hex)
-    [ line_invalid "@cites" ];
-  check "extra kind word before non-kind content id is invalid" standard_binding
-    ("@cites req:task:" ^ hex)
-    [ line_invalid "@cites" ];
-  check "scoped list rejects content id without slug" standard_binding
-    ("@cites #{req:" ^ hex ^ "}")
-    [ line_invalid "@cites" ];
-  check "scoped list rejects content id with slug" standard_binding
-    ("@cites a#{task:" ^ hex ^ "}")
-    [ line_invalid "@cites" ];
-  List.iter
-    (fun tag ->
-      check
-        (Printf.sprintf "duplicate content id in %s is invalid" tag)
-        standard_binding
-        (Printf.sprintf "%s {req:%s, req:%s}" tag hex hex)
-        [ line_invalid tag ])
-    citation_words;
-  check "different object kind words with same hex are distinct"
-    standard_binding
-    (Printf.sprintf "@cites {req:%s, spec:%s, task:%s, task-def:%s}" hex hex hex
-       hex)
-    [
-      cites
-        [
-          [ cid ("req:" ^ hex) ];
-          [ cid ("spec:" ^ hex) ];
-          [ cid ("task:" ^ hex) ];
-          [ cid ("task-def:" ^ hex) ];
-        ];
-    ];
-  check "same object kind word with different hex are distinct" standard_binding
-    (Printf.sprintf "@cites {req:%s, req:%s}" hex hex2)
-    [ cites [ [ cid ("req:" ^ hex) ]; [ cid ("req:" ^ hex2) ] ] ];
-  check "content id and bare 32-hex slug have distinct entry names"
-    standard_binding
-    (Printf.sprintf "@cites {req:%s, %s=v1}" hex hex)
-    [ cites [ [ cid ("req:" ^ hex) ]; [ slug hex; rev "v1" ] ] ];
-  check "content id and 32-hex slug with a kind word have distinct entry names"
-    standard_binding
-    (Printf.sprintf "@cites {req:%s, req:%s=v1}" hex hex)
-    [ cites [ [ cid ("req:" ^ hex) ]; [ kind "req"; slug hex; rev "v1" ] ] ];
-  check
-    "content id and 32-hex full name with a kind word have distinct entry names"
-    standard_binding
-    (Printf.sprintf "@cites {req:%s, req:%s#p=v1}" hex hex)
-    [
-      cites
-        [ [ cid ("req:" ^ hex) ]; [ kind "req"; slug hex; part "p"; rev "v1" ] ];
-    ];
-  check
-    "content id and 32-hex vector selection with a kind word have distinct \
-     entry names"
-    standard_binding
-    (Printf.sprintf "@cites {req:%s, req:%s[g]}" hex hex)
-    [
-      cites
-        [
-          [ cid ("req:" ^ hex) ];
-          [ kind "req"; slug hex; ("group-name", str "g") ];
-        ];
-    ];
-  let hex_binding =
-    match
-      Binding.make
-        [
-          ("gh", "[1-9][0-9]*"); ("rfc", "[1-9][0-9]*"); (ns_hex, "[1-9][0-9]*");
-        ]
-    with
-    | Ok binding -> binding
-    | Error _ -> Alcotest.fail "the three-pair binding is valid"
-  in
-  check "overlapping content id is never external under 32-hex binding"
-    hex_binding ("@cites req:" ^ ns_hex)
-    [ cites [ [ cid ("req:" ^ ns_hex) ] ] ];
-  check "non-kind content id is never external under 32-hex binding" hex_binding
-    ("@cites task:" ^ ns_hex)
-    [ cites [ [ cid ("task:" ^ ns_hex) ] ] ];
-  check
-    "32-hex slug with a kind word and revision is external under 32-hex binding"
-    hex_binding
-    ("@cites req:" ^ ns_hex ^ "=v1")
-    [ line_invalid "@cites" ];
-  check "32-hex full name with a kind word is external under 32-hex binding"
-    hex_binding
-    ("@cites req:" ^ ns_hex ^ "#x=v1")
-    [ line_invalid "@cites" ];
-  check "32-hex scoped list with a kind word is external under 32-hex binding"
-    hex_binding
-    ("@cites req:" ^ ns_hex ^ "#{x=v1}")
-    [ line_invalid "@cites" ];
-  check "bare 32-hex with revision is external under 32-hex binding" hex_binding
-    ("@cites " ^ ns_hex ^ "=v1")
-    [ line_invalid "@cites" ];
-  check "32-hex external id with a kind word is valid under 32-hex binding"
-    hex_binding
-    ("@cites req:" ^ ns_hex ^ "/42")
-    [ cites [ kind "req" :: ext ns_hex "42" ] ];
-  check "bare 32-hex external id is valid under 32-hex binding" hex_binding
-    ("@cites " ^ ns_hex ^ "/42")
-    [ cites [ ext ns_hex "42" ] ];
-  check "@extern is never external under 32-hex binding" hex_binding
-    ("@extern req:" ^ ns_hex)
-    [ line_valid "directive" "@extern" [ kind "req"; part ns_hex; desc "" ] ];
-  check "@req rejects external 32-hex target under 32-hex binding" hex_binding
-    ("@req " ^ ns_hex ^ "=v1")
-    [ line_invalid "@req" ];
-  check "@term rejects external 32-hex target under 32-hex binding" hex_binding
-    ("@term " ^ ns_hex)
-    [ line_invalid "@term" ];
-  check "@term accepts bare 32-hex slug under empty binding" Binding.empty
-    ("@term " ^ ns_hex)
-    [ decl "@term" [ slug ns_hex; desc "" ] ]
+  check "@design gh@r1 is valid under the empty binding" Binding.empty
+    "@design gh@r1"
+    [ decl "@design" [ slug "gh"; rev "r1"; desc "" ] ]
 
 let words () =
   Alcotest.(check (list string))
@@ -936,6 +601,7 @@ let words () =
          "@deprecated";
          "@ack";
          "@extern";
+         "@example";
        ])
     (List.sort String.compare (List.map Tag_word.to_string Tag_word.all));
   List.iter
@@ -967,6 +633,7 @@ let words () =
       "@finding-class";
       "@deferred";
       "@rejected";
+      "@Example";
     ]
 
 let custom_namespaces () =
@@ -977,7 +644,7 @@ let custom_namespaces () =
        [ "catalog"; "billing/auth"; "a/b/c"; "" ])
 
 let large_texts_are_read () =
-  let entries = List.init 20000 (fun index -> Printf.sprintf "#p%d=v1" index) in
+  let entries = List.init 20000 (fun index -> Printf.sprintf "#p%d@r1" index) in
   let citation = "@cites {" ^ String.concat ",\n" entries ^ "}" in
   (match Tag_line.read standard_binding (text_of citation) with
   | [
@@ -991,7 +658,7 @@ let large_texts_are_read () =
       Alcotest.(check (pair int int))
         "the lines" (1, 20000) (first_line, last_line)
   | _ -> Alcotest.fail "one valid citation");
-  let long = "@req a=v1 " ^ String.make 1_000_000 'x' in
+  let long = "@req a@r1 " ^ String.make 1_000_000 'x' in
   Alcotest.(check int)
     "one input for a long line" 1
     (List.length (Tag_line.read standard_binding (text_of long)));
@@ -1022,7 +689,7 @@ let slug_gen index =
     (unique_segment index)
 
 let label_gen =
-  word_gen "!\"$%&'()+-.0123456789:;<>?ABZ\\^_`az|~" (Gen.int_range 1 4)
+  word_gen "!$%&'()+-.0123456789:;<>?ABZ^_`az|~" (Gen.int_range 1 4)
 
 let gap_gen = one_of [ " "; "\t"; "  "; " \t" ]
 let indent_gen = one_of [ ""; ""; " "; "\t"; "   " ]
@@ -1047,8 +714,7 @@ let valid_line kind word values =
     [
       ("result", str "valid");
       ( "values",
-        `Assoc
-          (("tag-word", str word) :: ("type-of-tag-line", str kind) :: values)
+        `Assoc (("tag-word", str word) :: ("tag-line-kind", str kind) :: values)
       );
     ]
 
@@ -1060,12 +726,11 @@ let declaration_gen =
   in
   let* indent = indent_gen and* gap = gap_gen and* slug = slug_gen 1 in
   let* part = unique_segment 2 and* label = label_gen and* shape = bool in
-  let* with_revision = bool and* segment = unique_segment 3 in
+  let* with_revision = bool in
   let* description = description_gen in
   let* ending = ending_gen description in
   let name, name_values =
     match word with
-    | "@spec" when shape -> (segment, [ ("slug", str segment) ])
     | ("@atom" | "@req" | "@schema" | "@spec" | "@term") when not shape ->
         (slug ^ "#" ^ part, slug_values slug @ [ ("part-name", str part) ])
     | _ -> (slug, slug_values slug)
@@ -1074,7 +739,7 @@ let declaration_gen =
     if word = "@term" && not with_revision then None else Some label
   in
   let target =
-    match revision with Some label -> name ^ "=" ^ label | None -> name
+    match revision with Some label -> name ^ "@" ^ label | None -> name
   in
   let values =
     name_values
@@ -1109,59 +774,19 @@ let kind_text_values = function
 let revision_gen star =
   if star then Gen.oneof [ label_gen; Gen.return "*" ] else label_gen
 
-let suffix_gen allowed star index =
-  let open Gen in
-  let rev_gen =
-    map (fun rev -> ("=" ^ rev, [ ("revision", str rev) ])) (revision_gen star)
-  in
-  if not allowed then rev_gen
-  else
-    let group = Printf.sprintf "grp-%d" index in
-    oneof
-      [
-        rev_gen;
-        return ("[" ^ group ^ "]", [ ("group-name", str group) ]);
-        return ("[*]", [ ("every-vector", `Bool true) ]);
-      ]
-
 let list_space_gen = one_of [ ""; ""; " "; "\t"; "\n"; "\n  "; " \n\t" ]
 
-type rules = { selections : bool; star : bool }
-
-let rules_of = function
-  | "@cites" -> { selections = true; star = true }
-  | "@verifies" -> { selections = true; star = false }
-  | _ -> { selections = false; star = false }
-
-let hex32_gen index =
-  Gen.map
-    (fun prefix -> prefix ^ Printf.sprintf "%08x" index)
-    (word_gen "0123456789abcdef" (Gen.return 24))
-
-let hex32_ns_gen =
-  Gen.map2 ( ^ )
-    (one_of (chars "abcdef"))
-    (word_gen "0123456789abcdef" (Gen.return 31))
-
-let content_id_gen index =
-  Gen.map2
-    (fun word digits -> word ^ ":" ^ digits)
-    (one_of object_kind_words) (hex32_gen index)
-
-let single_gen rules index =
+let single_gen ~star index =
   let open Gen in
   let* kind = kind_gen
   and* slug = slug_gen index
   and* part = unique_segment index
-  and* content_id = content_id_gen index in
-  let* suffix_text, suffix_values =
-    suffix_gen rules.selections rules.star index
-  in
-  let* form = int_range 0 4 in
+  and* revision = revision_gen star in
+  let* form = int_range 0 3 in
   let* external_part = bool in
   let with_kind name values =
-    ( kind_prefix kind ^ name ^ suffix_text,
-      kind_text_values kind @ values @ suffix_values )
+    ( kind_prefix kind ^ name ^ "@" ^ revision,
+      kind_text_values kind @ values @ [ ("revision", str revision) ] )
   in
   return
     (match form with
@@ -1171,7 +796,7 @@ let single_gen rules index =
           (slug ^ "#" ^ part)
           (slug_values slug @ [ ("part-name", str part) ])
     | 2 -> with_kind ("#" ^ part) [ ("part-name", str part) ]
-    | 3 ->
+    | _ ->
         let id = string_of_int (index + 1) in
         let suffix, part_values =
           if external_part then ("#" ^ part, [ ("part-name", str part) ])
@@ -1180,10 +805,9 @@ let single_gen rules index =
         ( kind_prefix kind ^ "gh/" ^ id ^ suffix,
           kind_text_values kind
           @ [ ("namespace-name", str "gh"); ("id", str id) ]
-          @ part_values )
-    | _ -> (content_id, [ cid content_id ]))
+          @ part_values ))
 
-let scoped_gen rules index =
+let scoped_gen ~star index =
   let open Gen in
   let* kind = kind_gen and* slug = slug_gen index and* with_slug = bool in
   let* count = int_range 1 3
@@ -1194,10 +818,10 @@ let scoped_gen rules index =
     flatten_list
       (List.init count (fun k ->
            let* part = unique_segment (1000 + (index * 10) + k) in
-           let* suffix_text, suffix_values =
-             suffix_gen rules.selections rules.star k
-           in
-           return (part ^ suffix_text, ("part-name", str part) :: suffix_values)))
+           let* revision = revision_gen star in
+           return
+             ( part ^ "@" ^ revision,
+               [ ("part-name", str part); ("revision", str revision) ] )))
   in
   let head = kind_prefix kind ^ if with_slug then slug else "" in
   let prefix =
@@ -1210,16 +834,13 @@ let scoped_gen rules index =
       ^ space 4 ^ "}",
       List.map (fun (_, values) -> prefix @ values) parts )
 
-let element_gen rules index =
+let element_gen ~star index =
   Gen.oneof
     [
       Gen.map
         (fun (text, values) -> (text, [ values ]))
-        (single_gen rules index);
-      Gen.map
-        (fun (text, values) -> (text, values))
-        (single_gen rules index |> Gen.map (fun (t, v) -> (t, [ v ])));
-      scoped_gen rules index;
+        (single_gen ~star index);
+      scoped_gen ~star index;
     ]
 
 let citation_gen =
@@ -1227,7 +848,7 @@ let citation_gen =
   let* word =
     one_of [ "@cites"; "@verifies"; "@refines"; "@satisfies"; "@supersedes" ]
   in
-  let rules = rules_of word in
+  let star = String.equal word "@cites" in
   let* indent = indent_gen and* gap = gap_gen and* shape = int_range 0 2 in
   let* count = int_range 1 4 and* trailing = bool in
   let* spaces = list_size (int_range 8 8) list_space_gen in
@@ -1236,11 +857,11 @@ let citation_gen =
   let* ending = ending_gen description in
   let* target, entries =
     match shape with
-    | 0 -> map (fun (text, values) -> (text, [ values ])) (single_gen rules 0)
-    | 1 -> scoped_gen rules 0
+    | 0 -> map (fun (text, values) -> (text, [ values ])) (single_gen ~star 0)
+    | 1 -> scoped_gen ~star 0
     | _ ->
         let* elements =
-          flatten_list (List.init count (fun k -> element_gen rules k))
+          flatten_list (List.init count (fun k -> element_gen ~star k))
         in
         return
           ( "{" ^ space 0
@@ -1271,7 +892,7 @@ let same read (text, want) =
 
 let read_lines text = `List (line_inputs standard_binding text)
 
-(* @verifies identifiers#{declaration-line=v1, give-line-results=v1, give-values=v1, give-no-other-values=v1}
+(* @verifies identifiers#give-line-results@r1
    Each generated declaration gives the result valid and the exact values of
    its match with no extra values. *)
 let declarations_give_their_values =
@@ -1279,7 +900,7 @@ let declarations_give_their_values =
     ~name:"a declaration made from the grammar gives its values"
     ~print:print_case declaration_gen (same read_lines)
 
-(* @verifies identifiers#{give-line-results=v1, give-values=v1, give-no-other-values=v1}
+(* @verifies identifiers#give-line-results@r1
    Each generated citation gives the result valid and the exact per-entry value
    lists of its citation entries with no extra values. *)
 let citations_give_their_values =
@@ -1299,6 +920,7 @@ let line_token_gen =
       "@supersedes";
       "@extern";
       "@deprecated";
+      "@example";
       "@deferred";
       "@rejected";
       "@finding-class";
@@ -1315,23 +937,18 @@ let line_token_gen =
       ",";
       "#";
       "=";
-      "v1";
+      "r1";
       "a";
       "gh/42";
-      "[g]";
-      "[1]";
-      "[*]";
       ":";
       "req:";
       "atom:";
       "schema:";
-      "task-def:";
-      "object:";
-      "req:0123456789abcdef0123456789abcdef";
-      "task:0123456789abcdef0123456789abcdef";
+      "sinter/";
+      "acme/";
+      "\"";
       "\\";
       "^";
-      "#*";
       "\xc2\xa0";
       "\xef\xbb\xbf";
       "3f2a9c1d";
@@ -1399,30 +1016,26 @@ let tag_texts = function
       inline_description
       :: List.concat_map
            (function
-             | Target.Internal { slug; part_name; suffix; _ } -> (
-                 Option.to_list slug @ Option.to_list part_name
-                 @
-                 match suffix with
-                 | Target.Revision revision -> [ revision ]
-                 | Target.Vector_selection (Target.Group text) -> [ text ]
-                 | Target.Vector_selection Target.Every_vector -> [])
+             | Target.Internal { slug; part_name; revision; _ } ->
+                 revision :: (Option.to_list slug @ Option.to_list part_name)
              | Target.External { namespace_name; id; part_name; _ } ->
-                 namespace_name :: id :: Option.to_list part_name
-             | Target.Content_id id -> [ id ])
+                 namespace_name :: id :: Option.to_list part_name)
            entries
   | Tag_line.Status_tag { inline_description; _ } -> [ inline_description ]
   | Tag_line.Extern { part_name; inline_description; _ } ->
       [ part_name; inline_description ]
   | Tag_line.Ack { slug; subject; hash_prefix } ->
       [ slug; subject; hash_prefix ]
+  | Tag_line.Example { inline_description } -> [ inline_description ]
 
 let line_invariants string =
   let text = text_of string in
   let lines = Lines.of_text text in
+  let indexed = Text.Indexed.of_text text in
   let line_text number =
     match Lines.line lines number with
-    | Some run -> (
-        match Text.sub text run with
+    | Some slice -> (
+        match Text.Indexed.sub indexed slice with
         | Some line -> Text.encode line
         | None -> "")
     | None -> ""
@@ -1478,8 +1091,8 @@ let corrupted source =
            "@";
            "=";
            "#";
-           "[";
-           "]";
+           "\"";
+           "\\";
            "*";
            "\xc3\xa9";
            ":";
@@ -1498,7 +1111,7 @@ let corrupted source =
     in
     if String.is_valid_utf_8 damaged then damaged else text)
 
-(* @verifies identifiers#{give-line-results=v1, give-tag-words=v1, give-no-results-for-non-inputs=v1}
+(* @verifies identifiers#give-line-results@r1
    Every line of a text belongs to exactly one input, continuation lines get no
    result of their own, and every tag line gives its exact tag word. *)
 let lines_make_one_input_each =
@@ -1517,142 +1130,73 @@ let damaged_tag_lines_keep_the_invariants =
     (Gen.oneof [ corrupted declaration_gen; corrupted citation_gen ])
     line_invariants
 
-let candidate_content_id_gen =
-  let open Gen in
-  let* tag =
-    one_of [ "@cites"; "@verifies"; "@refines"; "@satisfies"; "@supersedes" ]
-  and* kind =
-    oneof
-      [
-        one_of object_kind_words;
-        one_of
-          [
-            "object";
-            "Req";
-            "TASK";
-            "task_def";
-            "unknown";
-            "vector";
-            "plan-";
-            "";
-          ];
-      ]
-  and* sep = one_of [ ":"; ":"; ":"; "::"; "/"; "" ]
-  and* len = one_of [ 32; 32; 32; 31; 33; 0; 16 ]
-  and* alphabet =
-    one_of
-      [
-        "0123456789abcdef";
-        "0123456789abcdef";
-        "0123456789abcdefABCDEF";
-        "0123456789abcdefg/:`";
-      ]
-  and* tail = one_of [ ""; ""; ""; "=v1"; "#p"; "[g]" ] in
-  let* digits = word_gen alphabet (return len) in
-  return (tag, kind ^ sep ^ digits ^ tail, tail)
+let binding_name_gen =
+  one_of
+    [
+      "gh";
+      "rfc";
+      "sinter";
+      "a";
+      "z0-9z";
+      "my-tracker";
+      "GH";
+      "my--tracker";
+      "9ns";
+      "a-";
+      "-a";
+      "a_b";
+      "a/b";
+      "";
+      "\xc3\xa9";
+    ]
 
-(* @verifies identifiers#{citation-line=v1, give-line-results=v1, give-values=v1, give-no-other-values=v1}
-   A citation yields `Target.Content_id` when and only when the candidate
-   target matches `content-id`, and yields another valid target only when the
-   target carries a revision or an allowed vector selection. *)
-let content_id_decoder_follows_the_production =
+(* @verifies identifiers#validate-bindings@r1
+   `Binding.make` succeeds if and only if every name matches `namespace-name`
+   and no name appears twice. *)
+let binding_validation_property =
   property ~count:1000
-    ~name:
-      "a citation reads a candidate content id as Content_id when and only \
-       when it matches content-id"
-    ~print:(fun (tag, target, _) -> Printf.sprintf "%s %S" tag target)
-    candidate_content_id_gen
-    (fun (tag, target, tail) ->
-      let line = tag ^ " " ^ target in
-      match Tag_line.read standard_binding (text_of line) with
-      | [
-       {
-         result = Tag_line.Valid (Tag_line.Citation { entries = [ entry ]; _ });
-         _;
-       };
-      ] -> (
-          match entry with
-          | Target.Content_id id ->
-              is_content_id target && String.equal id target
-          | _ ->
-              (not (is_content_id target))
-              && (String.equal tail "=v1"
-                 || String.equal tail "[g]"
-                    && (String.equal tag "@cites"
-                       || String.equal tag "@verifies")))
-      | [ { result = Tag_line.Invalid _; _ } ] -> not (is_content_id target)
-      | _ -> false)
-
-(* @verifies identifiers#{citation-line=v1, give-line-results=v1, give-values=v1}
-   No content id is ever an external target under any binding, even when the
-   binding binds its 32-hex-digit tail and its object kind word as external
-   namespaces. Non-content-id targets with an overlapping kind word and that
-   bound 32-hex-digit head remain external. *)
-let content_ids_are_never_external =
-  let open Gen in
-  let gen =
-    let* tag =
-      one_of [ "@cites"; "@verifies"; "@refines"; "@satisfies"; "@supersedes" ]
-    and* word = one_of object_kind_words
-    and* hex = hex32_ns_gen in
-    return (tag, word, hex)
-  in
-  property ~count:500
-    ~name:"no content id is an external target under any binding"
-    ~print:(fun (tag, word, hex) -> Printf.sprintf "%s %s:%s" tag word hex)
-    gen
-    (fun (tag, word, hex) ->
-      let pairs = [ (hex, "[1-9][0-9]*"); (word, "[1-9][0-9]*") ] in
-      match Binding.make pairs with
-      | Error _ -> false
+    ~name:"Binding.make agrees with namespace-name and uniqueness"
+    ~print:(fun names -> "[" ^ String.concat ", " names ^ "]")
+    (Gen.list_size (Gen.int_range 0 6) binding_name_gen)
+    (fun names ->
+      let all_valid = List.for_all Slug_form.is_namespace_name names in
+      let distinct =
+        List.length (List.sort_uniq String.compare names) = List.length names
+      in
+      match Binding.make names with
       | Ok binding ->
-          let id = word ^ ":" ^ hex in
-          let content_ok =
-            Vectors.equal_json
-              (`List [ cites ~tag [ [ cid id ] ] ])
-              (`List (line_inputs binding (tag ^ " " ^ id)))
-          in
-          let non_content_ok =
-            if not (List.mem word overlapping_kind_words) then true
-            else
-              Vectors.equal_json
-                (`List [ line_invalid "@cites" ])
-                (`List (line_inputs binding ("@cites " ^ id ^ "=v1")))
-              && Vectors.equal_json
-                   (`List [ line_invalid "@cites" ])
-                   (`List (line_inputs binding ("@cites " ^ id ^ "#p=v1")))
-              && Vectors.equal_json
-                   (`List [ line_invalid "@cites" ])
-                   (`List (line_inputs binding ("@cites " ^ id ^ "#{p=v1}")))
-              && Vectors.equal_json
-                   (`List [ cites [ kind word :: ext hex "42" ] ])
-                   (`List (line_inputs binding ("@cites " ^ id ^ "/42")))
-          in
-          content_ok && non_content_ok)
+          all_valid && distinct
+          && List.for_all (Binding.mem binding) names
+          && Binding.names binding = List.sort String.compare names
+      | Error (Binding.Malformed_namespace_name bad) ->
+          (not (Slug_form.is_namespace_name bad)) && List.mem bad names
+      | Error (Binding.Repeated_namespace_name dup) ->
+          List.length (List.filter (String.equal dup) names) >= 2)
 
 let vector_groups =
   [
+    binding_vectors;
     other_line_vectors;
     declaration_vectors;
     citation_vectors;
     status_tag_vectors;
     directive_vectors;
+    example_vectors;
     continuation_line_vectors;
   ]
 
 let tests =
   Vectors.tests "identifiers" vector_groups
   @ [
-      Alcotest.test_case "tag lines give their results and values" `Quick
+      Alcotest.test_case "binding operations" `Quick binding_operations;
+      Alcotest.test_case "each tag line gives its result and its values" `Quick
         line_examples;
-      Alcotest.test_case "citations continue over lines" `Quick
+      Alcotest.test_case "continuation lines join a citation only" `Quick
         continuation_examples;
-      Alcotest.test_case "a continued citation is one input over its lines"
-        `Quick line_ranges_of_continued_citations;
+      Alcotest.test_case "a continued citation spans its lines" `Quick
+        line_ranges_of_continued_citations;
       Alcotest.test_case "the binding decides which targets are external" `Quick
         one_binding_reads_each_text;
-      Alcotest.test_case "content ids follow their grammar and binding rules"
-        `Quick content_ids;
       Alcotest.test_case "the kind words and the Sinter tag words" `Quick words;
       Alcotest.test_case "the custom namespace of a slug" `Quick
         custom_namespaces;
@@ -1661,6 +1205,5 @@ let tests =
       citations_give_their_values;
       lines_make_one_input_each;
       damaged_tag_lines_keep_the_invariants;
-      content_id_decoder_follows_the_production;
-      content_ids_are_never_external;
+      binding_validation_property;
     ]

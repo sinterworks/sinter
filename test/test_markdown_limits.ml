@@ -2,16 +2,9 @@
 (* Copyright 2026 The Sinter Authors *)
 
 open Sinter_text
-open Sinter_paths
-open Sinter_tree
 open Sinter_identifiers
-open Sinter_file_readers
-open Sinter_readings
 open Sinter_markdown_limits
-open Sinter_markdown_tag_texts
-open Sinter_code_tag_texts
-open Sinter_tree_inputs
-open Sinter_tree_items
+open Sinter_inline_citations
 module Gen = QCheck2.Gen
 
 let property ?(count = 500) ~name ~print generator check =
@@ -22,11 +15,6 @@ let text_of string =
   match Text.decode string with
   | Ok text -> text
   | Error _ -> invalid_arg "text_of"
-
-let path_of string =
-  match Path.of_text (text_of string) with
-  | Ok path -> path
-  | Error _ -> invalid_arg "path_of"
 
 let lines_of string = Lines.of_text (text_of string)
 let rep s n = String.concat "" (List.init (max n 0) (fun _ -> s))
@@ -658,6 +646,12 @@ let container_rule_c_cases =
   ]
 
 let check_limit_boundaries () =
+  Alcotest.(check int)
+    "default size limit is 512 KiB" 524_288 Markdown_limits.default.size;
+  Alcotest.(check int)
+    "default bracket depth limit is 5" 5 Markdown_limits.default.brackets;
+  Alcotest.(check int)
+    "default container depth limit is 32" 32 Markdown_limits.default.containers;
   let check_result what expected actual =
     match (expected, actual) with
     | Ok (), Ok _ -> ()
@@ -726,190 +720,6 @@ let check_limit_boundaries () =
         "lines returns the accepted Lines.t" true
         (Markdown_limits.lines text == plain)
   | Error _ -> Alcotest.fail "no_limits accepts plain text"
-
-let read_file_of ~markdown path content =
-  let reader =
-    if markdown then File_readers.Markdown else File_readers.Pack ()
-  in
-  let readers =
-    match File_readers.make [ (reader, [ text_of "**" ]) ] with
-    | Ok r -> r
-    | Error _ -> Alcotest.fail "valid readers"
-  in
-  let tree =
-    match Tree.of_files [ (path_of path, content) ] with
-    | Ok t -> t
-    | Error _ -> Alcotest.fail "valid tree"
-  in
-  match Read_file.read_files readers tree with
-  | [ file ] -> file
-  | _ -> Alcotest.fail "one read file"
-
-let check_stopped what expected_path expected_limit result =
-  match result with
-  | Error (Readable_file.Stopped { path; limit }) ->
-      Alcotest.(check string)
-        (what ^ " path") expected_path
-        (Text.encode (Path.to_text path));
-      Alcotest.(check limit_testable) what expected_limit limit
-  | Ok _ -> Alcotest.failf "%s: expected Stopped, got Ok" what
-  | Error (Readable_file.Cannot_be_read (Readable_file.Not_utf_8 _)) ->
-      Alcotest.failf "%s: expected Stopped, got Not_utf_8" what
-  | Error (Readable_file.Cannot_be_read Readable_file.No_grammar) ->
-      Alcotest.failf "%s: expected Stopped, got No_grammar" what
-  | Error (Readable_file.Cannot_be_read Readable_file.Parse_failure) ->
-      Alcotest.failf "%s: expected Stopped, got Parse_failure" what
-  | Error (Readable_file.Invalid_reading _) ->
-      Alcotest.failf "%s: expected Stopped, got Invalid_reading" what
-
-(* @verifies conformance#report-stops-at-limits=v1
-   Each markdown file whose size, bracket depth, or container depth exceeds its
-   limit stops and reports Readable_file.Stopped with its path and that limit,
-   apart from Cannot_be_read; a file at the limit can be read; invalid UTF-8 is
-   reported before limits; code files are unaffected by markdown limits. *)
-let readable_file_limits_cases () =
-  let pack_called = ref 0 in
-  let fail_pack () _path _text =
-    incr pack_called;
-    Alcotest.fail "pack must not be called for a markdown file"
-  in
-  let limits = { Markdown_limits.size = 20; brackets = 2; containers = 2 } in
-  (match
-     Readable_file.read limits fail_pack
-       (read_file_of ~markdown:true "docs/ok.md" "- - [[a]]\n")
-   with
-  | Ok (Readable_file.Markdown_file text) ->
-      let md = Markdown_file.read text in
-      Alcotest.(check int)
-        "the readable markdown file has 2 list items" 2
-        (List.length (Markdown_file.list_items md))
-  | _ -> Alcotest.fail "file at all three limits must be read");
-  check_stopped "over size" "docs/big.md" Markdown_limits.Size
-    (Readable_file.read limits fail_pack
-       (read_file_of ~markdown:true "docs/big.md" (String.make 21 'a')));
-  check_stopped "over brackets" "docs/brk.md" Markdown_limits.Brackets
-    (Readable_file.read limits fail_pack
-       (read_file_of ~markdown:true "docs/brk.md" "[[[a]]]"));
-  check_stopped "over containers" "docs/ctr.md" Markdown_limits.Containers
-    (Readable_file.read limits fail_pack
-       (read_file_of ~markdown:true "docs/ctr.md" "- - - a\n"));
-  (match
-     Readable_file.read
-       { size = 1; brackets = 0; containers = 0 }
-       fail_pack
-       (read_file_of ~markdown:true "docs/bad.md" "\xff\xff\xff")
-   with
-  | Error (Readable_file.Cannot_be_read (Readable_file.Not_utf_8 _)) -> ()
-  | _ -> Alcotest.fail "invalid UTF-8 must be checked before limits");
-  Alcotest.(check int) "pack was never called for markdown" 0 !pack_called;
-  let hostile_brackets = rep "[" 50 ^ "a" ^ rep "]" 50 in
-  check_stopped "50 nested brackets stop before cmarkit runs"
-    "docs/hostile-brk.md" Markdown_limits.Brackets
-    (Readable_file.read
-       { size = 1024; brackets = 5; containers = 16 }
-       fail_pack
-       (read_file_of ~markdown:true "docs/hostile-brk.md" hostile_brackets));
-  let hostile_lists = rep "- " 20_000 ^ "a\n" in
-  check_stopped "20,000 nested list items stop before cmarkit runs"
-    "docs/hostile-ctr.md" Markdown_limits.Containers
-    (Readable_file.read
-       { size = 100_000; brackets = 5; containers = 16 }
-       fail_pack
-       (read_file_of ~markdown:true "docs/hostile-ctr.md" hostile_lists));
-  let code_content = rep "[" 10 ^ " " ^ rep "- " 10 ^ " // ok\n" in
-  let code_pack () _path _text =
-    incr pack_called;
-    ( { Comment_sigils.line = [ text_of "//" ]; block = []; inner = [] },
-      Reading.Parsed [] )
-  in
-  (match
-     Readable_file.read
-       { size = 5; brackets = 0; containers = 0 }
-       code_pack
-       (read_file_of ~markdown:false "lib/a.rs" code_content)
-   with
-  | Ok (Readable_file.Code_file _) -> ()
-  | _ -> Alcotest.fail "markdown limits must not stop a code file");
-  Alcotest.(check int) "pack was called once for the code file" 1 !pack_called
-
-(* @verifies conformance#report-stops-at-limits=v1
-   @verifies documents#give-declared-items=v1
-   Each markdown file past a limit stops and reports Readable_file.Stopped with
-   its path and that limit, giving no declared items, while every other readable
-   markdown file and code file in the tree is read and gives its declared items. *)
-let stopped_files_do_not_prevent_reading_the_rest_of_the_tree () =
-  let files =
-    [
-      ("docs/a.md", "# Design\n@design d=v1\nGood design.\n");
-      ("docs/too-big.md", "# Big\n@req d#big=v1\n" ^ String.make 120 'x' ^ "\n");
-      ("docs/too-deep-brackets.md", "# Brk\n@req d#brk=v1\n[[[[a]]]]\n");
-      ("docs/too-deep-lists.md", "# Lst\n@req d#lst=v1\n\n- - - - a\n");
-      ("docs/z.md", "# Req\n@req d#ok=v1\nGood requirement.\n");
-      ("lib/s.rs", "// @spec d#s=v1\n// [[[[code]]]]\nfn f() {}\n");
-    ]
-  in
-  let tree =
-    match Tree.of_files (List.map (fun (p, c) -> (path_of p, c)) files) with
-    | Ok t -> t
-    | Error _ -> Alcotest.fail "valid tree"
-  in
-  let readers =
-    match
-      File_readers.make
-        [
-          (File_readers.Markdown, [ text_of "docs/*.md" ]);
-          (File_readers.Pack (), [ text_of "lib/*.rs" ]);
-        ]
-    with
-    | Ok r -> r
-    | Error _ -> Alcotest.fail "valid readers"
-  in
-  let pack () _path _text =
-    ( { Comment_sigils.line = [ text_of "//" ]; block = []; inner = [] },
-      Reading.Parsed
-        [
-          {
-            Reading.run = { Text.from = 0; until = 15 };
-            comment = Some Reading.Tagged;
-            body = None;
-            decoration = false;
-            test = None;
-          };
-        ] )
-  in
-  let limits = { Markdown_limits.size = 80; brackets = 3; containers = 3 } in
-  let read_files = Read_file.read_files readers tree in
-  let stopped = ref [] in
-  let tree_files =
-    List.filter_map
-      (fun file ->
-        let name = Text.encode (Path.to_text (Read_file.path file)) in
-        match Readable_file.read limits pack file with
-        | Ok readable ->
-            Some (Tree_file.make Binding.empty (Read_file.path file) readable)
-        | Error (Readable_file.Stopped { path; limit }) ->
-            stopped := (Text.encode (Path.to_text path), limit) :: !stopped;
-            None
-        | Error _ -> Alcotest.fail ("unexpected error for " ^ name))
-      read_files
-  in
-  Alcotest.(check (list (pair string limit_testable)))
-    "the three stopped files with their limits"
-    [
-      ("docs/too-big.md", Markdown_limits.Size);
-      ("docs/too-deep-brackets.md", Markdown_limits.Brackets);
-      ("docs/too-deep-lists.md", Markdown_limits.Containers);
-    ]
-    (List.rev !stopped);
-  match Declared_items.make tree tree_files with
-  | Error _ -> Alcotest.fail "Declared_items.make failed"
-  | Ok declared ->
-      let names =
-        List.map Declared_items.name (Declared_items.items declared)
-      in
-      Alcotest.(check (list string))
-        "items come only from readable files in the tree" [ "d"; "d#ok"; "d#s" ]
-        names
 
 (* @cites commonmark-reader *)
 let bracket_depth_grows_linearly_and_bounds_memory () =
@@ -988,94 +798,81 @@ let container_depth_grows_linearly_and_bounds_memory () =
     "100,000 nested list markers on one line do not overflow the stack"
     (Some 100_000) long_result
 
-(* @cites commonmark-reader *)
-let stopped_file_costs_at_most_linear_time () =
-  let no_pack () _path _text = Alcotest.fail "no pack for markdown" in
-  let make_file content =
-    read_file_of ~markdown:true "docs/hostile.md" content
+(* @verifies conformance#end-runs-at-limits@r1
+   `Inline_citation.read` enforces `Markdown_limits.check` before calling
+   `cmarkit`, stopping hostile deeply nested brackets, deep containers, and
+   oversized texts in linear time without entering the Markdown parser. *)
+let inline_citation_enforces_markdown_limits () =
+  let check_error what expected actual =
+    match actual with
+    | Error l -> Alcotest.(check limit_testable) what expected l
+    | Ok _ ->
+        Alcotest.failf "%s: expected Error %s, got Ok" what
+          (limit_name expected)
   in
+  let limits = { Markdown_limits.size = 64; brackets = 3; containers = 3 } in
+  let ok_text = text_of "- - [[x](sinter:docs@r1)]\n" in
+  (match Inline_citation.read ~limits Binding.empty ok_text with
+  | Ok [ { result = Inline_citation.Valid { link_text = "x"; _ }; _ } ] -> ()
+  | _ -> Alcotest.fail "text within limits must parse its inline citation");
+  (match Markdown_limits.check limits (Lines.of_text ok_text) with
+  | Ok checked -> (
+      match Inline_citation.read_within_limits Binding.empty checked with
+      | [ { result = Inline_citation.Valid { link_text = "x"; _ }; _ } ] -> ()
+      | _ -> Alcotest.fail "read_within_limits must return the inline citation")
+  | Error _ -> Alcotest.fail "checked text must pass Markdown_limits.check");
+  check_error "oversized text stops with Size" Markdown_limits.Size
+    (Inline_citation.read ~limits Binding.empty (text_of (String.make 65 'a')));
+  check_error "adversarial nested brackets stop fast with Brackets"
+    Markdown_limits.Brackets
+    (Inline_citation.read ~limits:Markdown_limits.default Binding.empty
+       (text_of (rep "[" 50 ^ "a" ^ rep "]" 50 ^ "(sinter:docs@r1)")));
+  check_error "adversarial nested containers stop fast with Containers"
+    Markdown_limits.Containers
+    (Inline_citation.read ~limits:Markdown_limits.default Binding.empty
+       (text_of (rep "- " 100 ^ "[x](sinter:docs@r1)\n")));
   let size_limits = { no_limits with size = 50 } in
   let bracket_limits = { no_limits with brackets = 5 } in
   let container_limits = { no_limits with containers = 16 } in
-  let over_size n = make_file (String.make (100 + n) 'a') in
+  let over_size n = text_of (String.make (100 + n) 'a') in
   let over_brackets n =
-    make_file (rep "[" 30 ^ rep "*_" n ^ "a" ^ rep "_*" n ^ rep "]" 30)
+    text_of (rep "[" 30 ^ rep "*_" n ^ "a" ^ rep "_*" n ^ rep "]" 30)
   in
-  let over_containers n = make_file (rep "- " 100 ^ "a\n" ^ rep "a\n" n) in
-  check_stopped "over_size stops with Size" "docs/hostile.md"
-    Markdown_limits.Size
-    (Readable_file.read size_limits no_pack (over_size 50));
-  check_stopped "over_brackets stops with Brackets" "docs/hostile.md"
-    Markdown_limits.Brackets
-    (Readable_file.read bracket_limits no_pack (over_brackets 50));
-  check_stopped "over_containers stops with Containers" "docs/hostile.md"
-    Markdown_limits.Containers
-    (Readable_file.read container_limits no_pack (over_containers 50));
-  Time_growth.check ~bound:10. ~size:2_000 ~input:over_size (fun file ->
-      Readable_file.read size_limits no_pack file);
-  Time_growth.check ~bound:10. ~size:1_000 ~input:over_brackets (fun file ->
-      Readable_file.read bracket_limits no_pack file);
-  Time_growth.check ~bound:10. ~size:2_000 ~input:over_containers (fun file ->
-      Readable_file.read container_limits no_pack file)
+  let over_containers n = text_of (rep "- " 100 ^ "a\n" ^ rep "a\n" n) in
+  Time_growth.check ~bound:10. ~size:2_000 ~input:over_size (fun t ->
+      Inline_citation.read ~limits:size_limits Binding.empty t);
+  Time_growth.check ~bound:10. ~size:1_000 ~input:over_brackets (fun t ->
+      Inline_citation.read ~limits:bracket_limits Binding.empty t);
+  Time_growth.check ~bound:10. ~size:2_000 ~input:over_containers (fun t ->
+      Inline_citation.read ~limits:container_limits Binding.empty t);
+  Counted_work.check_growth ~margin:2. ~sizes:(1_000, 4_000)
+    ~input:over_brackets (fun t ->
+      Inline_citation.read ~limits:bracket_limits Binding.empty t);
+  Counted_work.check_growth ~margin:2. ~sizes:(1_000, 4_000)
+    ~input:over_containers (fun t ->
+      Inline_citation.read ~limits:container_limits Binding.empty t)
 
-(* @verifies conformance#report-stops-at-limits=v1
-   For generated markdown and code files, valid or invalid UTF-8, and varied
-   limits, Readable_file.read checks UTF-8 first, stops markdown files past a
-   limit with Readable_file.Stopped carrying the file path and the limit that
-   stopped them, never stops code files for markdown limits, and calls the pack
-   only for valid-UTF-8 code files. *)
-let readable_file_read_with_limits_property =
-  let content_gen =
-    Gen.oneof_weighted
-      [
-        (4, utf8_body_gen);
-        (1, Gen.map (fun s -> "\xef\xbb\xbf" ^ s) utf8_body_gen);
-        (1, Gen.oneof_list [ "\xff"; "a\xc3"; "[[[\xff]]]" ]);
-      ]
-  in
-  let md_path_gen = Gen.oneof_list [ "docs/a.md"; "notes/b.md"; "README.md" ] in
-  let limits_gen =
-    Gen.map3
-      (fun size brackets containers ->
-        { Markdown_limits.size; brackets; containers })
-      (Gen.oneof_list [ -1; 0; 3; 10; max_int ])
-      (Gen.oneof_list [ -1; 0; 1; 3; max_int ])
-      (Gen.oneof_list [ -1; 0; 1; 3; max_int ])
-  in
+(* @verifies conformance#end-runs-at-limits@r1
+   For generated Markdown texts and limits, `Inline_citation.read` returns
+   `Error l` whenever `Markdown_limits.check` returns `Error l`, and `Ok links`
+   matching `Inline_citation.read_within_limits` otherwise. *)
+let inline_citation_limit_enforcement_property =
   property ~count:600
-    ~name:"Readable_file.read applies markdown limits as promised"
-    ~print:(fun (markdown, md_path, content, (l : Markdown_limits.t)) ->
-      Printf.sprintf
-        "markdown=%b path=%s size=%d brackets=%d containers=%d content=%S"
-        markdown md_path l.size l.brackets l.containers content)
-    (Gen.quad Gen.bool md_path_gen content_gen limits_gen)
-    (fun (markdown, md_path, content, limits) ->
-      let path = if markdown then md_path else "lib/a.rs" in
-      let rf = read_file_of ~markdown path content in
-      let calls = ref 0 in
-      let pack () _path _text =
-        incr calls;
-        ({ Comment_sigils.line = []; block = []; inner = [] }, Reading.Parsed [])
-      in
-      let outcome = Readable_file.read limits pack rf in
-      match (Text.decode content, markdown, outcome) with
-      | ( Error e,
-          _,
-          Error (Readable_file.Cannot_be_read (Readable_file.Not_utf_8 e')) ) ->
-          e = e' && !calls = 0
-      | Ok text, true, _ -> (
-          !calls = 0
-          &&
-          let lines = Lines.of_text text in
-          match (Markdown_limits.check limits lines, outcome) with
-          | Ok _, Ok (Readable_file.Markdown_file accepted) ->
-              Text.equal
-                (Lines.text (Markdown_limits.lines accepted))
-                (Lines.text lines)
-          | Error l, Error (Readable_file.Stopped { path = p'; limit = l' }) ->
-              l = l' && Text.encode (Path.to_text p') = path
-          | _ -> false)
-      | Ok _, false, Ok (Readable_file.Code_file _) -> !calls = 1
+    ~name:"Inline_citation.read matches Markdown_limits.check on all inputs"
+    ~print:(fun (bom, body, _, (l : Markdown_limits.t)) ->
+      Printf.sprintf "bom=%b size=%d brackets=%d containers=%d body=%S" bom
+        l.size l.brackets l.containers body)
+    check_case_gen
+    (fun (_bom, _body, full, limits) ->
+      let text = text_of full in
+      let lines = Lines.of_text text in
+      match
+        ( Markdown_limits.check limits lines,
+          Inline_citation.read ~limits Binding.empty text )
+      with
+      | Error a, Error b -> a = b
+      | Ok checked, Ok links ->
+          links = Inline_citation.read_within_limits Binding.empty checked
       | _ -> false)
 
 let tests =
@@ -1085,25 +882,18 @@ let tests =
     container_depth_follows_rule_c;
     container_depth_threshold_property;
     check_follows_its_promise;
-    readable_file_read_with_limits_property;
+    inline_citation_limit_enforcement_property;
     Alcotest.test_case "check enforces limit boundaries, BOM, and priority"
       `Quick check_limit_boundaries;
-    Alcotest.test_case
-      "readable files enforce limits and report the path and limit that \
-       stopped them"
-      `Quick readable_file_limits_cases;
-    Alcotest.test_case
-      "stopped markdown files report their stops while the rest of the tree is \
-       read"
-      `Quick stopped_files_do_not_prevent_reading_the_rest_of_the_tree;
     Alcotest.test_case
       "bracket_depth is linear in length and bounds memory past the limit"
       `Quick bracket_depth_grows_linearly_and_bounds_memory;
     Alcotest.test_case
       "container_depth is linear in length and bounds memory past the limit"
       `Quick container_depth_grows_linearly_and_bounds_memory;
-    Alcotest.test_case "a stopped file costs at most linear time" `Quick
-      stopped_file_costs_at_most_linear_time;
+    Alcotest.test_case
+      "Inline_citation.read enforces Markdown_limits before cmarkit runs" `Quick
+      inline_citation_enforces_markdown_limits;
   ]
   @ List.map
       (fun (name, text, expected) ->
