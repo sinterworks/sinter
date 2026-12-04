@@ -6,6 +6,7 @@
 @cites canonical-objects
 @cites bare-core-names
 @cites two-tree-checks
+@cites fail-fast-runs
 All seven declared-item tag words stay with top-level `@spec` scoping; `@example` blocks stay canonical objects; unattached code `@satisfies` comments stay valid; and core finding classes drop or merge overlapping classes.
 
 ## Context
@@ -41,8 +42,11 @@ Object store (`docs/designs/object-store.md`), Approval
   1. `typo-tag` stays separate from `parse-error` so unreadable files
      and tag-typo hints keep separate gate tiers.
   2. `wrong-source` and `wrong-kind` merge into `invalid-edge`.
-  3. `invalid-object-file` and `invalid-store-entry` merge into
-     `invalid-store-file`.
+  3. `invalid-object-file` and `invalid-store-entry` leave routine
+     finding classes: an invalid `.sinter/objects/` file or disallowed
+     committed store entry ends the run as an invalid input under
+     `fail-fast-runs`, while full-store diagnostics move to
+     `sinter doctor`.
   4. `withdrawn-store-file`, `deleted-decision` (in `lifecycle`), and
      `unapproved-req` (in `approval`) stay.
   5. `non-latest-target` is dropped.
@@ -63,10 +67,12 @@ Object store (`docs/designs/object-store.md`), Approval
 - **Keep `wrong-source` and `wrong-kind` separate.** Not chosen: both
   report a citation edge that violates the ontology edge matrix, and the
   finding message states which endpoint failed.
-- **Keep `invalid-object-file` and `invalid-store-entry` separate.** Not
-  chosen: both report a malformed store file in `.sinter/objects/` or a
-  disallowed commit or working-tree entry at a guarded `.sinter/` path
-  that invalidates the tree's object store.
+- **Keep `invalid-object-file`, `invalid-store-entry`, or a combined
+  `invalid-store-file` finding class in routine runs.** Not chosen: a
+  broken store file or disallowed committed store entry invalidates
+  every object-store check, so ending the run cleanly (`fail-fast-runs`)
+  removes store-withholding cascades across downstream designs while
+  full-store diagnostics live in `sinter doctor`.
 - **Drop `withdrawn-store-file`.** Not chosen: keeping
   `withdrawn-store-file` catches a branch that re-introduces a record
   that a counting void already withdrew.

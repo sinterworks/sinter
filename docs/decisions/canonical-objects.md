@@ -7,7 +7,9 @@
 @cites store-files
 @cites sha256
 @cites core-tag-and-finding-set
-Declared items, example blocks, durable records, and computed identity objects each have one canonical byte sequence and one SHA-256 content hash; every semantic result is defined over canonical objects; a program that could not read a file gives no result that needs it and writes nothing durable; and a program that reaches a limit of its own ends that run.
+@cites fail-fast-runs
+@cites git-versions
+Declared items, example blocks, durable records, and computed identity objects each have one canonical byte sequence and one SHA-256 content hash; every semantic result is defined over canonical objects; a program that could not read a needed file ends that run and writes nothing durable; and a program that reaches a limit of its own ends that run.
 
 ## Context
 
@@ -52,16 +54,22 @@ from the designs in `docs/designs/`, chiefly Conformance
   No kind is called `object`.
 - **Read errors.** A refused permission, an input or output error, or a
   system that offers no operation that keeps the program's safety
-  obligations makes the unread content a missing part. In a run that
-  could not read a file, a program writes nothing durable.
+  obligations makes the unread content a missing part. When a run cannot
+  read needed content, the program ends the run (`fail-fast-runs`),
+  reports the missing part, returns no other result of that run, and
+  writes nothing durable.
 - **Limits.** When a program reaches a limit of its own, it ends that
   run, reports where it reached the limit as far as it can, gives no
   other result of that run, and writes nothing durable after it reaches
   that limit. Code from an input, such as the grammar of a language
   pack, that a program ends at its own bound on time, steps, or call
   depth counts as code that never ends, which is a fault of the input.
-- **Fetches.** A check fetches no ref and calls no host, but git may
-  fetch the objects that a partial clone left out.
+- **Fetches.** A check fetches no ref, fetches no object, and calls no
+  host. When a local repository (such as a partial or shallow clone)
+  lacks a git object that a result needs, the absent object is a missing
+  part under `conformance#report-missing-parts`: the program ends the
+  run and reports the missing part so the user can fetch the missing
+  repository contents with git and rerun Sinter.
 - **Acknowledgments.** In v0.1, only the findings `retired` and
   `retired-form` take an acknowledgment, and only when the cited item
   has no successor.
@@ -96,8 +104,12 @@ from the designs in `docs/designs/`, chiefly Conformance
   would not conform when one mounted file system rejects a call.
 - **Best-effort results at a limit.** Not chosen: partial-result rules
   grow complex, and ending the run gives the same safety.
-- **No fetch at all during a check.** Not chosen: it bans ordinary
-  behavior of git.
+- **Permit lazy object fetches during a check in a partial clone.** Not
+  chosen: lazy fetches trigger repository-configured transport and
+  credential helpers during a read, whereas running offline with lazy
+  fetches disabled (`git-versions`) avoids remote code execution and
+  lets the user fetch missing objects explicitly with git before
+  rerunning Sinter.
 - **No acknowledgments in v0.1.** Not chosen: a tag whose only effect is
   a failure is a trap.
 - **`every-part` and `outcome` as members of edges.** Not chosen: no use
@@ -107,7 +119,8 @@ from the designs in `docs/designs/`, chiefly Conformance
 
 A new revision label, a pin update, or a new `supersedes` edge creates a
 new canonical object with a new content id that needs its own approval.
-Each design states which results need which files, so that a missing
-part holds back only those results. Downstream plugins and scripts can
-read declared items, example blocks, and durable records through one
-canonical JSON representation without re-parsing Markdown or code.
+A read error on needed content or an absent git object in a partial or
+shallow clone ends the run cleanly without partial results or durable
+writes. Downstream plugins and scripts can read declared items, example
+blocks, and durable records through one canonical JSON representation
+without re-parsing Markdown or code.

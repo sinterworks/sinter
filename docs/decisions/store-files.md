@@ -6,9 +6,9 @@
 @supersedes ledger-layout v1
 @cites json-handling
 @cites two-tree-checks
-@cites core-tag-and-finding-set
+@cites fail-fast-runs
 @cites uniform-item-approval
-Each durable object lives in `.sinter/objects/` as one fixed file holding its canonical JSON object bytes at a path derived from its content hash; `.sinter/objects/` holds durable core records and namespaced extension records only, leaving top-level `.sinter/` clean for `.sinter/local/` and future sibling layout; and any invalid store file, any non-directory or directory holding `.git` at `.sinter`, `.sinter/objects`, or `.sinter/local`, or any symbolic link, submodule, file of another kind, directory holding `.git`, or non-UTF-8 name inside `.sinter/objects/` holds back every result over the objects of its tree.
+Each durable object lives in `.sinter/objects/` as one fixed file holding its canonical JSON object bytes at a path derived from its content hash; `.sinter/objects/` holds durable core records and namespaced extension records only, leaving top-level `.sinter/` clean for `.sinter/local/` and future sibling layout; and any invalid store file inside `.sinter/objects/`, any committed non-tree entry at `.sinter` or `.sinter/objects`, or any committed symbolic link or submodule inside `.sinter/objects/` makes the object store an invalid input that ends the run under `fail-fast-runs`.
 
 ## Context
 
@@ -55,34 +55,33 @@ Ontology (`ontology.md`).
   a non-canonical JSON object matching its path hash) with integer `v`
   greater than 1 counts as a newer object file and asks for a newer
   program.
-- **Scoped object store and guarded paths.** Only files inside
+- **Scoped object store and fail-fast validation.** Only files inside
   `.sinter/objects/` count as store files; files inside `.sinter/local/`
   and other sibling files or folders under `.sinter/` stay outside the
   object store so future Sinter features and plugins remain
-  forward-compatible. The four guarded paths are `.sinter`,
-  `.sinter/objects`, `.sinter/local`, and any path inside
-  `.sinter/objects/`. The class `invalid-store-file`
-  (`core-tag-and-finding-set`) reports each of these cases and holds
-  back every result over the objects of that tree, commit, or working
-  tree:
-  - any store file inside `.sinter/objects/` that is not a valid object
-    file;
-  - any non-directory entry (regular file, symbolic link, submodule, or
-    file of another kind such as a FIFO) or working-tree directory
-    holding `.git` at `.sinter`, `.sinter/objects`, or `.sinter/local`;
-    and
-  - any symbolic link, submodule, file of another kind (such as a FIFO),
-    working-tree directory holding `.git`, or non-UTF-8 entry name
-    inside `.sinter/objects/`.
+  forward-compatible. A tree's object store is invalid—ending the run
+  under `conformance#reject-invalid-inputs` (`fail-fast-runs`) with a
+  report naming at least one failing store path or disallowed git tree
+  entry—when any of these holds:
+  - any store file inside `.sinter/objects/` is not a valid object file
+    (stating that a newer release is required when the identified file
+    is a newer core object file);
+  - in a commit, `.sinter` or `.sinter/objects` is not a git tree entry
+    (mode `40000`); or
+  - in a commit, an entry inside `.sinter/objects/` is a symbolic link
+    (mode `120000`) or a submodule (mode `160000`).
   An executable regular file mode inside `.sinter/objects/` is accepted,
-  and plain empty directories inside `.sinter/objects/` produce no
-  finding.
-- **Store checks in Object store.** Object store holds these store
-  checks: `invalid-store-file`, `altered-store-file`,
-  `withdrawn-store-file`, `unaccepted-statement`, `statement-conflict`,
-  and the notice of uncommitted store changes (comparing working-tree
-  and head-commit `.sinter/objects/` store-file sets symmetrically,
-  including deleted committed store files). Base-comparison store checks
+  and plain empty directories inside `.sinter/objects/` are ignored.
+  Deep working-tree hygiene sweeps (`.sinter/local`, nested `.git`
+  directories, FIFOs, and non-UTF-8 entry names) and full-store
+  enumeration of broken files belong in `sinter doctor` on the roadmap,
+  not in routine checks.
+- **Store checks in Object store.** Object store holds these routine
+  store checks: `altered-store-file`, `withdrawn-store-file`,
+  `unaccepted-statement`, `statement-conflict`, and the notice of
+  uncommitted store changes (comparing working-tree and head-commit
+  `.sinter/objects/` store-file sets symmetrically, including deleted
+  committed store files). Base-comparison store checks
   (`altered-store-file` and `withdrawn-store-file`) use the shared
   `base-comparison` term in Changes; in two-tree mode, when
   `base-comparison` leaves the base tree missing (for example, when a
@@ -93,11 +92,10 @@ Ontology (`ontology.md`).
   on the head tree alone.
 - **Writes.** A write of bytes that are already in place succeeds and
   changes nothing. At `.sinter`, `.sinter/objects`, or the two-hex-digit
-  subdirectory, a regular file, a symbolic link, a file of another kind,
-  or a directory holding `.git` in the way changes nothing and gives a
-  report. At the object path, other bytes, a symbolic link, a folder, or
-  a file of another kind in the way also changes nothing and gives a
-  report.
+  subdirectory, a regular file, a symbolic link, or a file of another
+  kind in the way changes nothing and gives a report. At the object
+  path, other bytes, a symbolic link, a folder, or a file of another
+  kind in the way also changes nothing and gives a report.
 - **Safety.** A write or a deletion of a file in `.sinter/`
   (`.sinter/objects/`, `.sinter/local/`, and any sibling path included)
   changes nothing outside `.sinter/`, apart from creating `.sinter` when
@@ -117,23 +115,20 @@ Ontology (`ontology.md`).
 - **Object files directly under `.sinter/<2hex>/`, or rejecting every
   unknown top-level `.sinter/` file inside Object store.** Not chosen:
   putting 256 hash-fanout folders directly under `.sinter/` clutters the
-  top level, and rejecting sibling top-level `.sinter/` folders as
-  `invalid-store-file` would break forward compatibility when future
-  Sinter versions or plugins add top-level directories under `.sinter/`.
-- **Report entry findings only in git commits.** Not chosen: local
-  working-tree checks should catch non-directories at guarded roots,
-  symbolic links, FIFOs, nested `.git` directories, and non-UTF-8 names
-  before commit so working-tree results stay consistent with commit
-  checks.
+  top level, and rejecting sibling top-level `.sinter/` folders would
+  break forward compatibility when future Sinter versions or plugins add
+  top-level directories under `.sinter/`.
+- **Keep continuing `invalid-store-file` findings and deep working-tree
+  hygiene sweeps in routine checks.** Not chosen: routine runs fail fast
+  on broken `.sinter/objects/` files and committed store-entry hazards
+  (`fail-fast-runs`) without withholding cascades across downstream
+  designs, while working-tree hygiene sweeps (`.sinter/local`, nested
+  `.git`, FIFOs, non-UTF-8 names) and full-store diagnostics move to
+  `sinter doctor`.
 - **Report uncommitted store notices only on added or modified files.**
   Not chosen: a deleted committed store file is an uncommitted change
   that alters the object store at the next commit and needs the same
   notice before commit.
-- **Accept regular files at `.sinter`, `.sinter/objects`, or
-  `.sinter/local`.** Not chosen: a regular file at any of those three
-  fixed directory roots blocks every write to the object store or local
-  directory, so letting checks pass silently would hide a broken store
-  layout.
 - **A file name with 30 digits, or with the kind word.** Not chosen: the
   full 32 digits fit the form of a content id, so a search for those
   digits finds the file, and omitting the kind word keeps every object
@@ -162,15 +157,15 @@ Ontology (`ontology.md`).
 
 ## Consequences
 
-One bad file inside `.sinter/objects/`, any non-directory or directory
-holding `.git` at `.sinter`, `.sinter/objects`, or `.sinter/local`, or
-any symbolic link, submodule, file of another kind, directory holding
-`.git`, or non-UTF-8 entry name inside `.sinter/objects/`, holds back
-every object-based check on that tree, commit, or working tree until a
-person fixes or removes that file or entry. No program repairs a broken
-store file in place. Top-level `.sinter/` stays clean and
-forward-compatible alongside `.sinter/objects/` and `.sinter/local/`.
-Extensions can write durable namespaced records into `.sinter/objects/`
-under one shared content-addressed layout without altering core store
-validation. A program that keeps a cache in `.sinter/local/` cannot
-update that cache in a run that could not read a file.
+One bad file inside `.sinter/objects/`, any committed non-tree entry at
+`.sinter` or `.sinter/objects`, or any committed symbolic link or
+submodule inside `.sinter/objects/` ends the routine run cleanly under
+`fail-fast-runs` until a person fixes or removes that file or entry, so
+downstream designs carry no rule for an invalid object store. Deep
+working-tree hygiene sweeps belong in `sinter doctor`. No program
+repairs a broken store file in place. Top-level `.sinter/` stays clean
+and forward-compatible alongside `.sinter/objects/` and `.sinter/local/`. Extensions can write durable namespaced records into
+`.sinter/objects/` under one shared content-addressed layout without
+altering core store validation. A program that keeps a cache in
+`.sinter/local/` cannot update that cache in a run that could not read a
+file.

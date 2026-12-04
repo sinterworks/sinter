@@ -43,9 +43,8 @@ Ontology (`ontology.md`), Object store (`object-store.md`), Approval
 - **No log branch and no post-merge job.** v0.1 drops the `sinter-log`
   branch, kept object copies, `kept-object-set`, `pin-cycle`,
   `ambiguous-pin`, and the post-merge job. Pinned text citations encode
-  locally as deterministic `pin:` computed identity objects holding the
-  cited name, the cited label, and (when `T` holds one declared item of
-  that name) the cited item's resolved kind.
+  locally as deterministic `pin:` computed identity objects holding only
+  the cited name and the cited label, with no whole-tree lookup.
 - **No default-branch merge history or log-branch refs in routine
   checks.** Approval drops `merged-content`,
   `incomplete-first-parent-line`, and merge-history lattices: a declared
@@ -71,9 +70,10 @@ Ontology (`ontology.md`), Object store (`object-store.md`), Approval
   defined over canonical objects read from repository files and
   Interchange streams.
 - **Folded store checks.** Surviving `.sinter/objects/` store checks
-  (`invalid-store-file`, `altered-store-file`, `withdrawn-store-file`,
-  `unaccepted-statement`, `statement-conflict`, and the notice of
-  uncommitted store changes) live in Object store (`object-store.md`),
+  (`altered-store-file`, `withdrawn-store-file`, `unaccepted-statement`,
+  `statement-conflict`, and the notice of uncommitted store changes)
+  live in Object store (`object-store.md`), invalid store files and
+  disallowed committed store entries end runs under `fail-fast-runs`,
   and the separate Ledger design retires.
 - **Unified base comparison and fail-fast missing base.** All four
   surviving base-comparison checks (`needs-revision`,
@@ -96,15 +96,14 @@ Ontology (`ontology.md`), Object store (`object-store.md`), Approval
   repository would configure a second branch, a post-merge job, and a
   host adapter before using core traceability checks.
 - **Keep `sinter-log` without `work.md` to resolve pinned revisions and
-  `reused-label` across history.** Not chosen: local `pin:` keys
-  detect kind changes and `needs-revision` on the cited item reports an
-  unbumped edit across two trees without a separate branch, while
-  `reused-label` fits an explicit history audit better than a routine
-  check.
-- **Keep `pin:` keys with `(name, label)` alone, without the cited
-  item's resolved kind.** Not chosen: changing a cited item's kind while
-  keeping its name and label would leave the citing item's hash
-  unchanged.
+  `reused-label` across history.** Not chosen: `needs-revision` on the
+  cited item reports an unbumped edit or kind change across two trees
+  without a separate branch, while `reused-label` fits an explicit
+  history audit better than a routine check.
+- **Include the cited item's resolved kind (`target-kind`) on `pin:`
+  objects.** Not chosen: whole-tree lookup changes an unedited citing
+  item's content hash whenever a forward pin resolves or a duplicate
+  target appears elsewhere in the repository.
 - **Keep `.sinter/` declared-item storage and sidecar identity files.**
   Not chosen: text files already hold every declared item in v0.1, and
   sidecar identity files add store-closure rules and failure modes for
@@ -135,11 +134,14 @@ on the cited item without invalidating a citing item's hash or approval;
 routine checks do not detect reuse of older revision labels across
 history; and declared items whose kinds lie outside `approval-kinds`
 count as approved directly in `T` rather than waiting for a merge to the
-default branch. Because local `pin:` keys carry the resolved kind from
-`T`, resolving a forward pin or creating or removing a duplicate target
-changes the pin's canonical hash and asks the citing item for a
-revision. Repositories that want task and plan tracking wait for the
-future `sinter-work` extension, which can store its own namespaced
+default branch. Because local `pin:` keys depend only on `(name, label)`,
+an unedited citing item keeps a stable canonical hash when a forward pin
+resolves, a duplicate target appears, or a cited item changes kind: a
+resolved forward pin clears its `dangling` finding, a duplicate target
+triggers `duplicate` and `suspect`, and a kind change triggers
+`needs-revision` on the cited item. Repositories that want task and plan
+tracking wait for the future `sinter-work` extension, which can store
+its own namespaced
 records in `.sinter/objects/`. The commit-trailer rules of `commit-messages`,
 `plans-span-branches`, `manifest-questions`, and `CONTRIBUTING.md` stay
 in force for this repository until the post-design migration updates the

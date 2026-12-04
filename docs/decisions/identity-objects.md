@@ -30,11 +30,11 @@ tracking moves to the `vectors` plugin (`builtin-streaming-plugins`).
 - **Three computed identity objects.** A declared-item name (`name`),
   an external item (`ext`), and a pinned citation (`pin`) are each a
   computed identity object whose content follows deterministically from
-  its key. Every pinned text citation encodes locally as a `pin` object
-  holding the cited `name`, the cited `label`, and—when head tree `T`
-  holds exactly one declared item of that `name`—`target-kind` equal to
-  that item's kind. No `void` withdraws an identity object, and
-  `.sinter/objects/` stores no sidecar identity files.
+  its key. Every pinned text citation encodes locally as a fixed `pin`
+  object holding only the cited `name` and the cited `label` (with no
+  `target-kind` and no whole-tree lookup). No `void` withdraws an
+  identity object, and `.sinter/objects/` stores no sidecar identity
+  files.
 - **Specifications hold `items` by `name`.** As a consequence of
   per-item approval (`uniform-item-approval`), a `spec`'s `items` edges
   target the `name` computed identity objects of its held declared
@@ -79,8 +79,12 @@ tracking moves to the `vectors` plugin (`builtin-streaming-plugins`).
   breaks forward citations.
 - **Exact content-id pins resolved via a log branch instead of local
   `pin` objects.** Not chosen under record `two-tree-checks`: local
-  `pin` objects with `target-kind` work across two trees with no log
-  branch, no `pin-cycle`, and no `ambiguous-pin`.
+  `pin` objects work across two trees with no log branch, no
+  `pin-cycle`, and no `ambiguous-pin`.
+- **Include optional `target-kind` on `pin` objects from a whole-tree
+  lookup.** Not chosen: looking up the cited item's kind in `T` couples
+  an unedited citing item's canonical hash to edits, forward-pin
+  resolutions, and duplicate targets elsewhere in the repository.
 - **Keep `vector-set`, `vector-group`, `vector-group-def`, and work
   item kinds in the Ontology.** Not chosen under records
   `two-tree-checks` and `builtin-streaming-plugins`.

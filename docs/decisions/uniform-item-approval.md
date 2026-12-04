@@ -5,6 +5,8 @@
 @decision uniform-item-approval
 @cites judgments-by-edges
 @cites two-tree-checks
+@cites store-files
+@cites fail-fast-runs
 Every declared item is its own subject of approval; a `design` or `spec` counts as approved only when both the container itself and every declared item held inside it are approved; `unapproved-req` checks both the cited item and its enclosing specification; core records forbid `agent` and drop `about`; and `void` copies only `revises` edges.
 
 ## Context
@@ -57,9 +59,9 @@ chiefly the Ontology (`ontology.md`), Object store
   refuse to write `approval`, `decline`, or `void` records on behalf of
   an agent (`write-no-agent-statements`). The Ontology forbids the
   `agent` member on `approval`, `decline`, and `void` rows so any
-  committed core record carrying `agent` fails store validation
-  (`invalid-store-file`) and never counts, replacing the separate
-  `agent-writer` class.
+  committed core record carrying `agent` makes the object store invalid,
+  which ends the run (`store-files`, `fail-fast-runs`), replacing the
+  separate `agent-writer` class.
 
 ## Alternatives considered
 

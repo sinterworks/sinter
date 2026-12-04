@@ -135,19 +135,34 @@
     the repository trusts, and a judgment without a valid signature
     counts for nothing.
   - It needs the designs Object store and Approval.
+- **`sinter doctor` (repository and `.sinter/` diagnostics)** — an
+  explicit diagnostic command for deep `.sinter/` and working-tree
+  hygiene checks that routine `sinter check` does not run: checking
+  `.sinter/local`, nested `.git` directories, FIFOs and other
+  non-regular entries, non-UTF-8 entry names, `core.precomposeUnicode`
+  path normalization, and full-store enumeration of broken
+  `.sinter/objects/` files. Not designed.
+- **Deferred v0.1 computations** — computations and query captures that
+  v0.1 leaves out because no v0.1 feature reads them, to add only
+  alongside a consuming feature: `changes#diffs` (git commit diff
+  inspection), `documents#code-hash` (normalized definition body hashing
+  for `code-drift`), `object-store#keep-tracker-data-out` (with future
+  issue-tracker import), and `packs` definition `name`/`body` and
+  `test-label` capture extraction. Not designed.
 - **A security design** — a layered design of its own that states what
   Sinter defends against, and the guarantees that follow from that.
   Today the layered design Changes, which reads git repositories, holds
-  one such guarantee as a rule of intent: Sinter runs no program or
-  command that a git repository supplies, and a transfer to or from a
-  remote runs only as the person set it up outside the repository. Not
-  designed.
-  - The cases that this rule leaves open: programs that the search path
-    finds; settings files that the settings of a repository include;
-    programs inside a working tree, also Sinter itself when it runs
-    from its own checkout; reading the refs of a remote without a
-    fetch; a fetch from an address that is not a remote; and ssh
-    options in the host part of an address.
+  its black-box safety obligations: during a repository read, Sinter
+  runs no hook, repository executable or loadable, or program configured
+  by an accessed repository, performs no fetch or other remote transfer,
+  writes no working-tree file, changes no git ref, and follows no
+  working-tree symbolic link when reading tree files. Not designed.
+  - The cases that these obligations leave open: programs that the
+    search path finds; settings files outside an accessed repository
+    that user or system configuration includes; programs inside a
+    working tree, also Sinter itself when it runs from its own checkout;
+    and future commands that perform explicit network fetches (such as
+    pack fetching).
   - The design can also hold the other guarantees of that kind, such as
     the confinement of grammar code in language packs and the
     confirmation of judgments (see "Signed judgments").
@@ -440,12 +455,16 @@
   Measurements of real sessions will decide; the metrics of the
   ledger (design notes section 6.4) will show the answer as fewer
   violations in each turn report. Not designed.
-- **Pack distribution** — a fast-follow after v0.1: a packs repository
-  that publishes each language pack with its hash, `sinter pack add`,
-  the lock file `sinter.lock`, a user cache, and the check of each
-  archive. In v0.1, only the markdown pack is built in, and the pack of
-  every other language comes from a local folder for that language,
-  which the project's settings name (record `local-pack-folders`).
+- **Pack distribution and `sinter pack verify`** — a fast-follow after
+  v0.1: a packs repository that publishes each language pack with its
+  hash, `sinter pack add`, `sinter pack verify` (carrying the whole-pack
+  verification checks that routine `sinter check` does not run:
+  `well-named-pack`, `pack-hash`, `licenses/` directory checks, and
+  eager compilation of all declared grammars), the lock file
+  `sinter.lock`, a user cache, and the check of each archive. In v0.1,
+  only the markdown pack is built in, and the pack of every other
+  language comes from a local folder for that language, which the
+  project's settings name (record `local-pack-folders`).
 - **`sinter-packs` repository** — the language packs, in the
   repository `sinterworks/sinter-packs`, with the licenses that
   `docs/licensing-setup.md` describes.
@@ -638,10 +657,9 @@
     or a group (`spec/packs.md` section 6.4). The docstring of a
     module needs a target of a new kind, because a file is not an
     attachment target.
-  - `spec/vocabulary.md` section 6.2: the code hash of a definition is
-    taken over its body, and the section says that a body contains no
-    comment sigils and no tag lines. A docstring with tag lines would
-    break that statement.
+  - If `documents#code-hash` returns in a future revision, a docstring
+    with tag lines would also interact with how definition body hashing
+    strips comment sigils and tag lines.
   - `spec/packs.md` section 2.5: the kind of the new release. A minor
     release changes no extent hash (`spec/vocabulary.md` section 6.1).
     The extent of a block of tag lines (`spec/vocabulary.md` sections

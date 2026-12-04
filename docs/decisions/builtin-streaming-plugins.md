@@ -68,12 +68,12 @@ Conformance test vectors (`vectors.md`).
 - **Remove narrow WebAssembly runner adapters (`packs#adapters`).**
   `packs.md` removes `@spec adapters`, `[runner]` tables, and the
   `packs#test-name` citation of `packs#test-runner`, while keeping
-  `packs#parsing` (`tests.scm`, `test-node`, `test-name`, `test-label`).
+  `packs#parsing` (`tests.scm`, `test-node`, `test-name`).
   `documents.md` emits full test metadata (name pieces with placeholder
-  flags, suite-or-case kind, labels, and spans) on the test stream so
-  `junit` matches parameterized tests using configured `runner-profiles`
-  without runner adapters. Non-JUnit runner plugins wait for the general
-  streaming WebAssembly plugin adapter on the roadmap.
+  flags and spans) on the test stream so `junit` matches parameterized
+  tests using configured `runner-profiles` without runner adapters.
+  Non-JUnit runner plugins wait for the general streaming WebAssembly
+  plugin adapter on the roadmap.
 - **Move vector graph tracking to `vectors` and keep the file format.**
   `identifiers`, `ontology`, `documents`, `revisions`, and `lifecycle`
   remove `vector-selection` (`owner[group]` syntax), `vector-set`,
