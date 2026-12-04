@@ -2,13 +2,13 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Write the findings as SARIF at a gate, for code scanning
-@decision sarif-output
+@decision sarif-output v2
 @cites output-forms
 @cites exit-codes-by-gate
 @cites related-places
-@cites structured-fixes
+@cites defer-auto-fixers
 @cites json-handling
-`sinter check -o sarif` writes the findings of one gate as one SARIF 2.1.0 run, with a rule and a sentence for each finding class and the finding id as a fingerprint of its own.
+`sinter check -o sarif` writes the findings of one gate as one SARIF 2.1.0 run, with a rule and a sentence for each finding class, the finding id as a fingerprint of its own, and no SARIF `fixes` array in v0.1.
 
 ## Context
 
@@ -72,7 +72,9 @@ structured fixes and the related places existed.
 ## Consequences
 
 CI uploads one file and gets an alert for each finding, with its
-place, its related places, and its fixes. An edit of the text after a
+place and its related places. Under record `defer-auto-fixers`, v0.1
+omits SARIF `fixes` until `sinter patch` returns structured edit sets
+additively. An edit of the text after a
 tag line can close an alert and open a new one, because GitHub
 matches by its own hash. Each branch that adds a finding class adds
 its sentence. A renamed class closes its alerts and opens new ones.
