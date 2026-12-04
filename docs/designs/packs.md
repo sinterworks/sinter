@@ -9,15 +9,15 @@
     tree-sitter/language-format, tree-sitter/abi-versions,
     tree-sitter/query-language, wasm-core/2.0, ecma/262-2025,
 }
-A language pack supplies the descriptor, directory layout, compiled tree-sitter grammars, and query files that a conforming program uses to validate packs and parse source files.
+A language pack supplies the descriptor, compiled tree-sitter grammars, and query files that a conforming program uses to validate packs and parse source files.
 
 Each pack is a directory tree that holds the files supporting one
-programming language: a TOML descriptor in `pack.toml`, license texts,
-compiled WebAssembly tree-sitter grammars, and tree-sitter query files
-for comments, definitions, and tests. File listings and SHA-256 pack
-hashes identify a pack's content. Parsing selects a file's grammar from
-the descriptor, builds a parse tree, and runs the grammar's queries to
-extract comments, definitions, decorations, and tests.
+programming language: a TOML descriptor in `pack.toml`, compiled
+WebAssembly tree-sitter grammars, and tree-sitter query files for
+comments, definitions, and tests. A program reads `pack.toml` and loads
+only the grammars that parsed files match, building parse trees and
+running queries to extract comments, definitions, decorations, and
+tests.
 
 ## Definitions
 
@@ -29,6 +29,13 @@ extract comments, definitions, decorations, and tests.
 A **WebAssembly module** is a `byte-sequence` that is a module in the
 binary format of the WebAssembly Core Specification 2.0 and is valid
 under that specification.
+
+### Pack
+
+@term pack@r1
+@cites files#directory-tree@r1
+
+A **pack** is a `directory-tree`.
 
 ## Descriptor
 
@@ -278,7 +285,7 @@ otherwise.
 
 The file
 [`packs.descriptor.test-vectors.jsonl`](packs.descriptor.test-vectors.jsonl)
-holds the test vectors of `descriptor`. Neither group uses `needs`.
+holds the test vectors of `descriptor`.
 
 #### Descriptor vectors
 
@@ -374,327 +381,18 @@ this table.
 {"form":"#file-grammar-vector@r1","group":"file-grammars","input":{"descriptor":"73696e7465722d73706563203d2022312e30220a6e616d65203d202278220a76657273696f6e203d2022302e312e30220a6c6963656e7365203d20224d4954220a6e616d652d736570617261746f72203d20222e220a5b636f6d6d656e74735d0a5b5b6772616d6d61725d5d0a6e616d65203d202278220a736861323536203d202230303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030220a6c6963656e7365203d20224d4954220a6e616d6573203d205b22612a61225d0a","path":"a"},"note":"the characters before and after * do not overlap","values":{}}
 ```
 
-## Pack files
-
-@spec pack-files@r1
-
-A pack is a directory tree that holds the files that support one
-programming language, such as a descriptor, grammars, queries, and
-license texts. What a conforming program returns while another process
-modifies a pack directory tree is a matter of quality of implementation;
-the safety obligations still hold.
-
-### Definitions
-
-#### Pack
-
-@term pack@r1
-@cites {
-    files#{
-        directory-tree@r1, file-kind@r1, path@r1, path-resolution@r1,
-    },
-    text#text@r1,
-}
-
-A **pack** is a `directory-tree`. A **file of a pack** consists of a
-valid `path` and a content. For each valid `path` whose last path
-segment names a regular file (`file-kind`) in the pack's
-`directory-tree` under `path-resolution`, the pack has one file with
-that valid path and the content of that regular file, and no other
-files. For a `text` `p`, a pack **has the file `p`** when the pack has a
-file whose valid path is `p`.
-
-#### Well-named pack
-
-@term well-named-pack@r1
-@cites {
-    files#{directory@r1, directory-tree@r1, file-kind@r1, path@r1},
-    text#{
-        character@r1, text@r1, slice@r1, utf-8-encoding@r1,
-        production@r1,
-    },
-    #pack@r1,
-}
-
-A **pack path** is a `text` that matches the `production` `pack-path`:
-
-```abnf
-pack-path       = pack-path-name *( "/" pack-path-name )
-pack-path-name  = *"." pack-path-char *( pack-path-char / "." ) / 3*"."
-pack-path-char  = %x20-2D / %x30-5B / %x5D-7E
-```
-
-The **paths of a pack** are the valid paths of the pack's files together
-with the text of every `slice` `(0, k - 1)` of one of those valid paths
-where 1-based character index `k` holds `/`. **ASCII case folding**
-replaces each `character` of a `text` whose code point is from 65 to 90
-(`A` to `Z`) with the character whose code point is 32 greater (`a` to
-`z`), leaving every other character unchanged.
-
-A `pack` is **well named** when all three of these conditions hold:
-
-- For every directory entry of the root or of any `directory` of the
-  pack's `directory-tree`, if the file of that directory entry is a
-  regular file (`file-kind`) or is a `directory` that is the root of a
-  `directory-tree` containing at least one regular file, that directory
-  entry's entry name is the `utf-8-encoding` of a `text` that matches
-  the `path-segment` production of `files#path`.
-- The valid path of every file of the pack is a pack path.
-- No two distinct paths of the pack produce equal texts after ASCII case
-  folding.
-
-Otherwise, the pack is **not well named**.
-
-@example A [pack](sinter:#pack@r1) holding `queries/rust/tags.scm` and
-`queries/Rust/tests.scm` is not well named: its paths include the
-directory prefixes `queries/rust` and `queries/Rust`, which fold to the
-same [text](sinter:text#text@r1) under ASCII case folding. Likewise, a
-pack holding a [regular file](sinter:files#file-kind@r1) `A` and a
-[directory](sinter:files#directory@r1) `a` containing `b` is not well
-named: `A` and `a` fold to the same text. By contrast, an empty
-directory or a symbolic link named `é` leads to no regular file and does
-not prevent a pack from being well named.
-
-#### Pack hash
-
-@term pack-hash@r1
-@cites {
-    data-forms#hash@r1,
-    files#path@r1,
-    text#{
-        character@r1, text@r1, code-point-order@r1, utf-8-encoding@r1,
-    },
-    #{pack@r1, well-named-pack@r1},
-}
-
-The **pack listing** of a well-named `pack` is the `text` formed by
-concatenating, for each file of the pack in `code-point-order` of the
-files' valid `path` values, the `hash` of the file's content, two spaces
-(U+0020), the valid path of the file, and one line feed (U+000A).
-
-The **pack hash** of a well-named pack is the `hash` of the
-`utf-8-encoding` of its pack listing. A pack that is not well named has
-no pack listing and no pack hash.
-
-### Deciding whether packs are well named
-
-@req decide-well-named-packs@r1
-@cites {
-    conformance#conforming-program@r1,
-    #{pack@r1, well-named-pack@r1},
-}
-
-When a conforming program decides whether a `pack` is well named, the
-program must return `"well named"` when the pack is well named, and must
-return `"not well named"` otherwise.
-
-### Returning pack files and contents
-
-@req give-pack-files@r1
-@cites {
-    conformance#conforming-program@r1,
-    files#path@r1,
-    text#byte-sequence@r1,
-    #{pack@r1, well-named-pack@r1},
-}
-
-When a conforming program returns the valid paths of the files of a
-well-named `pack`, the program must return the valid `path` of every
-file of the pack, with no missing or extra paths. When a conforming
-program returns the content of a file of a `pack`, the program must
-return the content `byte-sequence` of that file.
-
-### Computing pack hashes
-
-@req compute-pack-hashes@r1
-@cites {
-    conformance#conforming-program@r1,
-    #{pack@r1, well-named-pack@r1, pack-hash@r1},
-}
-
-When a conforming program computes the pack listing of a `pack`, the
-program must return the pack listing (`pack-hash`) when the pack is well
-named, and must return no pack listing otherwise. When a conforming
-program computes the pack hash of a `pack`, the program must return the
-pack hash (`pack-hash`) when the pack is well named, and must return no
-pack hash otherwise.
-
-### Following no pack symbolic links
-
-@req follow-no-pack-links@r1
-@cites {
-    conformance#{conforming-program@r1, safety-obligation@r1},
-    files#{directory-tree@r1, file-kind@r1},
-    #pack@r1,
-}
-
-In any operation that reads a directory tree as a `pack`, a conforming
-program must never follow a symbolic link (`file-kind`) of that
-`directory-tree` or resolve any file through a symbolic link's
-reference.
-
-### Reading only pack directories and regular files
-
-@req read-only-pack-files@r1
-@cites {
-    conformance#{conforming-program@r1, safety-obligation@r1},
-    files#{directory@r1, directory-tree@r1, file-kind@r1, read-byte@r1},
-    #pack@r1,
-}
-
-In any operation that reads a directory tree as a `pack`, a conforming
-program must read bytes (`read-byte`) from files of that
-`directory-tree` only when those files are directories (`directory`) or
-regular files (`file-kind`), and must never block on a file of another
-kind in that directory tree to wait for another process or a device
-(such as for a process to open the other end of a FIFO special file).
-
-### Keeping packs unchanged
-
-@req keep-packs-unchanged@r1
-@cites {
-    conformance#{conforming-program@r1, safety-obligation@r1},
-    files#directory-tree@r1,
-    #pack@r1,
-}
-
-In any operation that reads a directory tree as a `pack`, a conforming
-program must never modify any file of that `directory-tree`, apart from
-automatic metadata updates that the file system makes on its own when
-the program accesses that file, such as an update to the time of last
-access.
-
-### Gaining no pack privileges
-
-@req gain-no-pack-privileges@r1
-@cites {
-    posix/2024,
-    conformance#{conforming-program@r1, safety-obligation@r1},
-    files#directory-tree@r1,
-    #pack@r1,
-}
-
-In any operation that reads a directory tree as a `pack`, a conforming
-program must use only the POSIX.1-2024 permissions and appropriate
-privileges that its process holds without a change by the program.
-
-### Test vectors
-
-The file
-[`packs.pack-files.test-vectors.jsonl`](packs.pack-files.test-vectors.jsonl)
-holds the test vectors of `pack-files`.
-
-#### Well-named pack vectors
-
-@schema well-named-pack-vector@r1
-@cites {
-    posix/2024,
-    data-forms#{group-schema@r1, vector-line@r1, vector-meaning@r1},
-    files#{directory@r1, directory-tree@r1, directory-tree-object@r1},
-    text#valid-utf-8@r1,
-    #{pack@r1, well-named-pack@r1, decide-well-named-packs@r1},
-}
-
-`well-named-pack-vector` is a group schema (`group-schema`) for group
-`well-named-packs` of specification `pack-files` and tests
-`decide-well-named-packs`. Each line is a `vector-line` whose meaning
-follows `vector-meaning`. The requirement binds when a file system
-stores the `directory-tree` of `input` for the program's process
-(`directory-tree-object`) from the start through the end of the
-operation with no concurrent modification.
-
-| field | type | meaning |
-|---|---|---|
-| `input` | `directory-tree-object` | stored `directory-tree` of the `pack`, with no `read`, `search`, `write`, or `owned-by-other` member on any file object |
-| `result` | string | `"well named"` when the pack is a `well-named-pack`, `"not well named"` otherwise |
-| `needs` | array of strings (optional) | applicable need names for this group (present when one or more apply) |
-
-Group `well-named-packs` uses these four need names:
-
-| need | environment condition | when a vector carries this need |
-|---|---|---|
-| `case-distinct-names` | The file system treats two entry names in one `directory` that differ only in ASCII letter case as distinct files. | One `directory` in `input` holds two entry names differing only in ASCII letter case. |
-| `names-kept` | The file system keeps every `valid-utf-8` entry name of `input` byte for byte. | An entry name in `input` is `valid-utf-8` and holds a byte `>= 0x80`. |
-| `non-portable-names` | The file system permits creating every entry name of `input`. | An entry name in `input` holds a byte `< 0x80` outside the POSIX.1-2024 portable filename character set (`A`–`Z`, `a`–`z`, `0`–`9`, `.`, `_`, `-`). |
-| `non-utf-8-names` | The file system keeps every non-UTF-8 entry name of `input` byte for byte. | An entry name in `input` is not `valid-utf-8`. |
-
-@example Sample lines testing
-[decide-well-named-packs](sinter:#decide-well-named-packs@r1) and
-[well-named-pack](sinter:#well-named-pack@r1) on
-[directory-tree-object](sinter:files#directory-tree-object@r1) inputs:
-
-```json
-{"form":"#well-named-pack-vector@r1","group":"well-named-packs","input":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"7061636b2e746f6d6c"}],"type":"directory"},"result":"well named"}
-{"form":"#well-named-pack-vector@r1","group":"well-named-packs","input":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"524541444d452e6d64"},{"file":{"content":[],"type":"regular file"},"name":"726561646d652e6d64"}],"type":"directory"},"needs":["case-distinct-names"],"note":"two files whose paths are the same text after ASCII case folding","result":"not well named"}
-```
-
-#### Pack hash vectors
-
-@schema pack-hash-vector@r1
-@cites {
-    posix/2024,
-    data-forms#{
-        group-schema@r1, hash-form@r1, vector-line@r1,
-        vector-meaning@r1,
-    },
-    files#{
-        directory@r1, directory-tree@r1, directory-tree-object@r1,
-        path@r1,
-    },
-    text#code-point-order@r1,
-    #{
-        pack@r1, well-named-pack@r1, pack-hash@r1, give-pack-files@r1,
-        compute-pack-hashes@r1,
-    },
-}
-
-`pack-hash-vector` is a group schema (`group-schema`) for group
-`pack-hashes` of specification `pack-files` and tests `give-pack-files`
-and `compute-pack-hashes`. Each line is a `vector-line` whose meaning
-follows `vector-meaning`. The requirements bind when a file system
-stores the `directory-tree` of `input` for the program's process
-(`directory-tree-object`) from the start through the end of the
-operation with no concurrent modification.
-
-| field | type | meaning |
-|---|---|---|
-| `input` | `directory-tree-object` | stored `directory-tree` of the `pack`, with no `read`, `search`, `write`, or `owned-by-other` member on any file object |
-| `values.files` | array of strings (optional) | valid `path` values of the pack's files in `code-point-order` when the pack is well named (the array order is canonical to the vector, not an output-order obligation); absent when the pack is not well named; the vector then states nothing about file paths |
-| `values.hash` | string (optional) | expected `pack-hash` (matching the hash form of `hash-form`) when the pack is well named; absent (`values` is `{}`) when the pack is not well named (no pack hash returned) |
-| `values.listing` | string (optional) | expected pack listing (`pack-hash`) when the pack is well named; absent (`values` is `{}`) when the pack is not well named (no pack listing returned) |
-| `needs` | array of strings (optional) | applicable need names for this group (present when one or more apply) |
-
-In `values`, either all three of `files`, `hash`, and `listing` are
-present together (when the pack is well named), or `values` is `{}`
-(when the pack is not well named).
-
-Group `pack-hashes` uses these two need names:
-
-| need | environment condition | when a vector carries this need |
-|---|---|---|
-| `case-distinct-names` | The file system treats two entry names in one `directory` that differ only in ASCII letter case as distinct files. | One `directory` in `input` holds two entry names differing only in ASCII letter case. |
-| `non-portable-names` | The file system permits creating every entry name of `input`. | An entry name in `input` holds a byte `< 0x80` outside the POSIX.1-2024 portable filename character set (`A`–`Z`, `a`–`z`, `0`–`9`, `.`, `_`, `-`). |
-
-@example Sample lines testing
-[give-pack-files](sinter:#give-pack-files@r1) and
-[compute-pack-hashes](sinter:#compute-pack-hashes@r1) with
-[pack-hash](sinter:#pack-hash@r1) on
-[directory-tree-object](sinter:files#directory-tree-object@r1) inputs:
-
-```json
-{"form":"#pack-hash-vector@r1","group":"pack-hashes","input":{"entries":[{"file":{"content":[{"bytes":"610a","times":1}],"type":"regular file"},"name":"7061636b2e746f6d6c"}],"type":"directory"},"note":"the pack listing is the hash of the content, two spaces, pack.toml, and a line feed","values":{"files":["pack.toml"],"hash":"beaeab094a1c0fc028e5e9c88d867c74e190c2cdbe3f6753a6a413588b45a070","listing":"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7  pack.toml\n"}}
-{"form":"#pack-hash-vector@r1","group":"pack-hashes","input":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"524541444d452e6d64"},{"file":{"content":[],"type":"regular file"},"name":"726561646d652e6d64"}],"type":"directory"},"needs":["case-distinct-names"],"note":"a pack that is not well named has no pack hash","values":{}}
-```
-
 ## Grammars and parsing
 
 @spec parsing@r1
 
 A pack bundles compiled tree-sitter WebAssembly grammars and tree-sitter
 query files for one programming language. Parsing a file selects its
-grammar from the pack descriptor, builds a parse tree, and runs the
-grammar's queries to extract comments, definitions, decorations, and
-tests.
+grammar from the pack descriptor, lazily loads that grammar and its
+query files, builds a parse tree, and runs the grammar's queries to
+extract comments, definitions, decorations, and tests. What a conforming
+program returns while another process modifies a pack directory tree is
+a matter of quality of implementation; the safety obligations still
+hold.
 
 ### Definitions
 
@@ -704,7 +402,7 @@ tests.
 @cites {
     tree-sitter/language-format, tree-sitter/abi-versions,
     wasm-core/2.0,
-    text#{byte-sequence@r1, valid-utf-8@r1, text@r1},
+    text#{byte-sequence@r1, text@r1},
     #{webassembly-module@r1, grammar-name@r1},
 }
 
@@ -719,13 +417,12 @@ hidden, and a supertype or not. Each field has a **name** (a
 **subtypes** (symbols).
 
 A `byte-sequence` is a **usable grammar** with a `grammar-name` `g`
-when all three of these conditions hold:
+when both of these conditions hold:
 
 1. The byte sequence is a `webassembly-module`.
 2. The module produces a language of an ABI version from 13 to 15 from
    its export `tree_sitter_<g>` (the text `tree_sitter_` followed by
    `g`), as the tree-sitter language format defines.
-3. The name of every symbol of that language is `valid-utf-8`.
 
 The **language** of that usable grammar with grammar name `g` is that
 language, and its **ABI version** is the ABI version of that language.
@@ -737,7 +434,7 @@ language, and its **ABI version** is the ABI version of that language.
     tree-sitter/language-format, wasm-core/2.0,
     text#{
         character@r1, text@r1, slice@r1, body@r1, byte-sequence@r1,
-        utf-8-text@r1, utf-8-encoding@r1,
+        valid-utf-8@r1, utf-8-text@r1, utf-8-encoding@r1,
     },
     #{webassembly-module@r1, usable-grammar@r1, grammar-name@r1},
 }
@@ -755,8 +452,9 @@ Each resulting tree of nodes has a **root node**. The **children** of a
 node are its named and anonymous child nodes in order. Nodes of hidden
 symbols are excluded from the tree, with their children standing in
 their place. Each node has a **symbol**, a **start byte**, and an **end
-byte** (non-negative integers). The **node type** of a node in a parse
-tree is the `utf-8-text` of its symbol's name.
+byte** (non-negative integers). When a node's symbol name is
+`valid-utf-8`, the **node type** of that node is the `utf-8-text` of its
+symbol's name.
 
 An **`ERROR` node** is a node whose symbol is `ERROR`. A **`MISSING`
 node** is a node inserted by parsing for a token missing from the text.
@@ -768,37 +466,29 @@ The **parse text** of a `text` is that text when it ends with a line
 feed (`U+000A`), or that text followed by a line feed (`U+000A`)
 otherwise.
 
-For a `text` `t` and a `usable-grammar` with `grammar-name` `g`, let
-`b` be the start boundary of the `body` of `t`, and let `l` be the last
-boundary of `t`. The tree of nodes produced by parsing the
-`utf-8-encoding` of the parse text of `t` with the language of that
-usable grammar (with nodes of hidden symbols excluded and their
-children standing in their place) is the **parse tree** of `t` with
-that usable grammar when all four of these conditions hold:
+For a `text` `t` and a `usable-grammar` with `grammar-name` `g`, the
+**parse tree** of `t` with that usable grammar is the tree of nodes
+produced by parsing the `utf-8-encoding` of the parse text of `t` with
+the language of that usable grammar (with nodes of hidden symbols
+excluded and their children standing in their place). When parsing
+produces no result, `t` has **no parse tree** with that usable grammar.
 
-1. For every node, its start byte equals the number of bytes in the
+Let `b` be the start boundary of the `body` of `t`, and let `l` be the
+last boundary of `t`. A node in a parse tree of `t` has a **valid slice
+in `t`** when both of these conditions hold:
+
+1. The node's start byte equals the number of bytes in the
    `utf-8-encoding` of the text of the `slice` `(0, s)` of the parse
    text for some boundary `s` of the parse text, and its end byte
    equals the number of bytes in the `utf-8-encoding` of the text of
    the `slice` `(0, e)` of the parse text for some boundary `e` of the
    parse text.
-2. For every node, its start byte is less than or equal to its end
-   byte.
-3. For every node and each child of that node, the child's slice in `t`
-   starts at or after the start boundary of the parent node's slice in
-   `t`, and ends at or before the end boundary of the parent node's
-   slice in `t`.
-4. For every node and any two children of that node where the first
-   precedes the second in child order, the first child's slice in `t`
-   ends at or before the start boundary of the second child's slice in
-   `t`.
+2. The node's start byte is less than or equal to its end byte.
 
-For any node satisfying conditions 1 and 2, the **slice of that node in
+For a node that has a valid slice in `t`, the **slice of that node in
 `t`** is the `slice` `(max(b, min(s, l)), max(b, min(e, l)))` of `t`,
 where `s` and `e` are the boundaries of the parse text identified by
-condition 1 for that node's start byte and end byte. When parsing
-produces no result or produces a tree of nodes that breaks any of these
-four conditions, `t` has **no parse tree** with that usable grammar.
+condition 1 for that node's start byte and end byte.
 
 #### Parse-tree order
 
@@ -821,8 +511,9 @@ In **parse-tree order**:
 @term node-slice@r1
 @cites {text#{text@r1, slice@r1}, #parse-tree@r1}
 
-The **node slice** of a node in a `parse-tree` of a `text` is the
-`slice` of that node in that text defined by `parse-tree`.
+The **node slice** of a node that has a valid slice in a `parse-tree` of
+a `text` is the `slice` of that node in that text defined by
+`parse-tree`.
 
 #### Query language
 
@@ -928,6 +619,10 @@ label-capture  = %s"label." label-word
 label-word     = %x61-7A *( %x61-7A / DIGIT / "-" )
 ```
 
+Captures under `name` and `body` in a `definition` query file, and
+captures matching `label-capture` in a `test` query file, are permitted
+in query syntax and ignored during extraction.
+
 A `byte-sequence` is a **valid query file** of a kind for a
 `usable-grammar` with `grammar-name` `g` when all five of these
 conditions hold:
@@ -944,11 +639,8 @@ conditions hold:
    quantifier `zero`) satisfy the rule for that kind:
    - `comment`: one of `comment` and `untagged` has quantifier `one`,
      and the other has quantifier `zero`.
-   - `definition`: either `definition` has quantifier `one`,
-     `decoration` has quantifier `zero`, and `name` and `body` each
-     have quantifier `zero`, `zero or one`, or `one`; or `decoration`
-     has quantifier `one`, and `definition`, `name`, and `body` each
-     have quantifier `zero`.
+   - `definition`: one of `definition` and `decoration` has quantifier
+     `one`, and the other has quantifier `zero`.
    - `test`: one of `case` and `suite` has quantifier `one`, and the
      other has quantifier `zero`.
 
@@ -964,7 +656,8 @@ plain comments as `comment`:
 ```
 
 This `definition` query file for Rust captures function definitions
-with `name` and `body` and attributes as `decoration`:
+(with `@name` and `@body` permitted as ignored captures) and attributes
+as `decoration`:
 
 ```scheme
 (function_item name: (identifier) @name body: (block) @body) @definition
@@ -975,13 +668,12 @@ with `name` and `body` and attributes as `decoration`:
 
 @schema valid-pack@r1
 @cites {
-    files#{directory@r1, directory-tree@r1, file-kind@r1, path@r1},
+    files#{directory-tree@r1, file-kind@r1, path@r1, path-resolution@r1},
     data-forms#hash@r1,
     text#text@r1,
     #{
-        pack@r1, well-named-pack@r1, valid-descriptor@r1,
-        grammar-name@r1, descriptor-grammar@r1, usable-grammar@r1,
-        query-file@r1,
+        pack@r1, valid-descriptor@r1, grammar-name@r1,
+        descriptor-grammar@r1, usable-grammar@r1, query-file@r1,
     },
 }
 
@@ -990,39 +682,52 @@ In this schema, for a `text` `g`, `grammars/<g>.wasm`,
 `queries/<g>/tests.scm` denote the paths formed by substituting `g` for
 `<g>`.
 
-A `pack` is a **valid pack** when all five of these conditions hold:
+A `pack` is a **valid pack** when `pack.toml` in the pack's
+`directory-tree` resolves under `path-resolution` with no symbolic link
+(`file-kind`) along its path to a regular file whose content is a
+`valid-descriptor`. Its **descriptor** is that `valid-descriptor`.
 
-1. Every file in the pack's `directory-tree` other than the root is a
-   `directory` or a regular file (`file-kind`).
-2. The pack is a `well-named-pack`.
-3. The pack has the file `pack.toml`, and its content is a
-   `valid-descriptor`.
-4. For every grammar (`descriptor-grammar`) of that valid descriptor,
-   with `grammar-name` `g`:
-   - The pack has `grammars/<g>.wasm`, the `hash` of its content equals
-     that grammar's hash, and its content is a `usable-grammar` with
-     grammar name `g`.
-   - The pack has `queries/<g>/tags.scm`, and its content is a valid
-     `query-file` of kind `comment` for that usable grammar.
-   - When the pack has `queries/<g>/definitions.scm`, its content is a
-     valid `query-file` of kind `definition` for that usable grammar.
-   - When the pack has `queries/<g>/tests.scm`, its content is a valid
-     `query-file` of kind `test` for that usable grammar.
-5. The pack has at least one file whose valid `path` starts with
-   `licenses/`.
+For a `valid-pack` and a `descriptor-grammar` of its descriptor with
+`grammar-name` `g`, grammar `g` is a **valid pack grammar** of that
+pack when all four of these conditions hold:
 
-For a valid pack:
+1. `grammars/<g>.wasm` resolves under `path-resolution` with no symbolic
+   link along its path to a regular file, the `hash` of its content
+   equals that grammar's hash, and its content is a `usable-grammar`
+   with grammar name `g`.
+2. `queries/<g>/tags.scm` resolves under `path-resolution` with no
+   symbolic link along its path to a regular file, and its content is a
+   valid `query-file` of kind `comment` for that usable grammar.
+3. Either no directory entry stands at `queries/<g>/definitions.scm`
+   with no symbolic link along its ancestor directories (no query file
+   of kind `definition`), or `queries/<g>/definitions.scm` resolves
+   under `path-resolution` with no symbolic link along its path to a
+   regular file whose content is a valid `query-file` of kind
+   `definition` for that usable grammar.
+4. Either no directory entry stands at `queries/<g>/tests.scm` with no
+   symbolic link along its ancestor directories (no query file of kind
+   `test`), or `queries/<g>/tests.scm` resolves under `path-resolution`
+   with no symbolic link along its path to a regular file whose content
+   is a valid `query-file` of kind `test` for that usable grammar.
 
-- Its **descriptor** is the `valid-descriptor` in `pack.toml`.
-- For each grammar of its descriptor with name `g`: its **usable
-  grammar** is `grammars/<g>.wasm` as a `usable-grammar` with grammar
-  name `g`; its **language** is the language of that usable grammar;
-  its **query file of kind `comment`** is the content of
-  `queries/<g>/tags.scm`; its **query file of kind `definition`** is
-  the content of `queries/<g>/definitions.scm` when present (otherwise
-  that grammar has no query file of kind `definition`); and its **query
-  file of kind `test`** is the content of `queries/<g>/tests.scm` when
-  present (otherwise that grammar has no query file of kind `test`).
+For a finite set `G` of grammar names of a pack's descriptor (the
+grammars matched by parsed files), a `pack` is a **valid pack for `G`**
+when it is a `valid-pack` and every grammar `g` in `G` is a valid pack
+grammar of that pack. Only the entries on the paths `pack.toml` and, for
+each `g` in `G`, `grammars/<g>.wasm`, `queries/<g>/tags.scm`,
+`queries/<g>/definitions.scm`, and `queries/<g>/tests.scm`, including
+the directories along those paths, affect whether the pack is a valid
+pack for `G`.
+
+For a valid pack grammar `g`: its **usable grammar** is
+`grammars/<g>.wasm` as a `usable-grammar` with grammar name `g`; its
+**language** is the language of that usable grammar; its **query file of
+kind `comment`** is the content of `queries/<g>/tags.scm`; its **query
+file of kind `definition`** is the content of
+`queries/<g>/definitions.scm` when present (otherwise that grammar has
+no query file of kind `definition`); and its **query file of kind
+`test`** is the content of `queries/<g>/tests.scm` when present
+(otherwise that grammar has no query file of kind `test`).
 
 #### Joined match
 
@@ -1038,14 +743,16 @@ For a valid pack:
 
 For a valid `query-file` of a kind for a `usable-grammar` with
 `grammar-name` `g`, and a `text` that has a `parse-tree` with that
-usable grammar whose root node has no error, the **query matches** are
-the matches of the query (ignoring predicates under `query-language`)
-over that parse tree in which every `text-predicate` of the match's
-pattern holds. Each query match comes from one pattern of the query;
-pattern `A` **comes before** pattern `B` when `A` precedes `B` in the
-query file. The **captures** of a query match are its captures whose
-capture names do not start with `_`, each pairing a capture name with a
-node of the parse tree.
+usable grammar whose root node has no error and in which every node
+captured by any match of that query file (ignoring predicates under
+`query-language`) has a valid slice in that text, the **query matches**
+are the matches of the query (ignoring predicates under
+`query-language`) over that parse tree in which every `text-predicate`
+of the match's pattern holds. Each query match comes from one pattern of
+the query; pattern `A` **comes before** pattern `B` when `A` precedes
+`B` in the query file. The **captures** of a query match are its
+captures whose capture names do not start with `_`, each pairing a
+capture name with a node of the parse tree.
 
 Every query match of a valid query file has exactly one capture whose
 capture name is a role name of that query file's kind. That capture
@@ -1076,12 +783,13 @@ with the same role name and the same role node.
     },
 }
 
-For a `valid-pack`, a `descriptor-grammar` of its descriptor, and a
-`text` that has a `parse-tree` with that grammar's `usable-grammar`
-whose root node has no error, the **comment nodes** of the text are the
-role nodes of the kept matches (`joined-match`) of that grammar's
-`query-file` of kind `comment` over the text, each node once, in
-`parse-tree-order`.
+For a `valid-pack`, a `descriptor-grammar` of its descriptor that is a
+valid pack grammar (`valid-pack`), and a `text` that has a `parse-tree`
+with that grammar's `usable-grammar` whose root node has no error and in
+which every captured node of that grammar's `query-file` of kind
+`comment` has a valid slice in that text, the **comment nodes** of the
+text are the role nodes of the kept matches (`joined-match`) of that
+query file over the text, each node once, in `parse-tree-order`.
 
 A comment node is **tagged** when it is the role node of a kept match
 with role name `comment` and of no kept match with role name
@@ -1099,23 +807,15 @@ with role name `comment` and of no kept match with role name
     },
 }
 
-For a `valid-pack`, a `descriptor-grammar` of its descriptor, and a
-`text` that has a `parse-tree` with that grammar's `usable-grammar`
-whose root node has no error:
-
-- When that grammar has no `query-file` of kind `definition`, the text
-  has no definition nodes.
-- When that grammar has a `query-file` of kind `definition`, the
-  **definition nodes** of the text are the role nodes of the kept
-  matches (`joined-match`) with role name `definition` of that query
-  file over the text, in `parse-tree-order`.
-- The **name nodes** of a definition node are the nodes captured under
-  `name` by its kept match with role name `definition`, in
-  `parse-tree-order`.
-- The **body nodes** of a definition node are the nodes captured under
-  `body` by that kept match, in `parse-tree-order`, or the single-node
-  sequence holding the definition node itself when that kept match
-  captures no node under `body`.
+For a `valid-pack`, a `descriptor-grammar` of its descriptor that is a
+valid pack grammar (`valid-pack`), and a `text` that has a `parse-tree`
+with that grammar's `usable-grammar` whose root node has no error and in
+which every captured node of that grammar's `query-file` of kind
+`definition` (when present) has a valid slice in that text, the
+**definition nodes** of the text are the role nodes of the kept matches
+(`joined-match`) with role name `definition` of that query file over the
+text, in `parse-tree-order`. When that grammar has no `query-file` of
+kind `definition`, the text has no definition nodes.
 
 #### Decoration node
 
@@ -1129,13 +829,15 @@ whose root node has no error:
     },
 }
 
-For a `valid-pack`, a `descriptor-grammar` of its descriptor, and a
-`text` that has a `parse-tree` with that grammar's `usable-grammar`
-whose root node has no error, the **decoration nodes** of the text are
-the role nodes of the kept matches (`joined-match`) with role name
-`decoration` of that grammar's `query-file` of kind `definition` over
-the text, in `parse-tree-order`. When that grammar has no `query-file`
-of kind `definition`, the text has no decoration nodes.
+For a `valid-pack`, a `descriptor-grammar` of its descriptor that is a
+valid pack grammar (`valid-pack`), and a `text` that has a `parse-tree`
+with that grammar's `usable-grammar` whose root node has no error and in
+which every captured node of that grammar's `query-file` of kind
+`definition` (when present) has a valid slice in that text, the
+**decoration nodes** of the text are the role nodes of the kept matches
+(`joined-match`) with role name `decoration` of that query file over the
+text, in `parse-tree-order`. When that grammar has no `query-file` of
+kind `definition`, the text has no decoration nodes.
 
 #### Enclosed node
 
@@ -1169,10 +871,12 @@ conditions hold:
     },
 }
 
-For a `valid-pack`, a `descriptor-grammar` of its descriptor, and a
-`text` (taken as the text of a file at a valid `path`) that has a
-`parse-tree` with that grammar's `usable-grammar` whose root node has
-no error:
+For a `valid-pack`, a `descriptor-grammar` of its descriptor that is a
+valid pack grammar (`valid-pack`), and a `text` (taken as the text of a
+file at a valid `path`) that has a `parse-tree` with that grammar's
+`usable-grammar` whose root node has no error and in which every
+captured node of that grammar's `query-file` of kind `test` (when
+present) has a valid slice in that text:
 
 - When that grammar has no `query-file` of kind `test`, the text has no
   test nodes.
@@ -1268,45 +972,40 @@ by that suite, and its own name consists of the text piece `adds `
 followed by the placeholder `${n}`. The test case's name path consists
 of the suite's own name followed by the test case's own name.
 
-#### Test label
-
-@term test-label@r1
-@cites {
-    text#{text@r1, production@r1},
-    #{query-file@r1, joined-match@r1, test-node@r1},
-}
-
-The **test labels** of a `test-node` are the set of `text` values `w`
-matching the `production` `label-word` (`query-file`) such that at
-least one kept match (`joined-match`) of that test node captures a node
-under the capture name `label.` followed by `w`.
-
 #### Parse result
 
 @atom parse-result@r1
 @cites {
     files#path@r1,
-    text#text@r1,
+    text#{text@r1, valid-utf-8@r1},
     #{
-        grammar-name@r1, valid-pack@r1, descriptor-grammar@r1,
-        file-grammar@r1, usable-grammar@r1, parse-tree@r1,
+        valid-pack@r1, descriptor-grammar@r1, file-grammar@r1,
+        usable-grammar@r1, parse-tree@r1, query-language@r1,
+        query-file@r1,
     },
 }
 
-A `text` has a **parse failure** with a `usable-grammar` when the text
-has no `parse-tree` with that usable grammar, or when the root node of
-its `parse-tree` with that usable grammar has an error.
+A `text` has a **parse failure** with a valid pack grammar `g`
+(`valid-pack`) when any of these conditions holds:
+
+- the text has no `parse-tree` with `g`'s `usable-grammar`;
+- the root node of that `parse-tree` has an error; or
+- any match of any `query-file` of `g` over that `parse-tree`, ignoring
+  predicates (`query-language`), captures a node that has no valid slice
+  in that text (`parse-tree`), or captures a node under a role name
+  (`query-file`) whose symbol name is not `valid-utf-8`.
 
 For a `text` (taken as the text of a file at a valid `path` `p`) and a
 `valid-pack`, let `g` be the `file-grammar` of `p` for the pack's
-descriptor when `p` has one. The **parse result** of that text at `p`
-with that valid pack is one of three outcomes:
+descriptor when `p` has one. When `p` has no `file-grammar`, or when `g`
+is a valid pack grammar (`valid-pack`) of that pack, the **parse
+result** of that text at `p` with that valid pack is one of three
+outcomes:
 
 1. `"no grammar"` when `p` has no `file-grammar` for the pack's
    descriptor;
 2. `"parse failure"` when `p` has a `file-grammar` `g` and the text has
-   a parse failure with the `usable-grammar` of `g` (with `g`'s
-   `grammar-name`);
+   a parse failure with `g`;
 3. `"parsed"` otherwise.
 
 #### File parse
@@ -1319,13 +1018,14 @@ with that valid pack is one of three outcomes:
         valid-pack@r1, descriptor-grammar@r1, file-grammar@r1,
         parse-tree@r1, node-slice@r1, comment-node@r1,
         definition-node@r1, decoration-node@r1, test-node@r1,
-        test-name@r1, test-label@r1, parse-result@r1,
+        test-name@r1, parse-result@r1,
     },
 }
 
 The **file parse** of a `text` (taken as the text of a file at a valid
-`path` `p`) with a `valid-pack` has the `parse-result` of that text at
-`p` with that valid pack.
+`path` `p`) with a `valid-pack` (where any `file-grammar` `g` of `p` is
+a valid pack grammar of that pack) has the `parse-result` of that text
+at `p` with that valid pack.
 
 When that `parse-result` is `"parsed"` (with `file-grammar` `g` of `p`
 for the pack's descriptor), the file parse contains these extracted
@@ -1333,13 +1033,10 @@ nodes of the text for `g`, each with its `node-slice` and its node type
 (`parse-tree`):
 
 - the comment nodes (`comment-node`), each with whether it is tagged;
-- the definition nodes (`definition-node`), each with its name nodes
-  and its body nodes, and each name node and body node with its
-  `node-slice` and its node type;
+- the definition nodes (`definition-node`);
 - the decoration nodes (`decoration-node`);
 - the test nodes (`test-node`), each with whether it is a test case or
-  a test suite, its name path (`test-name`), and its test labels
-  (`test-label`).
+  a test suite and its name path (`test-name`).
 
 When the `parse-result` is `"no grammar"` or `"parse failure"`, the
 file parse contains no nodes.
@@ -1351,24 +1048,29 @@ file parse contains no nodes.
     wasm-core/2.0,
     conformance#conforming-program@r1,
     #{
-        pack@r1, valid-pack@r1, descriptor-grammar@r1,
+        pack@r1, valid-pack@r1, descriptor-grammar@r1, grammar-name@r1,
         webassembly-module@r1, usable-grammar@r1, query-language@r1,
         query-file@r1, parse-tree@r1,
     },
 }
 
-When a conforming program validates a `pack`, the program must return
-`"invalid"` when the pack is not a `valid-pack`, and must return
-`"valid"` when the pack is a `valid-pack`, except that the program may
-return `"invalid"` for a `valid-pack` in either of these two cases:
+When a conforming program validates a `pack` for a set `G` of grammar
+names (`grammar-name`), the program must read no file of the pack other
+than `pack.toml` and, for each `g` in `G`, `grammars/<g>.wasm`,
+`queries/<g>/tags.scm`, `queries/<g>/definitions.scm`, and
+`queries/<g>/tests.scm`.
 
-- The `usable-grammar` of a `descriptor-grammar` of the pack's
-  descriptor is a `webassembly-module` declaring a WebAssembly import
-  (`wasm-core/2.0`) that the program does not provide.
-- A `query-file` of a `descriptor-grammar` of the pack's descriptor
-  holds a pattern that, ignoring its predicates (`query-language`),
-  matches no part of any `parse-tree` that the language of that grammar
-  can produce.
+The program must return `"invalid"` when the pack is not a `valid-pack`
+for `G`, and must return `"valid"` when the pack is a `valid-pack` for
+`G`, except that the program may return `"invalid"` for a `valid-pack`
+for `G` in either of these two cases:
+
+- The `usable-grammar` of a `descriptor-grammar` in `G` is a
+  `webassembly-module` declaring a WebAssembly import (`wasm-core/2.0`)
+  that the program does not provide.
+- A `query-file` of a `descriptor-grammar` in `G` holds a pattern that,
+  ignoring its predicates (`query-language`), matches no part of any
+  `parse-tree` that the language of that grammar can produce.
 
 ### Parsing files
 
@@ -1378,34 +1080,100 @@ return `"invalid"` for a `valid-pack` in either of these two cases:
     files#path@r1,
     text#text@r1,
     #{
-        pack@r1, valid-pack@r1, parse-tree@r1, node-slice@r1,
-        comment-node@r1, definition-node@r1, decoration-node@r1,
-        test-node@r1, test-name@r1, test-label@r1, parse-result@r1,
+        pack@r1, valid-pack@r1, file-grammar@r1, parse-tree@r1,
+        node-slice@r1, comment-node@r1, definition-node@r1,
+        decoration-node@r1, test-node@r1, test-name@r1, parse-result@r1,
         file-parse@r1,
     },
 }
 
 When a conforming program parses a `text` as the text of a file at a
-valid `path` with a `pack`:
+valid `path` `p` with a `pack`:
 
+- The program must read no file of the pack other than `pack.toml` and,
+  when the pack is a `valid-pack` and `p` has a `file-grammar` `g`,
+  `grammars/<g>.wasm`, `queries/<g>/tags.scm`,
+  `queries/<g>/definitions.scm`, and `queries/<g>/tests.scm`.
 - If the pack is not a `valid-pack`, the program must return no
   `parse-result` and no nodes.
-- If the pack is a `valid-pack`, the program must return the
-  `parse-result` of the `file-parse` (`"no grammar"`, `"parse failure"`,
-  or `"parsed"`).
+- If `p` has no `file-grammar` for the pack's descriptor, the program
+  must return `"no grammar"` and no nodes.
+- If `p` has a `file-grammar` `g` that is not a valid pack grammar
+  (`valid-pack`), the program must return no `parse-result` and no
+  nodes.
+- If `p` has a `file-grammar` `g` that is a valid pack grammar, the
+  program must return the `parse-result` of the `file-parse`
+  (`"parse failure"` or `"parsed"`).
 - When the `parse-result` is `"parsed"` and the program returns the
   comment nodes, definition nodes, decoration nodes, or test nodes of
   the `file-parse`, the program must return each node of that kind once,
   with no missing or extra nodes. For any node attribute that the
   program returns—its `node-slice`, its node type (`parse-tree`),
-  whether a `comment-node` is tagged, the name nodes and body nodes of
-  a `definition-node` (each with its `node-slice` and node type),
-  whether a `test-node` is a test case or a test suite, its name path
-  (`test-name`), or its test labels (`test-label`)—the program must
+  whether a `comment-node` is tagged, whether a `test-node` is a test
+  case or a test suite, or its name path (`test-name`)—the program must
   return the exact value defined by the `file-parse`.
 - When the `parse-result` is `"no grammar"` or `"parse failure"`, the
   program must return no comment node, definition node, decoration
   node, or test node.
+
+### Following no pack symbolic links
+
+@req follow-no-pack-links@r1
+@cites {
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#{directory-tree@r1, file-kind@r1},
+    #pack@r1,
+}
+
+In any operation that reads a directory tree as a `pack`, a conforming
+program must never follow a symbolic link (`file-kind`) of that
+`directory-tree` or resolve any file through a symbolic link's
+reference.
+
+### Reading only pack directories and regular files
+
+@req read-only-pack-files@r1
+@cites {
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#{directory@r1, directory-tree@r1, file-kind@r1, read-byte@r1},
+    #pack@r1,
+}
+
+In any operation that reads a directory tree as a `pack`, a conforming
+program must read bytes (`read-byte`) from files of that
+`directory-tree` only when those files are directories (`directory`) or
+regular files (`file-kind`), and must never block on a file of another
+kind in that directory tree to wait for another process or a device
+(such as for a process to open the other end of a FIFO special file).
+
+### Keeping packs unchanged
+
+@req keep-packs-unchanged@r1
+@cites {
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#directory-tree@r1,
+    #pack@r1,
+}
+
+In any operation that reads a directory tree as a `pack`, a conforming
+program must never modify any file of that `directory-tree`, apart from
+automatic metadata updates that the file system makes on its own when
+the program accesses that file, such as an update to the time of last
+access.
+
+### Gaining no pack privileges
+
+@req gain-no-pack-privileges@r1
+@cites {
+    posix/2024,
+    conformance#{conforming-program@r1, safety-obligation@r1},
+    files#directory-tree@r1,
+    #pack@r1,
+}
+
+In any operation that reads a directory tree as a `pack`, a conforming
+program must use only the POSIX.1-2024 permissions and appropriate
+privileges that its process holds without a change by the program.
 
 ### Isolating grammars
 
@@ -1447,12 +1215,13 @@ execution of the code of a `byte-sequence` used as a grammar
 
 @schema invalid-pack-vector@r1
 @cites {
-    files#{directory@r1, directory-tree@r1, directory-tree-object@r1},
+    files#path@r1,
+    text#utf-8-encoding@r1,
     data-forms#{
-        vector-line@r1, test-vector-set@r1, group-schema@r1,
-        vector-meaning@r1,
+        hex-text@r1, json-value@r1, vector-line@r1, test-vector-set@r1,
+        group-schema@r1, vector-meaning@r1,
     },
-    #{pack@r1, valid-pack@r1, validate-packs@r1},
+    #{pack@r1, grammar-name@r1, valid-pack@r1, validate-packs@r1},
 }
 
 `invalid-pack-vector` is a `group-schema` for group `invalid-packs` of
@@ -1461,35 +1230,31 @@ specification `parsing` and tests `validate-packs`. The file
 holds this group as a `test-vector-set` of `vector-line` entries whose
 meaning follows `vector-meaning`.
 
-No file object in `input` has `read`, `search`, `write`, or
-`owned-by-other`. The requirement `validate-packs` obliges `result`
-under both of these conditions:
-
-- A file system stores the `directory-tree` of `input` for the program's
-  process (`directory-tree-object`) from the start through the end of
-  the validation.
-- No other process modifies the directory tree during the validation.
+In this group, a **byte payload** is either a JSON string (representing
+its `utf-8-encoding`) or a one-member `json-value` object
+`{"hex": <hex-text>}` representing that byte sequence. `input.files`
+represents a consistent pack tree: no key whose status is
+`"regular-file"`, `"symbolic-link"`, or `"not-a-regular-file"` is a
+proper path-segment prefix of another key in `input.files`. An entry at
+a proper path-segment prefix `a` of a looked-up path `t` applies when
+resolving `t` (`"symbolic-link"` at `a` fails resolution as a symbolic
+link; `"regular-file"` or `"not-a-regular-file"` at `a` leaves `t`
+absent; `"directory"` at `a`, or omitting `a`, permits resolution to
+continue). Any absent path represents no entry.
 
 | field | type | meaning |
 |---|---|---|
-| `input` | `directory-tree-object` | stored `directory-tree` of the input `pack`, omitting permission and ownership fields |
-| `result` | string | `"valid"` or `"invalid"`, answering whether `input` is a `valid-pack` under `validate-packs` |
-| `needs` | array of strings (optional) | need names from the needs table for this group |
-
-Only this need name is valid in `needs` for group `invalid-packs`:
-
-| need | environment condition | when a vector carries this need |
-|---|---|---|
-| `case-distinct-names` | The file system treats two entry names in one `directory` that differ only in ASCII letter case as distinct files. | One `directory` in `input` holds two entry names differing only in ASCII letter case. |
+| `input.files` | object | logical entries of the `pack` mapping valid `files#path` keys to `{"status":"regular-file","content":<byte payload>}`, `{"status":"directory"}`, `{"status":"symbolic-link"}`, or `{"status":"not-a-regular-file"}` |
+| `input.grammars` | array of strings | distinct `grammar-name` strings naming the grammars matched by parsed files (`[]` when no parsed file matches a grammar; each names a grammar in the descriptor when `pack.toml` is valid) |
+| `result` | string | `"valid"` or `"invalid"`, answering whether `input` is a `valid-pack` for `input.grammars` under `validate-packs` |
 
 @example Sample lines testing
 [validate-packs](sinter:#validate-packs@r1) against
-[valid-pack](sinter:#valid-pack@r1) and
-[well-named-pack](sinter:#well-named-pack@r1), with `input` encoded as
-a [directory-tree-object](sinter:files#directory-tree-object@r1):
+[valid-pack](sinter:#valid-pack@r1) on logical path maps
+([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#invalid-pack-vector@r1","group":"invalid-packs","input":{"entries":[{"file":{"entries":[{"file":{"content":[{"bytes":"0061736d01000000","times":1}],"type":"regular file"},"name":"782e7761736d"}],"type":"directory"},"name":"6772616d6d617273"},{"file":{"entries":[{"file":{"content":[{"bytes":"4d4954204c6963656e73650a","times":1}],"type":"regular file"},"name":"4d49542e747874"}],"type":"directory"},"name":"6c6963656e736573"},{"file":{"entries":[{"file":{"entries":[{"file":{"content":[{"bytes":"28636f6d6d656e74292040636f6d6d656e740a","times":1}],"type":"regular file"},"name":"746167732e73636d"}],"type":"directory"},"name":"78"}],"type":"directory"},"name":"71756572696573"}],"type":"directory"},"note":"the pack has no file pack.toml","result":"invalid"}
-{"form":"#invalid-pack-vector@r1","group":"invalid-packs","input":{"entries":[{"file":{"content":[],"type":"regular file"},"name":"524541444d452e6d64"},{"file":{"entries":[{"file":{"content":[{"bytes":"0061736d01000000","times":1}],"type":"regular file"},"name":"782e7761736d"}],"type":"directory"},"name":"6772616d6d617273"},{"file":{"entries":[{"file":{"content":[{"bytes":"4d4954204c6963656e73650a","times":1}],"type":"regular file"},"name":"4d49542e747874"}],"type":"directory"},"name":"6c6963656e736573"},{"file":{"content":[{"bytes":"73696e7465722d73706563203d2022312e30220a6e616d65203d202278220a76657273696f6e203d2022312e302e30220a6c6963656e7365203d20224d4954220a6e616d652d736570617261746f72203d20222e220a0a5b636f6d6d656e74735d0a6c696e65203d205b222f2f225d0a0a5b5b6772616d6d61725d5d0a6e616d65203d202278220a736861323536203d202239336134346262623936633735313231386534633030643437396534633134333538313232613338396163636131363230356231653464306463356639343736220a6c6963656e7365203d20224d4954220a6e616d6573203d205b222a2e78225d0a","times":1}],"type":"regular file"},"name":"7061636b2e746f6d6c"},{"file":{"entries":[{"file":{"entries":[{"file":{"content":[{"bytes":"28636f6d6d656e74292040636f6d6d656e740a","times":1}],"type":"regular file"},"name":"746167732e73636d"}],"type":"directory"},"name":"78"}],"type":"directory"},"name":"71756572696573"},{"file":{"content":[],"type":"regular file"},"name":"726561646d652e6d64"}],"type":"directory"},"needs":["case-distinct-names"],"note":"the pack is not well named","result":"invalid"}
+{"form":"#invalid-pack-vector@r1","group":"invalid-packs","input":{"files":{"grammars/x.wasm":{"content":{"hex":"0061736d01000000"},"status":"regular-file"},"queries/x/tags.scm":{"content":"(comment) @comment\n","status":"regular-file"}},"grammars":["x"]},"note":"the pack has no file pack.toml","result":"invalid"}
+{"form":"#invalid-pack-vector@r1","group":"invalid-packs","input":{"files":{"README.md":{"content":"","status":"regular-file"},"fifo":{"status":"not-a-regular-file"},"link":{"status":"symbolic-link"},"pack.toml":{"content":"sinter-spec = \"1.0\"\nname = \"x\"\nversion = \"1.0.0\"\nlicense = \"MIT\"\nname-separator = \".\"\n\n[comments]\nline = [\"//\"]\n\n[[grammar]]\nname = \"x\"\nsha256 = \"93a44bbb96c751218e4c00d479e4c14358122a389acca16205b1e4d0dc5f9476\"\nlicense = \"MIT\"\nnames = [\"*.x\"]\n","status":"regular-file"},"readme.md":{"content":"","status":"regular-file"},"sub/link":{"status":"symbolic-link"}},"grammars":[]},"note":"validation ignores unrelated files, non-regular entries, case-colliding names, and unused grammars","result":"valid"}
 ```
 
