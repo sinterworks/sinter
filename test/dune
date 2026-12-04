@@ -15,6 +15,7 @@
   descriptor_reference
   documents_reference
   findings_model
+  gen_diff_vectors
   items_json
   items_reference
   set_vectors
@@ -59,6 +60,8 @@
   %{workspace_root}/lib/markdown/tree-sitter-markdown.wasm
   (glob_files ../spec/*.md)
   (glob_files ../docs/designs/*.test-vectors.jsonl)
+  (glob_files_rec ../lib/dune)
+  (glob_files_rec ../lib/*.{ml,c,h})
   (source_tree cases)
   (env_var SINTER_PROMOTE))
  (libraries
@@ -76,6 +79,11 @@
   wasm
   yojson
   unix))
+
+(executable
+ (name gen_diff_vectors)
+ (modules gen_diff_vectors)
+ (libraries yojson))
 
 (subdir
  cases/scan-prints-the-facts-of-the-repository/tree

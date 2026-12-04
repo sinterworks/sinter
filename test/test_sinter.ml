@@ -66,6 +66,7 @@ let () =
       ("wasm stores", Test_store.tests);
       ("hashes", Test_hashes.tests);
       ("vector reader", Test_vector_reader.tests);
+      ("architecture", Test_architecture.tests);
       ("toml reader", Test_toml_reader.tests);
       ("plan target", Test_plan_target.tests);
       ("delivery line", Test_delivery_line.tests);
