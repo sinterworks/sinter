@@ -9,7 +9,6 @@
  commit_graphs
  data_forms_toml
  ecma_pattern
- file_read
  file_readers
  findings
  git_model

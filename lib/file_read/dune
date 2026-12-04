@@ -5,9 +5,10 @@
  (name sinter_file_read)
  (public_name sinter.file_read)
  (libraries sinter_paths sinter_text unix)
+ (private_modules calls)
  (foreign_stubs
   (language c)
-  (names file_read_stubs))
+  (names file_read_stubs store_fs_stubs))
  (instrumentation
   (backend bisect_ppx))
  (instrumentation

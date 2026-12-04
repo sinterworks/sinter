@@ -17,12 +17,12 @@
 #include <caml/signals.h>
 #include <caml/unixsupport.h>
 
-static value open_at(int folder, value name, int flags) {
+static value open_at(int directory, value name, int flags) {
   CAMLparam1(name);
   caml_unix_check_path(name, "openat");
   char *copy = caml_stat_strdup(String_val(name));
   caml_enter_blocking_section();
-  int handle = openat(folder, copy, flags);
+  int handle = openat(directory, copy, flags);
   caml_leave_blocking_section();
   caml_stat_free(copy);
   if (handle == -1) {
@@ -35,23 +35,23 @@ CAMLprim value sinter_file_read_open_root(value path) {
   return open_at(AT_FDCWD, path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 }
 
-CAMLprim value sinter_file_read_open_folder(value folder, value name) {
-  return open_at(Int_val(folder), name,
+CAMLprim value sinter_file_read_open_directory(value directory, value name) {
+  return open_at(Int_val(directory), name,
                  O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 }
 
-CAMLprim value sinter_file_read_open_file(value folder, value name) {
-  return open_at(Int_val(folder), name,
+CAMLprim value sinter_file_read_open_file(value directory, value name) {
+  return open_at(Int_val(directory), name,
                  O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
 }
 
-CAMLprim value sinter_file_read_kind_at(value folder, value name) {
-  CAMLparam2(folder, name);
+CAMLprim value sinter_file_read_kind_at(value directory, value name) {
+  CAMLparam2(directory, name);
   struct stat status;
   caml_unix_check_path(name, "fstatat");
   char *copy = caml_stat_strdup(String_val(name));
   caml_enter_blocking_section();
-  int outcome = fstatat(Int_val(folder), copy, &status, AT_SYMLINK_NOFOLLOW);
+  int outcome = fstatat(Int_val(directory), copy, &status, AT_SYMLINK_NOFOLLOW);
   caml_leave_blocking_section();
   caml_stat_free(copy);
   if (outcome == -1) {
@@ -78,21 +78,15 @@ static int unsupported(int error) {
   return error == ENOSYS || error == EOPNOTSUPP || error == EINVAL;
 }
 
-/* @satisfies files#give-file-read-results=v1
-   When the system does not support the check of the search permission with
-   the effective IDs, the check looks up "." in the folder. That lookup needs
-   the same search permission and follows no symbolic link, so a missing
-   search permission still gives its error, and the lack of support for the
-   first check makes no part of the folder tree a missing part. */
-CAMLprim value sinter_file_read_check_search(value folder) {
-  CAMLparam1(folder);
+CAMLprim value sinter_file_read_check_search(value directory) {
+  CAMLparam1(directory);
   const char *call = "faccessat";
   caml_enter_blocking_section();
-  int outcome = faccessat(Int_val(folder), ".", X_OK, AT_EACCESS);
+  int outcome = faccessat(Int_val(directory), ".", X_OK, AT_EACCESS);
   if (outcome == -1 && unsupported(errno)) {
     struct stat status;
     call = "fstatat";
-    outcome = fstatat(Int_val(folder), ".", &status, AT_SYMLINK_NOFOLLOW);
+    outcome = fstatat(Int_val(directory), ".", &status, AT_SYMLINK_NOFOLLOW);
   }
   caml_leave_blocking_section();
   if (outcome == -1) {
@@ -108,10 +102,10 @@ static void free_names(char **names, size_t count) {
   free(names);
 }
 
-CAMLprim value sinter_file_read_list(value folder) {
-  CAMLparam1(folder);
+CAMLprim value sinter_file_read_list(value directory) {
+  CAMLparam1(directory);
   CAMLlocal3(list, name, cell);
-  int copy = fcntl(Int_val(folder), F_DUPFD_CLOEXEC, 0);
+  int copy = fcntl(Int_val(directory), F_DUPFD_CLOEXEC, 0);
   if (copy == -1) {
     caml_uerror("fcntl", Nothing);
   }
