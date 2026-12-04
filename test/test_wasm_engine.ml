@@ -285,13 +285,17 @@ let rec spin_when_free i =
       spin_when_free i
   | result -> result
 
-let rec wait_for_the_use i =
+let rec wait_for_the_use ~finished i =
   match Instance.memory_size i "memory" with
-  | Error Busy -> ()
+  | Error Busy -> true
   | Ok _ ->
-      Domain.cpu_relax ();
-      wait_for_the_use i
+      if Atomic.get finished then false
+      else (
+        Domain.cpu_relax ();
+        wait_for_the_use ~finished i)
   | Error f -> Alcotest.fail (failure_text f)
+
+let spin_fuels = [ 300_000_000; 600_000_000; 1_200_000_000; 2_400_000_000 ]
 
 let instance_cases =
   [
@@ -623,43 +627,57 @@ let instance_cases =
                 (loop $l (br $l))) (func (export \"one\") (result i32) \
                 (i32.const 1)))")
         in
-        with_instance ~limits:(changed ~fuel:300_000_000 small) m (fun i ->
-            let finished = Atomic.make false in
-            let spinner =
-              Domain.spawn (fun () ->
-                  let result = spin_when_free i in
-                  Atomic.set finished true;
-                  result)
-            in
-            wait_for_the_use i;
-            let busy = ref 0 in
-            while not (Atomic.get finished) do
-              (match Instance.write i ~memory:"memory" ~address:9 "\x01" with
-              | Error Busy -> incr busy
-              | Ok () -> (
-                  match Instance.write i ~memory:"memory" ~address:9 "\x00" with
-                  | Ok () -> ()
-                  | Error f -> Alcotest.fail (failure_text f))
-              | Error f -> Alcotest.fail (failure_text f));
-              (match Instance.invoke i "one" [] Instance.Result_type.I32 with
-              | Error Busy -> incr busy
-              | Error (Stopped Fuel) -> ()
-              | Ok 1l -> ()
-              | Ok _ -> Alcotest.fail "one is not 1"
-              | Error f -> Alcotest.fail (failure_text f));
-              match Instance.memory_size i "memory" with
-              | Error Busy | Ok 65_536 -> ()
-              | Ok n -> Alcotest.failf "a size of %d" n
-              | Error f -> Alcotest.fail (failure_text f)
-            done;
-            (match Domain.join spinner with
-            | Error (Stopped Fuel) -> ()
-            | Error f -> Alcotest.failf "the spin: %s" (failure_text f)
-            | Ok () -> Alcotest.fail "the spin ended");
-            if !busy = 0 then Alcotest.fail "no use was busy while the spin ran";
-            Alcotest.(check string)
-              "the byte that no busy write changed" "\x00"
-              (read i ~address:9 ~length:1)));
+        let rec attempt = function
+          | [] -> Alcotest.fail "no use was busy while the spin ran"
+          | fuel :: rest ->
+              let observed =
+                with_instance ~limits:(changed ~fuel small) m (fun i ->
+                    let finished = Atomic.make false in
+                    let spinner =
+                      Domain.spawn (fun () ->
+                          Fun.protect
+                            ~finally:(fun () -> Atomic.set finished true)
+                            (fun () -> spin_when_free i))
+                    in
+                    let saw_busy = wait_for_the_use ~finished i in
+                    let busy = ref 0 in
+                    while saw_busy && not (Atomic.get finished) do
+                      (match
+                         Instance.write i ~memory:"memory" ~address:9 "\x01"
+                       with
+                      | Error Busy -> incr busy
+                      | Ok () -> (
+                          match
+                            Instance.write i ~memory:"memory" ~address:9 "\x00"
+                          with
+                          | Ok () -> ()
+                          | Error f -> Alcotest.fail (failure_text f))
+                      | Error f -> Alcotest.fail (failure_text f));
+                      (match
+                         Instance.invoke i "one" [] Instance.Result_type.I32
+                       with
+                      | Error Busy -> incr busy
+                      | Error (Stopped Fuel) -> ()
+                      | Ok 1l -> ()
+                      | Ok _ -> Alcotest.fail "one is not 1"
+                      | Error f -> Alcotest.fail (failure_text f));
+                      match Instance.memory_size i "memory" with
+                      | Error Busy | Ok 65_536 -> ()
+                      | Ok n -> Alcotest.failf "a size of %d" n
+                      | Error f -> Alcotest.fail (failure_text f)
+                    done;
+                    (match Domain.join spinner with
+                    | Error (Stopped Fuel) -> ()
+                    | Error f -> Alcotest.failf "the spin: %s" (failure_text f)
+                    | Ok () -> Alcotest.fail "the spin ended");
+                    Alcotest.(check string)
+                      "the byte that no busy write changed" "\x00"
+                      (read i ~address:9 ~length:1);
+                    saw_busy && !busy > 0)
+              in
+              if not observed then attempt rest
+        in
+        attempt spin_fuels);
     case "a release while another domain uses the instance waits for that use"
       (fun () ->
         let m =
@@ -668,18 +686,32 @@ let instance_cases =
                "(module (memory (export \"memory\") 1) (func (export \"spin\") \
                 (loop $l (br $l))))")
         in
-        match Instance.create m (changed ~fuel:300_000_000 small) with
-        | Error f -> Alcotest.fail (failure_text f)
-        | Ok i ->
-            let spinner = Domain.spawn (fun () -> spin_when_free i) in
-            wait_for_the_use i;
-            Instance.release i;
-            (match Domain.join spinner with
-            | Error (Stopped Fuel) -> ()
-            | Error f -> Alcotest.failf "the spin: %s" (failure_text f)
-            | Ok () -> Alcotest.fail "the spin ended");
-            raises_invalid_argument "an invocation after the release" (fun () ->
-                Instance.invoke i "spin" [] Instance.Result_type.Nothing));
+        let rec attempt = function
+          | [] ->
+              Alcotest.fail "the spin ended before release could wait for it"
+          | fuel :: rest -> (
+              match Instance.create m (changed ~fuel small) with
+              | Error f -> Alcotest.fail (failure_text f)
+              | Ok i ->
+                  let finished = Atomic.make false in
+                  let spinner =
+                    Domain.spawn (fun () ->
+                        Fun.protect
+                          ~finally:(fun () -> Atomic.set finished true)
+                          (fun () -> spin_when_free i))
+                  in
+                  let saw_busy = wait_for_the_use ~finished i in
+                  Instance.release i;
+                  (match Domain.join spinner with
+                  | Error (Stopped Fuel) -> ()
+                  | Error f -> Alcotest.failf "the spin: %s" (failure_text f)
+                  | Ok () -> Alcotest.fail "the spin ended");
+                  raises_invalid_argument "an invocation after the release"
+                    (fun () ->
+                      Instance.invoke i "spin" [] Instance.Result_type.Nothing);
+                  if not saw_busy then attempt rest)
+        in
+        attempt spin_fuels);
     case "two domains use one engine and one module at the same time" (fun () ->
         let m = Lazy.force counter in
         let work () =

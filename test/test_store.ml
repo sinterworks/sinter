@@ -539,13 +539,17 @@ let rec spin_when_free store i =
       spin_when_free store i
   | result -> result
 
-let rec wait_for_the_use store i =
+let rec wait_for_the_use ~finished store i =
   match Store.memory_size store i "memory" with
-  | Error Busy -> ()
+  | Error Busy -> true
   | Ok _ ->
-      Domain.cpu_relax ();
-      wait_for_the_use store i
+      if Atomic.get finished then false
+      else (
+        Domain.cpu_relax ();
+        wait_for_the_use ~finished store i)
   | Error f -> Alcotest.fail (failure_text f)
+
+let spin_fuels = [ 300_000_000; 600_000_000; 1_200_000_000; 2_400_000_000 ]
 
 let release_cases =
   [
@@ -572,54 +576,79 @@ let release_cases =
             Store.grow_table store i "table" 1));
     case "a use while another domain uses the store is busy and changes nothing"
       (fun () ->
-        with_store ~limits:(limits ~fuel:300_000_000 ~memory:page ~table:10)
-          (fun store ->
-            let i = instantiate store (Lazy.force spinner) [] in
-            let finished = Atomic.make false in
-            let other =
-              Domain.spawn (fun () ->
-                  let result = spin_when_free store i in
-                  Atomic.set finished true;
-                  result)
-            in
-            wait_for_the_use store i;
-            let busy = ref 0 in
-            while not (Atomic.get finished) do
-              match Store.write store i ~memory:"memory" ~address:9 "\x01" with
-              | Error Busy -> incr busy
-              | Ok () -> (
-                  match
-                    Store.write store i ~memory:"memory" ~address:9 "\x00"
-                  with
-                  | Ok () -> ()
-                  | Error f -> Alcotest.fail (failure_text f))
-              | Error f -> Alcotest.fail (failure_text f)
-            done;
-            (match Domain.join other with
-            | Error (Stopped Fuel) -> ()
-            | Error f -> Alcotest.failf "the spin: %s" (failure_text f)
-            | Ok () -> Alcotest.fail "the spin ended");
-            if !busy = 0 then Alcotest.fail "no use was busy while the spin ran";
-            Alcotest.(check string)
-              "the byte that no busy write changed" "\x00"
-              (ok "read"
-                 (Store.read store i ~memory:"memory" ~address:9 ~length:1))));
+        let rec attempt = function
+          | [] -> Alcotest.fail "no use was busy while the spin ran"
+          | fuel :: rest ->
+              let observed =
+                with_store ~limits:(limits ~fuel ~memory:page ~table:10)
+                  (fun store ->
+                    let i = instantiate store (Lazy.force spinner) [] in
+                    let finished = Atomic.make false in
+                    let other =
+                      Domain.spawn (fun () ->
+                          Fun.protect
+                            ~finally:(fun () -> Atomic.set finished true)
+                            (fun () -> spin_when_free store i))
+                    in
+                    let saw_busy = wait_for_the_use ~finished store i in
+                    let busy = ref 0 in
+                    while saw_busy && not (Atomic.get finished) do
+                      match
+                        Store.write store i ~memory:"memory" ~address:9 "\x01"
+                      with
+                      | Error Busy -> incr busy
+                      | Ok () -> (
+                          match
+                            Store.write store i ~memory:"memory" ~address:9
+                              "\x00"
+                          with
+                          | Ok () -> ()
+                          | Error f -> Alcotest.fail (failure_text f))
+                      | Error f -> Alcotest.fail (failure_text f)
+                    done;
+                    (match Domain.join other with
+                    | Error (Stopped Fuel) -> ()
+                    | Error f -> Alcotest.failf "the spin: %s" (failure_text f)
+                    | Ok () -> Alcotest.fail "the spin ended");
+                    Alcotest.(check string)
+                      "the byte that no busy write changed" "\x00"
+                      (ok "read"
+                         (Store.read store i ~memory:"memory" ~address:9
+                            ~length:1));
+                    saw_busy && !busy > 0)
+              in
+              if not observed then attempt rest
+        in
+        attempt spin_fuels);
     case "a release while another domain uses the store waits for that use"
       (fun () ->
-        let store =
-          Store.create (Lazy.force engine)
-            (limits ~fuel:300_000_000 ~memory:page ~table:10)
+        let rec attempt = function
+          | [] ->
+              Alcotest.fail "the spin ended before release could wait for it"
+          | fuel :: rest ->
+              let store =
+                Store.create (Lazy.force engine)
+                  (limits ~fuel ~memory:page ~table:10)
+              in
+              let i = instantiate store (Lazy.force spinner) [] in
+              let finished = Atomic.make false in
+              let other =
+                Domain.spawn (fun () ->
+                    Fun.protect
+                      ~finally:(fun () -> Atomic.set finished true)
+                      (fun () -> spin_when_free store i))
+              in
+              let saw_busy = wait_for_the_use ~finished store i in
+              Store.release store;
+              (match Domain.join other with
+              | Error (Stopped Fuel) -> ()
+              | Error f -> Alcotest.failf "the spin: %s" (failure_text f)
+              | Ok () -> Alcotest.fail "the spin ended");
+              raises_invalid_argument "an invocation after the release"
+                (fun () -> Store.invoke store i "spin" [] Nothing);
+              if not saw_busy then attempt rest
         in
-        let i = instantiate store (Lazy.force spinner) [] in
-        let other = Domain.spawn (fun () -> spin_when_free store i) in
-        wait_for_the_use store i;
-        Store.release store;
-        (match Domain.join other with
-        | Error (Stopped Fuel) -> ()
-        | Error f -> Alcotest.failf "the spin: %s" (failure_text f)
-        | Ok () -> Alcotest.fail "the spin ended");
-        raises_invalid_argument "an invocation after the release" (fun () ->
-            Store.invoke store i "spin" [] Nothing));
+        attempt spin_fuels);
   ]
 
 let import_text (i : Wasm_module.import) =
