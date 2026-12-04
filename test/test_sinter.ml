@@ -42,6 +42,7 @@ let () =
       ("slug", Test_slug.tests);
       ("wasm engine", Test_wasm_engine.tests);
       ("wasm stores", Test_store.tests);
+      ("text", Test_text.tests);
       ("hashes", Test_hashes.tests);
       ("vector reader", Test_vector_reader.tests);
       ("architecture", Test_architecture.tests);

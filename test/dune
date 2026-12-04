@@ -47,7 +47,6 @@
   test_tag_inputs
   test_test_vector_file_name
   test_test_vectors
-  test_text
   test_tree_inputs
   test_tree_items
   test_wildmatch
@@ -67,6 +66,7 @@
  (libraries
   sinter_core
   sinter_bridge
+  sinter_text
   sinter_hashes
   sinter_toml
   sinter_wasm_engine
@@ -83,7 +83,7 @@
 (executable
  (name gen_diff_vectors)
  (modules gen_diff_vectors)
- (libraries yojson))
+ (libraries sinter_text yojson))
 
 (subdir
  cases/scan-prints-the-facts-of-the-repository/tree
