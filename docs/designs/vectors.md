@@ -457,7 +457,7 @@ form slice of `L` in the text of `f`.
     documents#{file-readers@r1, position-subject@r1, slice-location@r1},
     findings#{ackable-finding@r1, finding-part@r1, location@r1},
     identifiers#external-namespaces@r1,
-    lifecycle#{historical-file@r1, historical-paths@r1, successor@r1},
+    lifecycle#{historical-file@r1, historical-paths@r1},
     object-store#tree-object-store@r1,
     ontology#{declared-item@r1, parameter@r1, retired-item@r1, tree@r1},
     #{vector-files@r1, vector-file@r1, form-pin-target@r1},
@@ -486,9 +486,8 @@ The subject of that finding is the `position-subject` of the form
 position of `L` in `f`. Its `location` is the `slice-location` of the
 form slice of `L` in the text of `f`. The message, mark, and related
 messages of that finding are chosen by the program that returns the
-finding (`finding-part`). That finding is `ackable` (`ackable-finding`)
-when, and only when, `y` has no `successor` in `T` under these bindings.
-Otherwise, that finding is not ackable.
+finding (`finding-part`). That finding is not `ackable`
+(`ackable-finding`).
 
 ### Returning form-pin findings
 
@@ -638,7 +637,7 @@ punctuation characters in a
     findings#{ackable-finding@r1, finding-subject@r1, location@r1},
     documents#{file-readers@r1, tree-containment@r1},
     approval#{approval-kinds@r1, in-force-item@r1, persons@r1},
-    lifecycle#{historical-paths@r1, successor@r1},
+    lifecycle#historical-paths@r1,
     #{
         vector-files@r1, retired-form-finding@r1,
         give-retired-form-findings@r1,
@@ -665,7 +664,6 @@ only the members listed in this table, and each JSON string represents a
 | `input.items[].design` | string (optional) | `item-name` of the `design` that holds the item (`containment`, `tree-containment`); absent when no design holds the item |
 | `input.items[].spec` | string (optional) | `item-name` of the `spec` that holds the item (`containment`, `tree-containment`); absent when no spec holds the item |
 | `input.items[].in-force` | boolean | `true` when in force (`in-force-item`), `false` when retired (`retired-item`) |
-| `input.items[].has-successor` | boolean | `true` when the item has one or more `successor`s in the tree, `false` otherwise |
 | `input.vector-files` | array of 2-string arrays (optional) | valid binding of `vector-files`, holding `[target-name, file-path]` pairs (element order has no meaning); absent when `vector-files` is unbound |
 | `input.historical-paths` | array of strings (optional) | valid binding of `historical-paths` (`path-set`), holding its path set members in order; absent when `historical-paths` is unbound |
 | `values.findings[]` | array of objects | all `retired-form-finding` entries of the tree, sorted in `code-point-order` of `subject` |
@@ -684,14 +682,13 @@ For a `conforming-program` under `give-retired-form-findings`,
 @example Sample lines testing
 [give-retired-form-findings](sinter:#give-retired-form-findings@r1) and
 [retired-form-finding](sinter:#retired-form-finding@r1) on a retired
-schema with no [successor](sinter:lifecycle#successor@r1) and on a
-vector file negated out of
+schema and on a vector file negated out of
 [historical-paths](sinter:lifecycle#historical-paths@r1)
 ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#retired-forms-vector@r1","group":"retired-forms","input":{"files":{"docs/d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"items":[{"has-successor":false,"in-force":true,"kind":"design","name":"d"},{"design":"d","has-successor":false,"in-force":false,"kind":"schema","name":"d#q"}],"vector-files":[["d","docs/d.test-vectors.jsonl"]]},"note":"retired schema with no successor gives ackable retired-form finding when historical-paths is unbound","values":{"findings":[{"ackable":true,"location":{"path":"docs/d.test-vectors.jsonl","span":{"from":9,"to":14}},"subject":"docs/d.test-vectors.jsonl@L1C10"}]}}
-{"form":"#retired-forms-vector@r1","group":"retired-forms","input":{"files":{"archive/live.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"historical-paths":["archive/**","!archive/live.test-vectors.jsonl"],"items":[{"has-successor":false,"in-force":true,"kind":"design","name":"d"},{"design":"d","has-successor":false,"in-force":false,"kind":"schema","name":"d#q"}],"vector-files":[["d","archive/live.test-vectors.jsonl"]]},"note":"vector file negated out of historical-paths still produces retired-form finding","values":{"findings":[{"ackable":true,"location":{"path":"archive/live.test-vectors.jsonl","span":{"from":9,"to":14}},"subject":"archive/live.test-vectors.jsonl@L1C10"}]}}
+{"form":"#retired-forms-vector@r1","group":"retired-forms","input":{"files":{"docs/d.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"items":[{"in-force":true,"kind":"design","name":"d"},{"design":"d","in-force":false,"kind":"schema","name":"d#q"}],"vector-files":[["d","docs/d.test-vectors.jsonl"]]},"note":"retired schema gives non-ackable retired-form finding when historical-paths is unbound","values":{"findings":[{"ackable":false,"location":{"path":"docs/d.test-vectors.jsonl","span":{"from":9,"to":14}},"subject":"docs/d.test-vectors.jsonl@L1C10"}]}}
+{"form":"#retired-forms-vector@r1","group":"retired-forms","input":{"files":{"archive/live.test-vectors.jsonl":"{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"valid\"}\n"},"historical-paths":["archive/**","!archive/live.test-vectors.jsonl"],"items":[{"in-force":true,"kind":"design","name":"d"},{"design":"d","in-force":false,"kind":"schema","name":"d#q"}],"vector-files":[["d","archive/live.test-vectors.jsonl"]]},"note":"vector file negated out of historical-paths still produces retired-form finding","values":{"findings":[{"ackable":false,"location":{"path":"archive/live.test-vectors.jsonl","span":{"from":9,"to":14}},"subject":"archive/live.test-vectors.jsonl@L1C10"}]}}
 ```
 
 ## Verification coverage
