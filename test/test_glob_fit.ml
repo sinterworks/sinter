@@ -13,27 +13,29 @@ let valid_glob text =
   | Ok glob -> glob
   | Error _ -> Alcotest.fail "not a valid glob"
 
-let fits ~path ~glob = Glob.fits (valid_glob glob) (valid_path path)
+let matches ~path ~glob = Glob.matches (valid_glob glob) (valid_path path)
 
 let give_glob (vector : Vectors.vector) =
   either (is_valid_glob (text_of (json_string vector.input))) "valid" "invalid"
 
-let give_fit (vector : Vectors.vector) =
+let give_match (vector : Vectors.vector) =
   let path = text_of (json_string (json_member "path" vector.input)) in
   let glob = text_of (json_string (json_member "glob" vector.input)) in
-  either (fits ~path ~glob) "fits" "does not fit"
+  either (matches ~path ~glob) "matches" "does not match"
 
-(* @verifies files[globs]
-   The vectors check "valid" and "invalid" for texts that match `glob` and
-   texts that do not. *)
+(* @verifies files#glob-vector@r1
+   Passes the text of each vector in group globs to Glob.of_text and fails when
+   "valid" or "invalid" differs from the vector. *)
 let glob_vectors =
-  Vectors.group files_set ~name:"globs" ~form:"#glob-vector=v1" give_glob
+  Vectors.group files_set ~name:"globs" ~form:"#glob-vector@r1" give_glob
 
-(* @verifies files[fits]
-   The vectors check "fits" and "does not fit" for pairs of a valid path and
-   a valid glob. *)
-let fit_vectors =
-  Vectors.group files_set ~name:"fits" ~form:"#fit-vector=v1" give_fit
+(* @verifies files#glob-match-vector@r1
+   Passes the valid glob and the valid path of each vector in group matches to
+   Glob.matches and fails when "matches" or "does not match" differs from the
+   vector. *)
+let match_vectors =
+  Vectors.group files_set ~name:"matches" ~form:"#glob-match-vector@r1"
+    give_match
 
 let single_stars text =
   let buffer = Buffer.create (String.length text) in
@@ -70,10 +72,10 @@ let glob_gen =
     (joined segment_gen (Gen.int_range 1 4))
     Gen.bool
 
-(* @verifies files#validate-globs=v1
-   A validation that gave "valid" for a generated text that does not match
-   `glob`, or "invalid" for one that does, fails the comparison with a direct
-   reading of the production. *)
+(* @verifies files#validate-globs@r1
+   Fails when Glob.of_text gives "valid" for a generated text that does not
+   match the production `glob`, or "invalid" for one that does, as a direct
+   reading of the production decides. *)
 let validation_of_globs_follows_the_production =
   property ~name:"a text is a valid glob when it matches glob" ~print:print_text
     text_gen (fun text ->
@@ -82,25 +84,27 @@ let validation_of_globs_follows_the_production =
 let print_pair (path, glob) =
   Printf.sprintf "path %s, glob %s" (print_text path) (print_text glob)
 
-(* @verifies files#decide-glob-fit=v1
-   A decision that differed from glob-fit for a generated valid path and valid
-   glob fails the comparison with a direct reading of the atom. *)
-let fit_follows_the_atom =
-  property ~count:2000 ~name:"a valid path fits a valid glob as glob-fit says"
+(* @verifies files#match-globs@r1
+   Fails when Glob.matches differs from glob-match for a generated valid path
+   and valid glob, as a direct reading of the atom decides. *)
+let match_follows_the_atom =
+  property ~count:2000
+    ~name:"a valid path matches a valid glob as glob-match says"
     ~print:print_pair (Gen.pair path_gen glob_gen) (fun (path, glob) ->
       Bool.equal
-        (fits ~path:(of_uchars path) ~glob:(of_uchars glob))
-        (Paths_reference.fits ~path ~glob))
+        (matches ~path:(of_uchars path) ~glob:(of_uchars glob))
+        (Paths_reference.matches ~path ~glob))
 
 let letters alphabet length =
   Gen.string_size ~gen:(Gen.oneof_list alphabet) (Gen.int_range 1 length)
 
-(* @verifies files#decide-glob-fit=v1
-   A decision that differed from glob-fit for a generated file name and glob
-   segment with `*`, over few letters so that pieces repeat and overlap,
-   fails the comparison with a direct reading of the atom. *)
-let name_fit_follows_the_atom =
-  property ~count:5000 ~name:"a file name fits a glob segment as glob-fit says"
+(* @verifies files#match-globs@r1
+   Fails when Glob.matches differs from glob-match for a generated path
+   segment and glob segment with `*`, over few letters so that pieces repeat
+   and overlap, as a direct reading of the atom decides. *)
+let segment_match_follows_the_atom =
+  property ~count:5000
+    ~name:"a path segment matches a glob segment as glob-match says"
     ~print:print_pair
     (Gen.pair
        (Gen.map uchars_of_string (letters [ 'a'; 'b' ] 6))
@@ -109,11 +113,12 @@ let name_fit_follows_the_atom =
           (letters [ 'a'; 'b'; '*' ] 7)))
     (fun (path, glob) ->
       Bool.equal
-        (fits ~path:(of_uchars path) ~glob:(of_uchars glob))
-        (Paths_reference.fits ~path ~glob))
+        (matches ~path:(of_uchars path) ~glob:(of_uchars glob))
+        (Paths_reference.matches ~path ~glob))
 
 let slash_is_double_star =
-  property ~name:"a valid glob that ends with / fits as the same glob with /**"
+  property
+    ~name:"a valid glob that ends with / matches as the same glob with /**"
     ~print:print_pair
     (Gen.pair path_gen
        (Gen.map uchars_of_string (joined segment_gen (Gen.int_range 1 4))))
@@ -121,8 +126,8 @@ let slash_is_double_star =
       let with_slash = glob @ uchars_of_string "/" in
       let with_stars = glob @ uchars_of_string "/**" in
       Bool.equal
-        (fits ~path:(of_uchars path) ~glob:(of_uchars with_slash))
-        (fits ~path:(of_uchars path) ~glob:(of_uchars with_stars)))
+        (matches ~path:(of_uchars path) ~glob:(of_uchars with_slash))
+        (matches ~path:(of_uchars path) ~glob:(of_uchars with_stars)))
 
 let glob_error =
   Alcotest.testable
@@ -136,9 +141,9 @@ let glob_error =
         | Glob.Adjacent_stars k -> Printf.sprintf "Adjacent_stars %d" k))
     ( = )
 
-(* @verifies conformance#reject-invalid-inputs=v1
-   A text that is not a valid glob fails Glob.of_text with the error of its
-   first bad part. *)
+(* @verifies conformance#reject-invalid-inputs@r1
+   Fails unless a text that is not a valid glob gives Glob.of_text the error of
+   its first bad part. *)
 let glob_names_the_first_part_with_a_fault () =
   List.iter
     (fun (text, error) ->
@@ -160,6 +165,9 @@ let glob_names_the_first_part_with_a_fault () =
       ("a/[b]", Glob.Forbidden_character 2);
       ("{a}", Glob.Forbidden_character 1);
       ("a\\b", Glob.Forbidden_character 1);
+      ("a\000.md", Glob.Forbidden_character 1);
+      ("a/b\000/**", Glob.Forbidden_character 2);
+      ("src/**.ts", Glob.Adjacent_stars 2);
     ]
 
 let glob_keeps_its_text_and_segments =
@@ -182,26 +190,91 @@ let long_globs_have_results () =
   let stars = String.concat "/" (List.init 2_000 (fun _ -> "**")) ^ "/b" in
   let path = String.concat "/" (List.init 2_000 (fun _ -> "a")) in
   Alcotest.(check bool)
-    "2,000 segments ** and 2,000 file names" false
-    (fits ~path:(text_of path) ~glob:(text_of stars));
+    "2,000 segments ** and 2,000 path segments" false
+    (matches ~path:(text_of path) ~glob:(text_of stars));
   Alcotest.(check bool)
     "a star segment of 5,000 characters" true
-    (fits
+    (matches
        ~path:(text_of (String.make 5_000 'a'))
        ~glob:(text_of (String.concat "*" (List.init 2_500 (fun _ -> "a")))))
 
-let vector_groups = [ glob_vectors; fit_vectors ]
+let blanks_and_line_feeds_are_glob_characters () =
+  List.iter
+    (fun text ->
+      Alcotest.(check bool)
+        (String.escaped text) true
+        (is_valid_glob (text_of text)))
+    [ " a"; "a\t"; "a\nb/*"; "!x"; "a*b*c"; "..."; "**/" ]
+
+let leading_dot_and_letter_case () =
+  List.iter
+    (fun (glob, path, expected) ->
+      Alcotest.(check bool)
+        (glob ^ " ~ " ^ path)
+        expected
+        (matches ~path:(text_of path) ~glob:(text_of glob)))
+    [
+      ("*.md", ".md", true);
+      ("*", ".github", true);
+      ("**", ".github/ci.yml", true);
+      ("Docs/*", "docs/a.md", false);
+      ("caf\xc3\xa9", "cafe\xcc\x81", false);
+      ("*\xc3\xa9", "\xc3\xa9", true);
+      ("a/**/b", "a/b", true);
+      ("**/x/**", "a/x", false);
+      ("docs/", "docs", false);
+    ]
+
+let seconds f =
+  let best = ref infinity in
+  for _ = 1 to 3 do
+    let start = Unix.gettimeofday () in
+    ignore (Sys.opaque_identity (f ()));
+    best := Float.min !best (Unix.gettimeofday () -. start)
+  done;
+  !best
+
+let grows_polynomially name make =
+  let small = seconds (make 64) and large = seconds (make 256) in
+  if large > 64. *. Float.max small 0.002 then
+    Alcotest.failf "%s: %.4f s at n = 64 and %.4f s at n = 256" name small large
+
+let star_segment n () =
+  matches
+    ~path:(text_of (String.make (4 * n) 'a'))
+    ~glob:(text_of (String.concat "*" (List.init n (fun _ -> "a")) ^ "*b"))
+
+let double_star_segments n () =
+  matches
+    ~path:(text_of (String.concat "/" (List.init (4 * n) (fun _ -> "a"))))
+    ~glob:(text_of (String.concat "/" (List.init n (fun _ -> "**/a")) ^ "/b"))
+
+(* @verifies files#match-globs@r1
+   Fails when the time of Glob.matches on an adversarial star segment, or on
+   many `**` glob segments, grows from n = 64 to n = 256 by more than a
+   polynomial of degree 3 allows. *)
+let matching_grows_polynomially () =
+  grows_polynomially "*a*a*...*b" star_segment;
+  grows_polynomially "**/a/**/a/.../b" double_star_segments
+
+let vector_groups = [ glob_vectors; match_vectors ]
 
 let tests =
   Vectors.tests "files" vector_groups
   @ [
       validation_of_globs_follows_the_production;
-      fit_follows_the_atom;
-      name_fit_follows_the_atom;
+      match_follows_the_atom;
+      segment_match_follows_the_atom;
       slash_is_double_star;
       Alcotest.test_case "a text that is no valid glob names its first bad part"
         `Quick glob_names_the_first_part_with_a_fault;
       glob_keeps_its_text_and_segments;
       Alcotest.test_case "long globs have results" `Quick
         long_globs_have_results;
+      Alcotest.test_case "blanks and line feeds are glob characters" `Quick
+        blanks_and_line_feeds_are_glob_characters;
+      Alcotest.test_case "a leading dot is plain and letter case matters" `Quick
+        leading_dot_and_letter_case;
+      Alcotest.test_case "matching grows polynomially" `Quick
+        matching_grows_polynomially;
     ]

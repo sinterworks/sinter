@@ -43,6 +43,11 @@ let () =
       ("wasm engine", Test_wasm_engine.tests);
       ("wasm stores", Test_store.tests);
       ("text", Test_text.tests);
+      ("paths", Test_path.tests);
+      ("globs", Test_glob_fit.tests);
+      ("path sets", Test_path_set.tests);
+      ("file read", Test_file_read.tests);
+      ("store fs", Test_store_fs.tests);
       ("hashes", Test_hashes.tests);
       ("vector reader", Test_vector_reader.tests);
       ("architecture", Test_architecture.tests);

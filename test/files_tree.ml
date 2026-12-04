@@ -4,7 +4,7 @@
 type permissions = { read : bool; search : bool; write : bool }
 
 type kind =
-  | Folder of (string * file) list
+  | Directory of (string * file) list
   | Regular of (string * int) list
   | Link of string
   | Pipe
@@ -20,8 +20,8 @@ let regular content =
     owned_by_other = false;
   }
 
-let folder entries =
-  { kind = Folder entries; permissions = every; owned_by_other = false }
+let directory entries =
+  { kind = Directory entries; permissions = every; owned_by_other = false }
 
 let fail format = Printf.ksprintf failwith format
 
@@ -41,29 +41,14 @@ let fields = function
   | `Assoc fields -> fields
   | other -> fail "not a JSON object: %s" (Yojson.Basic.to_string other)
 
-let string_of = function
-  | `String text -> text
-  | other -> fail "not a JSON string: %s" (Yojson.Basic.to_string other)
-
-let pieces bytes_member json =
+let payload json =
   match json with
-  | `List pieces ->
-      List.map
-        (fun piece ->
-          let fields = fields piece in
-          if List.length fields <> 2 then
-            fail "a piece with other members: %s" (Yojson.Basic.to_string piece);
-          let times =
-            match List.assoc_opt "times" fields with
-            | Some (`Int times) when times >= 1 -> times
-            | _ -> fail "no times in %s" (Yojson.Basic.to_string piece)
-          in
-          match List.assoc_opt bytes_member fields with
-          | Some value -> (string_of value, times)
-          | None ->
-              fail "no %s in %s" bytes_member (Yojson.Basic.to_string piece))
-        pieces
-  | other -> fail "not pieces: %s" (Yojson.Basic.to_string other)
+  | `String text ->
+      if not (String.is_valid_utf_8 text) then
+        fail "a byte payload string that is not UTF-8";
+      text
+  | `Assoc [ ("hex", `String digits) ] -> of_hex digits
+  | other -> fail "not a byte payload: %s" (Yojson.Basic.to_string other)
 
 let bytes_of_pieces pieces =
   let buffer = Buffer.create 64 in
@@ -74,8 +59,6 @@ let bytes_of_pieces pieces =
       done)
     pieces;
   Buffer.contents buffer
-
-let text_of_pieces json = bytes_of_pieces (pieces "text" json)
 
 let check_entry_name name =
   if
@@ -111,34 +94,32 @@ let rec of_json json =
               List.map
                 (fun entry ->
                   let entry_fields = fields entry in
-                  if List.length entry_fields <> 2 then
-                    fail "an entry object with other members";
-                  ( check_entry_name
-                      (of_hex (string_of (List.assoc "name" entry_fields))),
-                    of_json (List.assoc "file" entry_fields) ))
+                  match entry_fields with
+                  | [ ("file", file); ("name", name) ]
+                  | [ ("name", name); ("file", file) ] ->
+                      (check_entry_name (payload name), of_json file)
+                  | _ -> fail "an entry object with other members")
                 entries
           | other -> fail "entries: %s" (Yojson.Basic.to_string other)
         in
-        (Folder entries, [ "entries" ])
+        let names = List.map fst entries in
+        if names <> List.sort_uniq String.compare names then
+          fail "entry names not in increasing byte order, or repeated";
+        (Directory entries, [ "entries" ])
     | `String "regular file" ->
-        ( Regular
-            (List.map
-               (fun (hex, times) -> (of_hex hex, times))
-               (pieces "bytes" (member "content"))),
-          [ "content" ] )
+        (Regular [ (payload (member "content"), 1) ], [ "content" ])
     | `String "symbolic link" ->
-        ( Link (check_reference (of_hex (string_of (member "reference")))),
-          [ "reference" ] )
+        (Link (check_reference (payload (member "reference"))), [ "reference" ])
     | `String "FIFO special file" -> (Pipe, [])
     | other -> fail "type %s" (Yojson.Basic.to_string other)
   in
   let allowed =
     ("type" :: own)
-    @ (match kind with
-      | Link _ -> []
-      | Folder _ -> [ "read"; "search"; "write" ]
-      | Regular _ | Pipe -> [ "read"; "write" ])
-    @ [ "owned-by-other" ]
+    @
+    match kind with
+    | Link _ -> []
+    | Directory _ -> [ "read"; "search"; "write" ]
+    | Regular _ | Pipe -> [ "read"; "write" ]
   in
   List.iter
     (fun (name, _) ->
@@ -152,7 +133,7 @@ let rec of_json json =
         search = flag "search" true;
         write = flag "write" true;
       };
-    owned_by_other = flag "owned-by-other" false;
+    owned_by_other = false;
   }
 
 let effective_root () = Unix.geteuid () = 0
@@ -190,7 +171,7 @@ let make names name file =
   let here = show (name :: names) in
   try
     match file.kind with
-    | Folder _ -> Unix.mkdir name 0o700
+    | Directory _ -> Unix.mkdir name 0o700
     | Regular pieces ->
         Out_channel.with_open_gen
           [ Open_wronly; Open_creat; Open_excl; Open_binary ] 0o600 name
@@ -211,7 +192,7 @@ let make names name file =
 let rec build names name file =
   make names name file;
   match file.kind with
-  | Folder entries ->
+  | Directory entries ->
       inside name (fun () ->
           List.iter
             (fun (entry, file) -> build (name :: names) entry file)
@@ -219,7 +200,7 @@ let rec build names name file =
   | Regular _ | Link _ | Pipe -> ()
 
 let kind_name = function
-  | Unix.S_DIR -> "a folder"
+  | Unix.S_DIR -> "a directory"
   | Unix.S_REG -> "a regular file"
   | Unix.S_LNK -> "a symbolic link"
   | Unix.S_FIFO -> "a pipe"
@@ -233,7 +214,7 @@ let rec check_stored device names name file =
   if stat.st_dev <> device then not_stored "%s is on another file system" here;
   let expected =
     match file.kind with
-    | Folder _ -> Unix.S_DIR
+    | Directory _ -> Unix.S_DIR
     | Regular _ -> Unix.S_REG
     | Link _ -> Unix.S_LNK
     | Pipe -> Unix.S_FIFO
@@ -241,7 +222,7 @@ let rec check_stored device names name file =
   if stat.st_kind <> expected then
     not_stored "%s is %s" here (kind_name stat.st_kind);
   match file.kind with
-  | Folder entries ->
+  | Directory entries ->
       let listing =
         List.sort String.compare (Array.to_list (Sys.readdir name))
       in
@@ -267,7 +248,10 @@ let mode file =
   let bits =
     (if file.permissions.read then 4 else 0)
     + (if file.permissions.write then 2 else 0)
-    + match file.kind with Folder _ when file.permissions.search -> 1 | _ -> 0
+    +
+    match file.kind with
+    | Directory _ when file.permissions.search -> 1
+    | _ -> 0
   in
   if file.owned_by_other then (bits lsl 6) lor bits else bits lsl 6
 
@@ -294,7 +278,7 @@ let snapshot name file =
       | _ -> None);
     listing =
       (match file.kind with
-      | Folder _ when readable ->
+      | Directory _ when readable ->
           Some (List.sort String.compare (Array.to_list (Sys.readdir name)))
       | _ -> None);
     reference =
@@ -311,7 +295,7 @@ let check_permissions names name file =
       file.owned_by_other;
   match file.kind with
   | Link _ -> ()
-  | Folder _ | Regular _ | Pipe ->
+  | Directory _ | Regular _ | Pipe ->
       List.iter
         (fun (word, permission, wanted) ->
           if has_permission name permission <> wanted then
@@ -324,12 +308,12 @@ let check_permissions names name file =
          ]
         @
         match file.kind with
-        | Folder _ -> [ ("search", Unix.X_OK, file.permissions.search) ]
+        | Directory _ -> [ ("search", Unix.X_OK, file.permissions.search) ]
         | _ -> [])
 
 let rec apply_modes record names name file =
   (match file.kind with
-  | Folder entries ->
+  | Directory entries ->
       inside name (fun () ->
           List.iter
             (fun (entry, file) -> apply_modes record (name :: names) entry file)
@@ -373,7 +357,7 @@ let rec restore record names name file =
             [ Printf.sprintf "%s: %s gives %s" here call (error_text error) ])
   in
   match file.kind with
-  | Folder entries ->
+  | Directory entries ->
       if (Unix.LargeFile.lstat name).st_uid = Unix.geteuid () then
         Unix.chmod name 0o700;
       changes
@@ -419,7 +403,7 @@ let nobody () =
 
 let rec give_away (uid, gid) name file =
   (match file.kind with
-  | Folder entries ->
+  | Directory entries ->
       inside name (fun () ->
           List.iter
             (fun (entry, file) -> give_away (uid, gid) entry file)

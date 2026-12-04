@@ -9,7 +9,7 @@ let is_file_name name =
 let files tree =
   let rec walk prefix (file : Files_tree.file) =
     match file.kind with
-    | Folder entries ->
+    | Directory entries ->
         List.concat_map
           (fun (name, (child : Files_tree.file)) ->
             if not (is_file_name name) then []
@@ -17,7 +17,7 @@ let files tree =
               let path = if prefix = "" then name else prefix ^ "/" ^ name in
               match child.kind with
               | Regular pieces -> [ (path, Files_tree.bytes_of_pieces pieces) ]
-              | Folder _ -> walk path child
+              | Directory _ -> walk path child
               | Link _ | Pipe -> [])
           entries
     | Regular _ | Link _ | Pipe -> []
@@ -49,13 +49,13 @@ let is_pack_path text =
 let rec has_regular_file (file : Files_tree.file) =
   match file.kind with
   | Regular _ -> true
-  | Folder entries ->
+  | Directory entries ->
       List.exists (fun (_, child) -> has_regular_file child) entries
   | Link _ | Pipe -> false
 
 let rec entry_names_are_file_names (file : Files_tree.file) =
   match file.kind with
-  | Folder entries ->
+  | Directory entries ->
       List.for_all
         (fun (name, child) ->
           ((not (has_regular_file child)) || is_file_name name)

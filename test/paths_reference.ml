@@ -15,20 +15,29 @@ let split text =
 let all_dots name = List.for_all (Uchar.equal dot) name
 let is_dots name = name <> [] && all_dots name && List.length name <= 2
 
-let is_file_name name =
+let is_segment name =
   name <> []
   && (not (is_dots name))
-  && List.for_all (fun c -> Uchar.to_int c <> 0) name
+  && List.for_all (fun c -> Uchar.to_int c <> 0 && Uchar.to_int c <> 0x0A) name
 
-let is_path text = List.for_all is_file_name (split text)
-let file_names = split
+let is_blank c = Uchar.to_int c = 0x20 || Uchar.to_int c = 0x09
+
+let blank_edge text =
+  match (text, List.rev text) with
+  | first :: _, last :: _ -> is_blank first || is_blank last
+  | _ -> false
+
+let is_path text =
+  (not (blank_edge text)) && List.for_all is_segment (split text)
+
+let segments = split
 let star = Uchar.of_char '*'
 let bang = Uchar.of_char '!'
 
 let is_glob_char c =
   not
     (List.mem (Uchar.to_int c)
-       [ 0x2A; 0x2F; 0x3F; 0x5B; 0x5C; 0x5D; 0x7B; 0x7D ])
+       [ 0x00; 0x2A; 0x2F; 0x3F; 0x5B; 0x5C; 0x5D; 0x7B; 0x7D ])
 
 let rec stars_apart = function
   | a :: (b :: _ as rest) ->
@@ -60,18 +69,18 @@ let glob_segments text =
   let pieces, trailing = pieces_of_glob text in
   if trailing then pieces @ [ double_star ] else pieces
 
-let rec name_fits name segment =
+let rec segment_matches name segment =
   match (segment, name) with
   | [], [] -> true
   | [], _ :: _ -> false
   | s :: segment_rest, _ when Uchar.equal s star -> (
-      name_fits name segment_rest
+      segment_matches name segment_rest
       ||
       match name with
       | [] -> false
-      | _ :: name_rest -> name_fits name_rest segment)
+      | _ :: name_rest -> segment_matches name_rest segment)
   | s :: segment_rest, c :: name_rest ->
-      Uchar.equal s c && name_fits name_rest segment_rest
+      Uchar.equal s c && segment_matches name_rest segment_rest
   | _ :: _, [] -> false
 
 let rec take_groups names = function
@@ -85,10 +94,10 @@ let rec take_groups names = function
       any names
   | segment :: rest -> (
       match names with
-      | name :: names -> name_fits name segment && take_groups names rest
+      | name :: names -> segment_matches name segment && take_groups names rest
       | [] -> false)
 
-let fits ~path ~glob = take_groups (file_names path) (glob_segments glob)
+let matches ~path ~glob = take_groups (segments path) (glob_segments glob)
 
 let glob_text = function
   | c :: rest when Uchar.equal c bang -> rest
@@ -102,8 +111,8 @@ let is_valid_path_set members =
   && (members = [] || List.exists is_plain members)
 
 let in_set ~path members =
-  List.exists (fun m -> is_plain m && fits ~path ~glob:(glob_text m)) members
+  List.exists (fun m -> is_plain m && matches ~path ~glob:(glob_text m)) members
   && not
        (List.exists
-          (fun m -> (not (is_plain m)) && fits ~path ~glob:(glob_text m))
+          (fun m -> (not (is_plain m)) && matches ~path ~glob:(glob_text m))
           members)

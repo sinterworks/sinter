@@ -35,17 +35,20 @@ let give_membership (vector : Vectors.vector) =
   let members = json_texts (json_member "path-set" vector.input) in
   either (in_set ~path members) "in the set" "not in the set"
 
-(* @verifies files[path-sets]
-   The vectors check "valid" and "invalid" for path sets. *)
+(* @verifies files#path-set-vector@r1
+   Passes the members of each vector in group path-sets to Path_set.of_texts
+   and Path_set.validate and fails when "valid" or "invalid" differs from the
+   vector. *)
 let path_set_vectors =
-  Vectors.group files_set ~name:"path-sets" ~form:"#path-set-vector=v1"
+  Vectors.group files_set ~name:"path-sets" ~form:"#path-set-vector@r1"
     give_path_set
 
-(* @verifies files[memberships]
-   The vectors check "in the set" and "not in the set" for a valid path and a
-   valid path set. *)
+(* @verifies files#membership-vector@r1
+   Passes the valid path and the valid path set of each vector in group
+   memberships to Path_set.mem and fails when "in the set" or "not in the set"
+   differs from the vector. *)
 let membership_vectors =
-  Vectors.group files_set ~name:"memberships" ~form:"#membership-vector=v1"
+  Vectors.group files_set ~name:"memberships" ~form:"#membership-vector@r1"
     give_membership
 
 let member_gen =
@@ -76,10 +79,9 @@ let any_member_gen = Gen.oneof [ member_gen; text_gen ]
 let print_members members =
   "[" ^ String.concat "; " (List.map print_text members) ^ "]"
 
-(* @verifies files#validate-path-sets=v1
-   A validation that differed from valid-path-set for a generated path set,
-   repeated members included, fails the comparison with a direct reading of
-   the term. *)
+(* @verifies files#validate-path-sets@r1
+   Fails when the validation of a generated path set, repeated members
+   included, differs from a direct reading of the term path-set. *)
 let validation_of_path_sets_follows_the_term =
   property ~count:1000 ~name:"a path set is valid as valid-path-set says"
     ~print:print_members
@@ -99,10 +101,9 @@ let print_membership (path, members) =
   Printf.sprintf "path %s, path set %s" (print_text path)
     (print_members members)
 
-(* @verifies files#decide-path-set-membership=v1
-   A decision that differed from path-set-membership for a generated valid
-   path and valid path set fails the comparison with a direct reading of the
-   atom. *)
+(* @verifies files#decide-path-set-membership@r1
+   Fails when Path_set.mem differs from path-set-membership for a generated
+   valid path and valid path set, as a direct reading of the atom decides. *)
 let membership_follows_the_atom =
   property ~count:1000
     ~name:"a valid path is in the set as path-set-membership says"
@@ -146,9 +147,9 @@ let repeated members =
         indexed)
     indexed
 
-(* @verifies conformance#reject-invalid-inputs=v1
-   A path set that is not valid gives no valid path set for membership and
-   names the invalid member or fault of lowest number. *)
+(* @verifies conformance#reject-invalid-inputs@r1
+   Fails unless a path set that is not valid gives no valid path set for
+   membership and names the invalid member or the fault of lowest number. *)
 let path_set_names_its_first_fault =
   property ~count:1000
     ~name:"a path set names its member or its fault of the lowest number"
@@ -181,10 +182,10 @@ let path_set_names_its_first_fault =
           | Ok _, None -> Paths_reference.is_valid_path_set members
           | _ -> false))
 
-(* @verifies conformance#reject-invalid-inputs=v1
-   Each path set that is not valid, such as a repeated member, only bang
-   members, or a bad glob, is rejected with its fault and gives no valid path
-   set for membership. *)
+(* @verifies conformance#reject-invalid-inputs@r1
+   Fails unless each path set that is not valid, such as one with a repeated
+   member, only `!` members, or a bad glob, is rejected with its fault and
+   gives no valid path set for membership. *)
 let invalid_path_sets_are_rejected () =
   let check_fault name texts expected =
     match Path_set.of_texts (List.map text_of texts) with

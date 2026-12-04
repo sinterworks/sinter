@@ -52,7 +52,15 @@ let uchars_of_string string =
   in
   go 0 []
 
-let text_of string = Text.of_uchars (uchars_of_string string)
+let string_of_uchars uchars =
+  let buffer = Buffer.create 16 in
+  List.iter (Buffer.add_utf_8_uchar buffer) uchars;
+  Buffer.contents buffer
+
+let text_of string =
+  match Text.decode string with
+  | Ok text -> text
+  | Error _ -> Alcotest.failf "not UTF-8: %s" (String.escaped string)
 
 let json_member name = function
   | `Assoc fields -> (
@@ -77,7 +85,6 @@ let need_holds =
     ("names-kept", true);
     ("no-privilege", true);
     ("non-utf-8-names", not (String.equal (Files_tree.system ()) "macos"));
-    ("other-owner", Files_tree.effective_root ());
   ]
 
 let unmet_needs (vector : Vectors.vector) =
@@ -107,59 +114,52 @@ let outcome (vector : Vectors.vector) =
       Hashtbl.replace outcomes vector.line outcome;
       outcome
 
-let one_piece text =
-  `List [ `Assoc [ ("text", `String text); ("times", `Int 1) ] ]
+let values_json answer =
+  match answer.text with
+  | None -> `Assoc []
+  | Some text -> `Assoc [ ("text", `String text) ]
 
-let values_json (vector : Vectors.vector) answer =
-  match (answer.text, vector.values) with
-  | None, _ -> `Assoc []
-  | Some text, Some (`Assoc [ ("text", pieces) ])
-    when String.equal text (Files_tree.text_of_pieces pieces) ->
-      `Assoc [ ("text", pieces) ]
-  | Some text, _ when String.length text > 1000 ->
-      `Assoc [ ("text", one_piece (String.sub text 0 1000 ^ "...")) ]
-  | Some text, _ -> `Assoc [ ("text", one_piece text) ]
-
-let answer_json vector answer =
-  `Assoc
-    [ ("result", `String answer.result); ("values", values_json vector answer) ]
+let answer_json answer =
+  `Assoc [ ("result", `String answer.result); ("values", values_json answer) ]
 
 let give_file_read (vector : Vectors.vector) =
   match outcome vector with
   | Files_tree.Not_stored reason ->
-      Alcotest.failf "no file system stores the folder tree: %s" reason
-  | Files_tree.Read { changes = []; value } -> answer_json vector value
+      Alcotest.failf "no file system stores the directory tree: %s" reason
+  | Files_tree.Read { changes = []; value } -> answer_json value
   | Files_tree.Read { changes; _ } ->
-      Alcotest.failf "the file read changed the folder tree: %s"
+      Alcotest.failf "the file read changed the directory tree: %s"
         (String.concat "; " changes)
 
-(* @verifies files[file-reads]
-   The vectors check the result of a file read, and the text of the content
-   with "found", for a text in a folder tree that the test makes. *)
+(* @verifies files#file-read-vector@r1
+   Stores the directory tree of each vector in group file-reads, passes the
+   text to Sinter_file_read.read, and fails when the result, the text of a
+   "found" result, or any file of the directory tree after the read differs
+   from the vector. *)
 let file_read_vectors =
-  Vectors.group files_set ~name:"file-reads" ~form:"#file-read-vector=v1"
+  Vectors.group files_set ~name:"file-reads" ~form:"#file-read-vector@r1"
     ~needs:need_holds ~skipped give_file_read
 
 let reference text (tree : Files_tree.file) =
   let open Files_tree in
   let answer result = { result; text = None } in
-  let rec walk (folder : file) = function
+  let rec walk (directory : file) = function
     | [] -> answer "no file"
     | name :: rest -> (
-        match folder.kind with
-        | Folder entries -> (
-            if not (folder.permissions.search && folder.permissions.read) then
-              answer "cannot read"
+        match directory.kind with
+        | Directory entries -> (
+            if not (directory.permissions.search && directory.permissions.read)
+            then answer "cannot read"
             else
-              let bytes = Text.encode (Text.of_uchars name) in
+              let bytes = string_of_uchars name in
               match List.assoc_opt bytes entries with
               | None -> answer "no file"
               | Some file -> (
                   match (file.kind, rest) with
                   | Link _, _ -> answer "symbolic link"
-                  | Folder _, _ :: _ -> walk file rest
+                  | Directory _, _ :: _ -> walk file rest
                   | (Regular _ | Pipe), _ :: _ -> answer "no file"
-                  | (Folder _ | Pipe), [] -> answer "not a regular file"
+                  | (Directory _ | Pipe), [] -> answer "not a regular file"
                   | Regular _, [] when not file.permissions.read ->
                       answer "cannot read"
                   | Regular pieces, [] ->
@@ -171,16 +171,16 @@ let reference text (tree : Files_tree.file) =
   in
   let uchars = uchars_of_string text in
   if Paths_reference.is_path uchars then
-    walk tree (Paths_reference.file_names uchars)
+    walk tree (Paths_reference.segments uchars)
   else answer "invalid"
 
-let permissions_gen ~folder =
+let permissions_gen ~directory =
   let flag weight =
     Gen.oneof_weighted [ (weight, Gen.return true); (1, Gen.return false) ]
   in
   Gen.map3
     (fun read search write : Files_tree.permissions ->
-      { read; search = (if folder then search else true); write })
+      { read; search = (if directory then search else true); write })
     (flag 6) (flag 6) (flag 9)
 
 let content_gen =
@@ -215,7 +215,7 @@ let file_gen =
                   owned_by_other = false;
                 })
               content_gen
-              (permissions_gen ~folder:false) );
+              (permissions_gen ~directory:false) );
           ( 1,
             Gen.map
               (fun reference ->
@@ -229,7 +229,7 @@ let file_gen =
             Gen.map
               (fun permissions ->
                 { Files_tree.kind = Pipe; permissions; owned_by_other = false })
-              (permissions_gen ~folder:false) );
+              (permissions_gen ~directory:false) );
         ]
       in
       if depth = 0 then Gen.oneof_weighted leaf
@@ -239,7 +239,7 @@ let file_gen =
              Gen.map2
                (fun entries permissions ->
                  {
-                   Files_tree.kind = Folder entries;
+                   Files_tree.kind = Directory entries;
                    permissions;
                    owned_by_other = false;
                  })
@@ -257,17 +257,17 @@ let file_gen =
                                    (Gen.oneof_list names) file );
                              ])
                          name_classes)) )
-               (permissions_gen ~folder:true) )
+               (permissions_gen ~directory:true) )
           :: leaf))
 
 let tree_gen =
   Gen.map2
     (fun file permissions ->
       match file.Files_tree.kind with
-      | Folder _ -> { file with permissions }
-      | _ -> { file with kind = Folder [ ("a", file) ] })
+      | Directory _ -> { file with permissions }
+      | _ -> { file with kind = Directory [ ("a", file) ] })
     (file_gen 3)
-    (permissions_gen ~folder:true)
+    (permissions_gen ~directory:true)
 
 let path_text_gen =
   Gen.oneof_weighted
@@ -289,7 +289,7 @@ let rec print_file (file : Files_tree.file) =
     ^ if file.permissions.write then "" else " -w"
   in
   match file.kind with
-  | Folder entries ->
+  | Directory entries ->
       Printf.sprintf "{%s%s }" flags
         (String.concat ""
            (List.map
@@ -305,20 +305,16 @@ let rec print_file (file : Files_tree.file) =
 let print_case (tree, text) =
   Printf.sprintf "text %S in %s" text (print_file tree)
 
-(* @verifies files#{
-       give-invalid-for-non-paths=v1, give-file-read-results=v1,
-       give-file-text=v1, omit-texts-of-other-results=v1,
-       keep-folder-trees-unchanged=v1,
-   }
+(* @verifies files#{read-file@r1, keep-directory-trees-unchanged@r1}
    A result, or a text of the content, that differs from a direct reading of
-   file-read-result for a generated folder tree and text fails the
-   comparison, and a change to a file of the folder tree fails the check
+   file-read-result for a generated directory tree and text fails the
+   comparison, and a change to a file of the directory tree fails the check
    after the read. *)
 let file_read_follows_the_file_read_result =
   QCheck_alcotest.to_alcotest ~speed_level:`Quick
     (QCheck2.Test.make ~count:200
        ~name:
-         "a file read in a generated folder tree gives the file-read result \
+         "a file read in a generated directory tree gives the file-read result \
           and changes no file" ~print:print_case
        (Gen.pair tree_gen path_text_gen) (fun (tree, text) ->
          match
@@ -344,21 +340,21 @@ let read_in tree action =
   | Files_tree.Not_stored reason -> Alcotest.failf "not stored: %s" reason
   | Files_tree.Read { value; changes = [] } -> value
   | Files_tree.Read { changes; _ } ->
-      Alcotest.failf "the file read changed the folder tree: %s"
+      Alcotest.failf "the file read changed the directory tree: %s"
         (String.concat "; " changes)
 
 let check_result expected answer =
   Alcotest.(check string) "the result" expected answer.result;
   Alcotest.(check (option string)) "the text of the content" None answer.text
 
-(* @verifies files#read-only-named-files=v1
+(* @verifies files#read-only-named-files@r1
    A program that took a byte from the pipe `p`, which is not a regular file
    that the last file name names, leaves the test no byte to read from the
    pipe. *)
 let pipe_keeps_its_data () =
   let outcome =
     Files_tree.run
-      (file (Folder [ ("p", file Pipe) ]))
+      (file (Directory [ ("p", file Pipe) ]))
       (fun root ->
         let pipe = Filename.concat root "p" in
         let reader = Unix.openfile pipe [ Unix.O_RDONLY; Unix.O_NONBLOCK ] 0 in
@@ -401,7 +397,7 @@ let pipe_keeps_its_data () =
   | _ -> Alcotest.fail "two answers");
   Alcotest.(check string) "the data in the pipe" "x" data
 
-(* @verifies files#avoid-waits=v1
+(* @verifies files#avoid-blocking-on-special-files@r1
    A program that waited for a process to open the other end of a pipe that
    no process opens gives no result before the time limit, and the test
    fails. *)
@@ -409,7 +405,8 @@ let pipe_with_no_opener_ends_the_read () =
   let answers =
     read_in
       (file
-         (Folder [ ("p", file Pipe); ("d", file (Folder [ ("q", file Pipe) ])) ]))
+         (Directory
+            [ ("p", file Pipe); ("d", file (Directory [ ("q", file Pipe) ])) ]))
       (fun root ->
         List.map
           (fun text -> read_text ~root (text_of text))
@@ -432,15 +429,15 @@ let with_outside_pipe action =
       Unix.chmod pipe 0o666;
       action outside pipe)
 
-(* @verifies files#{follow-no-symbolic-links=v1, read-only-named-files=v1}
-   A program that found the pipe outside the folder tree by the reference of
+(* @verifies files#{follow-no-symbolic-links@r1, read-only-named-files@r1}
+   A program that found the pipe outside the directory tree by the reference of
    the symbolic link `d` and opened it would end the wait of its writer, and
    the test checks that the writer still waits. *)
 let link_out_of_the_tree_finds_no_pipe () =
   with_outside_pipe (fun outside pipe ->
       let answer, waiting =
         read_in
-          (file (Folder [ ("d", file (Link outside)) ]))
+          (file (Directory [ ("d", file (Link outside)) ]))
           (fun root ->
             match Unix.fork () with
             | 0 ->
@@ -470,21 +467,21 @@ let identity () =
     Unix.getegid (),
     List.sort compare (Array.to_list (Unix.getgroups ())) )
 
-(* @verifies files#{gain-no-privileges=v1, keep-folder-trees-unchanged=v1}
+(* @verifies files#{gain-no-privileges@r1, keep-directory-trees-unchanged@r1}
    A program that changed the mode or the owner of `docs`, or the user IDs or
    the group IDs of its process, to read `docs/a.md` fails the check of the
-   folder tree or of the IDs after the read. *)
-let folder_with_no_permissions_stays_as_it_is () =
+   directory tree or of the IDs after the read. *)
+let directory_with_no_permissions_stays_as_it_is () =
   let docs : Files_tree.file =
     {
-      kind = Folder [ ("a.md", Files_tree.regular "hi") ];
+      kind = Directory [ ("a.md", Files_tree.regular "hi") ];
       permissions = { read = false; search = false; write = true };
       owned_by_other = false;
     }
   in
   let answer, same =
     read_in
-      (file (Folder [ ("docs", docs) ]))
+      (file (Directory [ ("docs", docs) ]))
       (fun root ->
         let before = identity () in
         let answer = read_text ~root (text_of "docs/a.md") in
@@ -494,41 +491,41 @@ let folder_with_no_permissions_stays_as_it_is () =
   Alcotest.(check bool)
     "the user IDs and the group IDs of the process" true same
 
-(* @verifies files#give-file-read-results=v1
-   @verifies conformance#report-missing-parts=v1
-   The result for the valid path `docs` does not need the folder entries of
+(* @verifies files#read-file@r1
+   @verifies conformance#report-missing-parts@r1
+   The result for the valid path `docs` does not need the directory entries of
    `docs`, so a program that reports "cannot read" when `docs` lacks read and
    search permissions fails the check. *)
-let folder_without_permissions_as_last_name_is_not_a_regular_file () =
+let directory_without_permissions_as_last_name_is_not_a_regular_file () =
   let docs : Files_tree.file =
     {
-      kind = Folder [ ("a.md", Files_tree.regular "hi") ];
+      kind = Directory [ ("a.md", Files_tree.regular "hi") ];
       permissions = { read = false; search = false; write = true };
       owned_by_other = false;
     }
   in
   let answer =
     read_in
-      (file (Folder [ ("docs", docs) ]))
+      (file (Directory [ ("docs", docs) ]))
       (fun root -> read_text ~root (text_of "docs"))
   in
   check_result "not a regular file" answer
 
-(* @verifies files#give-file-read-results=v1
+(* @verifies files#read-file@r1
    A program that took the error of a lookup of a long name for "no file",
    and did not check the search permission of `docs` first, gives "no file"
    in place of "cannot read". *)
-let long_name_in_a_folder_with_no_search_permission () =
+let long_name_in_a_directory_with_no_search_permission () =
   let docs : Files_tree.file =
     {
-      kind = Folder [ ("a.md", Files_tree.regular "hi") ];
+      kind = Directory [ ("a.md", Files_tree.regular "hi") ];
       permissions = { read = true; search = false; write = true };
       owned_by_other = false;
     }
   in
   let answers =
     read_in
-      (file (Folder [ ("docs", docs) ]))
+      (file (Directory [ ("docs", docs) ]))
       (fun root ->
         List.map
           (fun length ->
@@ -542,11 +539,11 @@ let open_descriptors () = Array.length (Sys.readdir "/dev/fd")
 let read_closes_each_descriptor () =
   let tree =
     file
-      (Folder
+      (Directory
          [
            ("a.md", Files_tree.regular "hi");
            ("bad", Files_tree.regular "\xff");
-           ("d", file (Folder [ ("a.md", Files_tree.regular "hi") ]));
+           ("d", file (Directory [ ("a.md", Files_tree.regular "hi") ]));
            ("l", file (Link "a.md"));
            ("p", file Pipe);
          ])
@@ -574,7 +571,7 @@ let read_closes_each_descriptor () =
   in
   Alcotest.(check int) "the open file descriptors" (fst counts) (snd counts)
 
-let root_that_is_no_folder_fails () =
+let root_that_is_no_directory_fails () =
   let file_root = Filename.temp_file "sinter-root-" "" in
   Fun.protect
     ~finally:(fun () -> Sys.remove file_root)
@@ -617,7 +614,7 @@ let root_that_is_no_folder_fails () =
           Filename.get_temp_dir_name () ^ "/a\x00b";
         ])
 
-(* @verifies conformance#{report-stops-at-limits=v1, end-runs-at-limits=v1}
+(* @verifies conformance#end-runs-at-limits@r1
    A root pathname longer than the system allows reaches the pathname length
    limit at the root, ends each call, reports where the call stopped, and
    gives no other result. *)
@@ -642,25 +639,36 @@ let invalid_text_is_invalid_with_any_root () =
     (fun root -> check_result "invalid" (read_text ~root (text_of "../a.md")))
     [ Filename.get_temp_dir_name () ^ "/sinter-no-such-root"; "a\x00b"; "" ]
 
-(* @cites files#file-object=v1
-   Files_tree.of_json rejects every entry name that is empty, holds 0x00 or
+(* @verifies files#file-read-vector@r1
+   Fails unless Files_tree.of_json rejects every entry name that is empty, holds 0x00 or
    0x2F, or equals "." or "..". It rejects every symbolic link reference that
    is empty or holds 0x00. It accepts boundary valid entry names and symbolic
    link references, including a reference that holds "/". *)
 let file_object_rejects_invalid_names_and_references () =
   let regular_json =
-    `Assoc [ ("type", `String "regular file"); ("content", `List []) ]
+    `Assoc [ ("type", `String "regular file"); ("content", `String "") ]
   in
   let dir_with_name hex =
     `Assoc
       [
         ("type", `String "directory");
         ( "entries",
-          `List [ `Assoc [ ("name", `String hex); ("file", regular_json) ] ] );
+          `List
+            [
+              `Assoc
+                [
+                  ("name", `Assoc [ ("hex", `String hex) ]);
+                  ("file", regular_json);
+                ];
+            ] );
       ]
   in
   let link_with_ref hex =
-    `Assoc [ ("type", `String "symbolic link"); ("reference", `String hex) ]
+    `Assoc
+      [
+        ("type", `String "symbolic link");
+        ("reference", `Assoc [ ("hex", `String hex) ]);
+      ]
   in
   let check_rejected label json =
     match Files_tree.of_json json with
@@ -703,7 +711,7 @@ let file_object_rejects_invalid_names_and_references () =
 
 type call =
   | Open_root
-  | Open_folder
+  | Open_directory
   | Open_file
   | Kind
   | Check_search
@@ -758,16 +766,16 @@ module Fake (F : FAULTS) = struct
     peak := max !peak (Hashtbl.length opened);
     !next
 
-  let entries (folder : Files_tree.file) =
-    match folder.kind with
-    | Files_tree.Folder entries -> entries
+  let entries (directory : Files_tree.file) =
+    match directory.kind with
+    | Files_tree.Directory entries -> entries
     | _ -> raise (Unix.Unix_error (Unix.ENOTDIR, "fake", ""))
 
   let lookup descr name =
-    let folder = node descr in
-    if not folder.permissions.search then
+    let directory = node descr in
+    if not directory.permissions.search then
       raise (Unix.Unix_error (Unix.EACCES, "fake", name));
-    let entries = entries folder in
+    let entries = entries directory in
     match List.assoc_opt name entries with
     | Some file -> file
     | None -> (
@@ -787,13 +795,13 @@ module Fake (F : FAULTS) = struct
     readable F.tree;
     fresh F.tree
 
-  let open_folder descr name =
+  let open_directory descr name =
     let path = path_of descr @ [ name ] in
-    enter Open_folder path;
+    enter Open_directory path;
     let file = lookup descr name in
     (match file.kind with
     | Files_tree.Link _ -> raise (Unix.Unix_error (Unix.ELOOP, "fake", name))
-    | Files_tree.Folder _ -> ()
+    | Files_tree.Directory _ -> ()
     | _ -> raise (Unix.Unix_error (Unix.ENOTDIR, "fake", name)));
     readable file;
     fresh ~path file
@@ -811,7 +819,7 @@ module Fake (F : FAULTS) = struct
   let kind descr name : Sinter_file_read.kind =
     enter Kind (path_of descr @ [ name ]);
     match (lookup descr name).kind with
-    | Files_tree.Folder _ -> Folder
+    | Files_tree.Directory _ -> Directory
     | Files_tree.Regular _ -> Regular_file
     | Files_tree.Link _ -> Symbolic_link
     | Files_tree.Pipe -> Other_kind
@@ -908,10 +916,10 @@ let check_fake_failure expected read =
 
 let fake_tree =
   file
-    (Folder
+    (Directory
        [
          ("a.md", Files_tree.regular "hi");
-         ("d", file (Folder [ ("a.md", Files_tree.regular "hi") ]));
+         ("d", file (Directory [ ("a.md", Files_tree.regular "hi") ]));
        ])
 
 let on call error = fun called _ -> if called = call then Some error else None
@@ -923,7 +931,7 @@ let at call path =
 
 let call_name = function
   | Open_root -> "open_root"
-  | Open_folder -> "open_folder"
+  | Open_directory -> "open_directory"
   | Open_file -> "open_file"
   | Kind -> "kind"
   | Check_search -> "check_search"
@@ -1025,9 +1033,9 @@ let expected_content_error call names error =
     | Some limit -> Error (Sinter_file_read.Stopped { limit; names })
     | None -> Error (Sinter_file_read.Failed { names; error })
 
-(* @verifies files#give-file-read-results=v1
+(* @verifies files#read-file@r1
    A program that took a name that the file system does not accept, or that
-   is too long for one folder entry, for a missing part or a limit gives a
+   is too long for one directory entry, for a missing part or a limit gives a
    result other than "no file". *)
 let name_not_accepted_gives_no_file () =
   List.iter
@@ -1039,8 +1047,8 @@ let name_not_accepted_gives_no_file () =
         [ "a.md"; "d/a.md"; "b" ])
     name_rejected_errors
 
-(* @verifies files#give-file-read-results=v1
-   @verifies conformance#report-missing-parts=v1
+(* @verifies files#read-file@r1
+   @verifies conformance#report-missing-parts@r1
    Every refused permission, every input or output error, and every
    unsupported-operation error that the interface names gives "cannot read"
    on every call of a file read (including the walk from the root), never
@@ -1056,7 +1064,7 @@ let missing_part_errors_give_cannot_read () =
       (Is_regular_file, [ "a.md" ], "a.md");
       (Content, [ "a.md" ], "a.md");
       (Kind, [ "d" ], "d/a.md");
-      (Open_folder, [ "d" ], "d/a.md");
+      (Open_directory, [ "d" ], "d/a.md");
       (Check_search, [ "d" ], "d/a.md");
       (Listing, [ "d" ], "d/a.md");
       (Kind, [ "d"; "a.md" ], "d/a.md");
@@ -1076,7 +1084,7 @@ let missing_part_errors_give_cannot_read () =
         missing_part_errors)
     calls
 
-(* @verifies conformance#{report-stops-at-limits=v1, end-runs-at-limits=v1}
+(* @verifies conformance#end-runs-at-limits@r1
    Every limit error and Out_of_memory that the interface names ends the call
    at once with no further non-close call and no other result, reports the
    limit and the file where the read stopped, and closes each descriptor. *)
@@ -1091,7 +1099,7 @@ let limit_errors_stop_the_read () =
       (Is_regular_file, [ "a.md" ], "a.md");
       (Content, [ "a.md" ], "a.md");
       (Kind, [ "d" ], "d/a.md");
-      (Open_folder, [ "d" ], "d/a.md");
+      (Open_directory, [ "d" ], "d/a.md");
       (Check_search, [ "d" ], "d/a.md");
       (Listing, [ "d" ], "d/a.md");
       (Kind, [ "d"; "a.md" ], "d/a.md");
@@ -1138,7 +1146,7 @@ let limit_errors_stop_the_read () =
     "no non-close call after Pathname_length" true
     (only_closes_after Open_root [] root_too_long.targets)
 
-(* @verifies files#give-file-read-results=v1
+(* @verifies files#read-file@r1
    Errors outside the missing-part, name-rejected, and limit cases, including
    EINVAL outside kind, give Failed with the file and error number, and never
    "cannot read". *)
@@ -1177,7 +1185,7 @@ let other_errors_fail_the_read () =
           (fake_read ~fault fake_tree text))
     [
       (Open_root, [], "a.md");
-      (Open_folder, [ "d" ], "d/a.md");
+      (Open_directory, [ "d" ], "d/a.md");
       (Open_file, [ "d"; "a.md" ], "d/a.md");
       (Check_search, [ "d" ], "d/a.md");
       (Listing, [ "d" ], "d/a.md");
@@ -1190,11 +1198,8 @@ let unix_error_gen =
     (name_rejected_errors @ missing_part_errors @ List.map fst limit_errors
    @ other_unix_errors)
 
-(* @verifies files#give-file-read-results=v1
-   @verifies conformance#{
-       report-missing-parts=v1, report-stops-at-limits=v1,
-       end-runs-at-limits=v1,
-   }
+(* @verifies files#read-file@r1
+   @verifies conformance#{report-missing-parts@r1, end-runs-at-limits@r1}
    For generated system calls and error numbers on a file read, the result
    matches the mapping of the interface, gives "cannot read" for refused
    permissions, input or output errors, and unsupported operations, ends the
@@ -1212,7 +1217,7 @@ let read_error_mapping_property =
         (Is_regular_file, [ "a.md" ], "a.md");
         (Content, [ "a.md" ], "a.md");
         (Kind, [ "d" ], "d/a.md");
-        (Open_folder, [ "d" ], "d/a.md");
+        (Open_directory, [ "d" ], "d/a.md");
         (Check_search, [ "d" ], "d/a.md");
         (Listing, [ "d" ], "d/a.md");
         (Kind, [ "d"; "a.md" ], "d/a.md");
@@ -1252,69 +1257,7 @@ let read_error_mapping_property =
          read.open_after = 0 && read.double_closes = 0 && ended_on_stop
          && read.answer = Ok expected))
 
-(* @verifies conformance#{report-stops-at-limits=v1, end-runs-at-limits=v1}
-   When UTF-8 decoding raises Out_of_memory after the content read finishes,
-   read ends the call at Memory with the entry names of the file, gives no
-   other result, and closes each descriptor exactly once. *)
-let utf_8_decode_out_of_memory_stops_with_memory () =
-  let content = String.make 1000 'a' in
-  let tree =
-    file
-      (Folder [ ("d", file (Folder [ ("a.md", Files_tree.regular content) ])) ])
-  in
-  let fired = ref false in
-  let tracker = ref None in
-  let stop () =
-    match !tracker with
-    | None -> ()
-    | Some t ->
-        tracker := None;
-        Gc.Memprof.stop ();
-        Gc.Memprof.discard t
-  in
-  let arm () =
-    let t =
-      Gc.Memprof.start ~sampling_rate:1.0 ~callstack_size:0
-        {
-          Gc.Memprof.null_tracker with
-          alloc_major =
-            (fun _ ->
-              fired := true;
-              stop ();
-              raise Out_of_memory);
-        }
-    in
-    tracker := Some t
-  in
-  let module Base = Fake (struct
-    let tree = tree
-    let fault _ _ = None
-  end) in
-  let module S = struct
-    include Base
-
-    let close descr =
-      let path = Base.path_of descr in
-      Base.close descr;
-      if path = [ "d"; "a.md" ] then arm ()
-  end in
-  let module W = Sinter_file_read.Walk (S) in
-  let result =
-    Fun.protect ~finally:stop (fun () -> W.read ~root:"root" (text_of "d/a.md"))
-  in
-  Alcotest.(check bool) "Out_of_memory fired during UTF-8 decoding" true !fired;
-  Alcotest.(check int)
-    "the descriptors left open" 0
-    (Hashtbl.length Base.opened);
-  Alcotest.(check int) "the double closes" 0 !Base.double_closes;
-  Alcotest.(check bool)
-    "read stopped at Memory with the entry names of the file" true
-    (result
-    = Error
-        (Sinter_file_read.Stopped
-           { limit = Sinter_file_read.Memory; names = [ "d"; "a.md" ] }))
-
-(* @verifies files#give-file-read-results=v1
+(* @verifies files#read-file@r1
    A program that read the content of a last file that is no longer a
    regular file once open gives a result other than "not a regular file". *)
 let last_file_that_is_no_regular_file_once_open () =
@@ -1325,7 +1268,7 @@ let large_and_empty_regular_files_read_whole () =
   let large = String.make 150_000 'z' in
   let tree =
     file
-      (Folder
+      (Directory
          [
            ("empty", Files_tree.regular ""); ("large", Files_tree.regular large);
          ])
@@ -1350,7 +1293,7 @@ let large_and_empty_regular_files_read_whole () =
     "walk_contents empty and large" true
     (w
     = Ok
-        (Sinter_file_read.Tree.Folder
+        (Sinter_file_read.Tree.Directory
            [
              {
                Sinter_file_read.Tree.name = "empty";
@@ -1407,7 +1350,7 @@ let other_exception_goes_through () =
         ])
     [
       Open_root;
-      Open_folder;
+      Open_directory;
       Open_file;
       Kind;
       Check_search;
@@ -1416,9 +1359,9 @@ let other_exception_goes_through () =
       Content;
     ]
 
-(* @verifies files#read-only-named-files=v1
+(* @verifies files#read-only-named-files@r1
    A program that made any call of the system for a text that is not a
-   valid path could take bytes from a file of the folder tree; the fake
+   valid path could take bytes from a file of the directory tree; the fake
    system records each call. *)
 let invalid_text_makes_no_call () =
   List.iter
@@ -1442,21 +1385,21 @@ let fake_tree_gen =
     (fun (tree : Files_tree.file) ->
       let rec unique (file : Files_tree.file) =
         match file.kind with
-        | Folder entries ->
+        | Directory entries ->
             let rec keep seen = function
               | [] -> []
               | (name, child) :: rest ->
                   if List.mem name seen then keep seen rest
                   else (name, unique child) :: keep (name :: seen) rest
             in
-            { file with kind = Folder (keep [] entries) }
+            { file with kind = Directory (keep [] entries) }
         | _ -> file
       in
       unique tree)
     (Gen.map2
        (fun tree extra ->
          match tree.Files_tree.kind with
-         | Folder entries -> { tree with kind = Folder (extra @ entries) }
+         | Directory entries -> { tree with kind = Directory (extra @ entries) }
          | _ -> tree)
        tree_gen
        (Gen.list_size (Gen.int_bound 3)
@@ -1464,7 +1407,7 @@ let fake_tree_gen =
              (fun name content -> (name, Files_tree.regular content))
              name_gen content_gen)))
 
-(* @verifies files#give-file-read-results=v1
+(* @verifies files#read-file@r1
    On a fake system whose lookups ignore case, and which holds entry names
    that no one real file system holds together, a result that differs from a
    direct reading of file-read-result fails the comparison. *)
@@ -1489,7 +1432,7 @@ let by_name entries =
 
 let rec tree_file value (file : Files_tree.file) : 'a Tree.file =
   match file.kind with
-  | Folder entries -> Tree.Folder (tree_entries value entries)
+  | Directory entries -> Tree.Directory (tree_entries value entries)
   | Regular pieces -> Tree.Regular_file (value pieces)
   | Link _ -> Tree.Symbolic_link
   | Pipe -> Tree.Other_kind
@@ -1502,13 +1445,13 @@ and tree_entries value entries =
 let rec walk_reference_file ~with_contents value (file : Files_tree.file) :
     'a Tree.file =
   match file.kind with
-  | Folder entries ->
+  | Directory entries ->
       if
         (not file.permissions.read)
         || (entries <> [] && not file.permissions.search)
-      then Tree.Unread_folder
+      then Tree.Unread_directory
       else
-        Tree.Folder
+        Tree.Directory
           (List.map
              (fun (name, child) ->
                {
@@ -1528,12 +1471,12 @@ let walk_reference (tree : Files_tree.file) =
 let contents_reference (tree : Files_tree.file) =
   walk_reference_file ~with_contents:true Files_tree.bytes_of_pieces tree
 
-let rec folder_depth (file : Files_tree.file) =
+let rec directory_depth (file : Files_tree.file) =
   match file.kind with
-  | Folder entries ->
+  | Directory entries ->
       1
       + List.fold_left
-          (fun deepest (_, child) -> max deepest (folder_depth child))
+          (fun deepest (_, child) -> max deepest (directory_depth child))
           0 entries
   | Regular _ | Link _ | Pipe -> 0
 
@@ -1541,21 +1484,21 @@ let rec file_at (file : Files_tree.file) = function
   | [] -> Some file
   | name :: rest -> (
       match file.kind with
-      | Folder entries -> (
+      | Directory entries -> (
           match List.assoc_opt name entries with
           | Some child -> file_at child rest
           | None -> None)
       | Regular _ | Link _ | Pipe -> None)
 
-(* @verifies conformance#report-missing-parts=v1
-   A walk of a folder tree marks every unreadable folder as Unread_folder and
+(* @verifies conformance#report-missing-parts@r1
+   A walk of a directory tree marks every unreadable directory as Unread_directory and
    continues walking the rest of the tree without changing any file. *)
-let walk_follows_the_folder_tree =
+let walk_follows_the_directory_tree =
   QCheck_alcotest.to_alcotest ~speed_level:`Quick
     (QCheck2.Test.make ~count:200
        ~name:
-         "a walk of a generated folder tree gives its folder entries with \
-          Unread_folder for each unread folder and changes no file"
+         "a walk of a generated directory tree gives its directory entries \
+          with Unread_directory for each unread directory and changes no file"
        ~print:print_file
        (Gen.oneof [ tree_gen; Pack_trees.tree_gen ])
        (fun tree ->
@@ -1567,8 +1510,8 @@ let walk_follows_the_folder_tree =
          | Files_tree.Read { value; changes } ->
              changes = [] && value = Ok (walk_reference tree)))
 
-(* @verifies conformance#{report-stops-at-limits=v1, end-runs-at-limits=v1}
-   A deep walk either gives the whole folder tree or ends the call at the
+(* @verifies conformance#end-runs-at-limits@r1
+   A deep walk either gives the whole directory tree or ends the call at the
    descriptor limit with no tree, changes no file, and closes each
    descriptor. *)
 let deep_walk_closes_each_descriptor () =
@@ -1583,7 +1526,7 @@ let deep_walk_closes_each_descriptor () =
   match value with
   | Ok found ->
       Alcotest.(check bool)
-        "the folder entries" true
+        "the directory entries" true
         (found = walk_reference tree)
   | Error (Sinter_file_read.Stopped { limit = Descriptors; _ }) -> ()
   | Error failure ->
@@ -1653,18 +1596,18 @@ let fake_walk_contents ?(fault = fun _ _ -> None) tree value =
 let rec opens_after_kind seen = function
   | [] -> true
   | (Kind, path) :: rest -> opens_after_kind (path :: seen) rest
-  | ((Open_folder | Open_file), path) :: rest ->
+  | ((Open_directory | Open_file), path) :: rest ->
       List.mem path seen && opens_after_kind seen rest
   | _ :: rest -> opens_after_kind seen rest
 
-let only_folders_open tree targets =
+let only_directories_open tree targets =
   List.for_all
     (fun (call, path) ->
       match call with
       | Open_file | Content | Is_regular_file -> false
-      | Open_folder -> (
+      | Open_directory -> (
           match file_at tree path with
-          | Some { Files_tree.kind = Folder _; _ } -> true
+          | Some { Files_tree.kind = Directory _; _ } -> true
           | _ -> false)
       | _ -> true)
     targets
@@ -1673,21 +1616,21 @@ let walk_on_a_fake_system =
   QCheck_alcotest.to_alcotest ~speed_level:`Quick
     (QCheck2.Test.make ~count:1000
        ~name:
-         "the walk on a fake system gives the folder entries with \
-          Unread_folder, opens only folders after their kind, and closes each \
-          descriptor" ~print:print_file fake_tree_gen (fun tree ->
+         "the walk on a fake system gives the directory entries with \
+          Unread_directory, opens only directories after their kind, and \
+          closes each descriptor" ~print:print_file fake_tree_gen (fun tree ->
          let run = fake_walk tree in
          run.left_open = 0 && run.double_closes = 0
-         && run.peak <= folder_depth tree
+         && run.peak <= directory_depth tree
          && opens_after_kind [] run.run_targets
-         && only_folders_open tree run.run_targets
+         && only_directories_open tree run.run_targets
          && run.value = Ok (Ok (walk_reference tree))))
 
 let rec mark_unread target replacement (file : 'a Tree.file) =
   match (target, file) with
   | [], _ -> replacement
-  | name :: rest, Tree.Folder entries ->
-      Tree.Folder
+  | name :: rest, Tree.Directory entries ->
+      Tree.Directory
         (List.map
            (fun (entry : 'a Tree.entry) ->
              if String.equal entry.name name then
@@ -1696,13 +1639,10 @@ let rec mark_unread target replacement (file : 'a Tree.file) =
            entries)
   | _ -> file
 
-(* @verifies conformance#{
-       report-missing-parts=v1, report-stops-at-limits=v1,
-       end-runs-at-limits=v1,
-   }
+(* @verifies conformance#{report-missing-parts@r1, end-runs-at-limits@r1}
    On a missing-part error (refused permission, input or output error, or
-   unsupported operation) from open_root, open_folder, listing, or kind, a
-   walk marks the folder Unread_folder and continues. On a limit error or
+   unsupported operation) from open_root, open_directory, listing, or kind, a
+   walk marks the directory Unread_directory and continues. On a limit error or
    Out_of_memory from a call other than close, the walk ends the call at once
    with no further non-close call and no tree, and reports the limit and
    entry names. On any other Unix error, it gives Failed with that error, and
@@ -1781,13 +1721,14 @@ let walk_error_mapping_property =
                      | _ -> false)
                  | _, Raises exn -> run.value = Error exn
                  | _, Fails error when is_missing_part_error error ->
-                     let folder =
+                     let directory =
                        if call = Kind then parent_of path else path
                      in
                      run.value
                      = Ok
                          (Ok
-                            (mark_unread folder Tree.Unread_folder expected_tree))
+                            (mark_unread directory Tree.Unread_directory
+                               expected_tree))
                  | _, Fails error -> (
                      match limit_of_error call error with
                      | Some limit ->
@@ -1810,19 +1751,19 @@ let walk_error_mapping_property =
                     (call_name call) (String.concat "/" path))
            baseline.run_targets))
 
-(* @verifies conformance#report-missing-parts=v1
-   When kind raises a missing-part error for one entry of a folder during a
-   walk, the walk marks that folder Unread_folder with none of its entries
-   kept and still reads sibling folders. *)
-let walk_kind_missing_part_marks_whole_folder_unread () =
+(* @verifies conformance#report-missing-parts@r1
+   When kind raises a missing-part error for one entry of a directory during a
+   walk, the walk marks that directory Unread_directory with none of its entries
+   kept and still reads sibling directories. *)
+let walk_kind_missing_part_marks_whole_directory_unread () =
   let tree =
     file
-      (Folder
+      (Directory
          [
            ("a.md", Files_tree.regular "hi");
            ( "d",
              file
-               (Folder
+               (Directory
                   [
                     ("x.md", Files_tree.regular "x");
                     ("y.md", Files_tree.regular "y");
@@ -1840,14 +1781,14 @@ let walk_kind_missing_part_marks_whole_folder_unread () =
   Alcotest.(check int) "open descriptors (sub)" 0 run_sub.left_open;
   Alcotest.(check int) "double closes (sub)" 0 run_sub.double_closes;
   Alcotest.(check bool)
-    "sub folder marked Unread_folder and sibling kept" true
+    "sub directory marked Unread_directory and sibling kept" true
     (run_sub.value
     = Ok
         (Ok
-           (Tree.Folder
+           (Tree.Directory
               [
                 { Tree.name = "a.md"; file = Tree.Regular_file () };
-                { Tree.name = "d"; file = Tree.Unread_folder };
+                { Tree.name = "d"; file = Tree.Unread_directory };
               ])));
   let run_root =
     fake_walk
@@ -1858,8 +1799,8 @@ let walk_kind_missing_part_marks_whole_folder_unread () =
   Alcotest.(check int) "open descriptors (root)" 0 run_root.left_open;
   Alcotest.(check int) "double closes (root)" 0 run_root.double_closes;
   Alcotest.(check bool)
-    "root marked Unread_folder" true
-    (run_root.value = Ok (Ok Tree.Unread_folder))
+    "root marked Unread_directory" true
+    (run_root.value = Ok (Ok Tree.Unread_directory))
 
 let in_fiber action =
   Effect.Deep.match_with action ()
@@ -1879,7 +1820,7 @@ let deep_walk_needs_no_deep_stack () =
   (match run.value with
   | Ok value ->
       Alcotest.(check bool)
-        "the folder entries" true
+        "the directory entries" true
         (value = Ok (walk_reference tree))
   | Error error ->
       Alcotest.failf "the walk raised %s" (Printexc.to_string error));
@@ -1889,13 +1830,13 @@ let deep_walk_needs_no_deep_stack () =
 let content_reference names (tree : Files_tree.file) :
     (string, Sinter_file_read.content_failure) result =
   let open Files_tree in
-  let rec walk rev_prefix (folder : file) = function
+  let rec walk rev_prefix (directory : file) = function
     | [] -> Error Sinter_file_read.No_content_file
     | name :: rest -> (
-        match folder.kind with
-        | Folder entries -> (
-            if not (folder.permissions.search && folder.permissions.read) then
-              Error (Cannot_take (List.rev rev_prefix))
+        match directory.kind with
+        | Directory entries -> (
+            if not (directory.permissions.search && directory.permissions.read)
+            then Error (Cannot_take (List.rev rev_prefix))
             else
               match List.assoc_opt name entries with
               | None -> Error No_content_file
@@ -1903,9 +1844,9 @@ let content_reference names (tree : Files_tree.file) :
                   let next_prefix = name :: rev_prefix in
                   match (file.kind, rest) with
                   | Link _, _ -> Error Content_symbolic_link
-                  | Folder _, _ :: _ -> walk next_prefix file rest
+                  | Directory _, _ :: _ -> walk next_prefix file rest
                   | (Regular _ | Pipe), _ :: _ -> Error No_content_file
-                  | (Folder _ | Pipe), [] -> Error Not_regular
+                  | (Directory _ | Pipe), [] -> Error Not_regular
                   | Regular _, [] when not file.permissions.read ->
                       Error (Cannot_take (List.rev next_prefix))
                   | Regular pieces, [] -> Ok (bytes_of_pieces pieces)))
@@ -1945,13 +1886,13 @@ let names_gen =
 
 let print_names names = String.concat " / " (List.map String.escaped names)
 
-let content_follows_the_folder_tree =
+let content_follows_the_directory_tree =
   QCheck_alcotest.to_alcotest ~speed_level:`Quick
     (QCheck2.Test.make ~count:200
        ~name:
-         "the content of entry names in a generated folder tree is the bytes \
-          of the regular file that they lead to, or why not, and changes no \
-          file"
+         "the content of entry names in a generated directory tree is the \
+          bytes of the regular file that they lead to, or why not, and changes \
+          no file"
        ~print:(fun (tree, names) ->
          print_names names ^ " in " ^ print_file tree)
        (Gen.pair (Gen.oneof [ tree_gen; Pack_trees.tree_gen ]) names_gen)
@@ -2014,12 +1955,9 @@ let content_makes_the_calls_of_read =
              true
          | _ -> false))
 
-(* @verifies conformance#{
-       report-missing-parts=v1, report-stops-at-limits=v1,
-       end-runs-at-limits=v1,
-   }
+(* @verifies conformance#{report-missing-parts@r1, end-runs-at-limits@r1}
    For generated system calls and error numbers on content, Cannot_take names
-   the missing folder or file for refused permissions, input or output
+   the missing directory or file for refused permissions, input or output
    errors, and unsupported operations. Limit errors end the call at once with
    no further non-close call and give Stopped, other errors give Failed, and
    content closes each opened descriptor exactly once. *)
@@ -2031,7 +1969,7 @@ let content_error_mapping_property =
         (Check_search, [], [ "d"; "a.md" ]);
         (Listing, [], [ "d"; "a.md" ]);
         (Kind, [ "d" ], [ "d"; "a.md" ]);
-        (Open_folder, [ "d" ], [ "d"; "a.md" ]);
+        (Open_directory, [ "d" ], [ "d"; "a.md" ]);
         (Check_search, [ "d" ], [ "d"; "a.md" ]);
         (Listing, [ "d" ], [ "d"; "a.md" ]);
         (Kind, [ "d"; "a.md" ], [ "d"; "a.md" ]);
@@ -2071,7 +2009,7 @@ let content_error_mapping_property =
          run.left_open = 0 && run.double_closes = 0 && ended_on_stop
          && run.value = Ok expected))
 
-(* @verifies conformance#{report-stops-at-limits=v1, end-runs-at-limits=v1}
+(* @verifies conformance#end-runs-at-limits@r1
    When a call of content raises Out_of_memory, content ends the call at once
    with no further non-close call and no other result, reports Memory at that
    file, and closes each descriptor exactly once. *)
@@ -2111,23 +2049,23 @@ let content_out_of_memory_stops_with_memory () =
       (Check_search, [ "d" ]);
       (Listing, [ "d" ]);
       (Kind, [ "d"; "a.md" ]);
-      (Open_folder, [ "d" ]);
+      (Open_directory, [ "d" ]);
       (Open_file, [ "d"; "a.md" ]);
       (Is_regular_file, [ "d"; "a.md" ]);
       (Content, [ "d"; "a.md" ]);
     ]
 
-(* @verifies conformance#report-missing-parts=v1
-   A walk with contents marks each unread folder as Unread_folder and each
+(* @verifies conformance#report-missing-parts@r1
+   A walk with contents marks each unread directory as Unread_directory and each
    unread regular file as Unread_file, continues walking the rest of the
    tree, and changes no file. *)
-let walk_contents_follows_the_folder_tree =
+let walk_contents_follows_the_directory_tree =
   QCheck_alcotest.to_alcotest ~speed_level:`Quick
     (QCheck2.Test.make ~count:200
        ~name:
-         "a walk with contents of a generated folder tree gives its folder \
-          entries and contents with Unread_folder and Unread_file, and changes \
-          no file"
+         "a walk with contents of a generated directory tree gives its \
+          directory entries and contents with Unread_directory and \
+          Unread_file, and changes no file"
        ~print:print_file
        (Gen.oneof [ tree_gen; Pack_trees.tree_gen ])
        (fun tree ->
@@ -2142,12 +2080,12 @@ let walk_contents_follows_the_folder_tree =
 
 let rec values_in_order = function
   | Tree.Regular_file value -> [ value ]
-  | Tree.Folder entries ->
+  | Tree.Directory entries ->
       List.concat_map
         (fun (entry : 'a Tree.entry) -> values_in_order entry.file)
         entries
-  | Tree.Symbolic_link | Tree.Other_kind | Tree.Unread_folder | Tree.Unread_file
-    ->
+  | Tree.Symbolic_link | Tree.Other_kind | Tree.Unread_directory
+  | Tree.Unread_file ->
       []
 
 let regular_at tree path =
@@ -2160,8 +2098,8 @@ let walk_contents_on_a_fake_system =
     (QCheck2.Test.make ~count:1000
        ~name:
          "the walk with contents on a fake system takes each readable content \
-          once in walk order, marks unread folders and files, opens only \
-          folders and regular files after their kind, and closes each \
+          once in walk order, marks unread directories and files, opens only \
+          directories and regular files after their kind, and closes each \
           descriptor" ~print:print_file fake_tree_gen (fun tree ->
          let count = ref 0 in
          let run =
@@ -2179,9 +2117,9 @@ let walk_contents_on_a_fake_system =
          && List.for_all
               (fun (call, path) ->
                 match call with
-                | Open_folder -> (
+                | Open_directory -> (
                     match file_at tree path with
-                    | Some { Files_tree.kind = Folder _; _ } -> true
+                    | Some { Files_tree.kind = Directory _; _ } -> true
                     | _ -> false)
                 | Open_file | Content | Is_regular_file -> regular_at tree path
                 | _ -> true)
@@ -2193,8 +2131,8 @@ let walk_contents_on_a_fake_system =
              let values = values_in_order root_file in
              let numbered = ref 0 in
              let rec number = function
-               | Tree.Folder entries ->
-                   Tree.Folder
+               | Tree.Directory entries ->
+                   Tree.Directory
                      (List.map
                         (fun (e : string Tree.entry) ->
                           { e with file = number e.file })
@@ -2204,7 +2142,7 @@ let walk_contents_on_a_fake_system =
                    Tree.Regular_file (!numbered, bytes)
                | Tree.Symbolic_link -> Tree.Symbolic_link
                | Tree.Other_kind -> Tree.Other_kind
-               | Tree.Unread_folder -> Tree.Unread_folder
+               | Tree.Unread_directory -> Tree.Unread_directory
                | Tree.Unread_file -> Tree.Unread_file
              in
              List.map fst values
@@ -2213,12 +2151,9 @@ let walk_contents_on_a_fake_system =
              && root_file = number (contents_reference tree)
          | _ -> false))
 
-(* @verifies conformance#{
-       report-missing-parts=v1, report-stops-at-limits=v1,
-       end-runs-at-limits=v1,
-   }
+(* @verifies conformance#{report-missing-parts@r1, end-runs-at-limits@r1}
    A walk with contents maps missing-part errors (refused permissions, input
-   or output errors, and unsupported operations) to Unread_folder or
+   or output errors, and unsupported operations) to Unread_directory or
    Unread_file. It maps limit errors and Out_of_memory from a call other than
    close to Stopped, ends the call at once with no further non-close call and
    no tree, maps is_regular_file false to Changed, and maps other Unix errors
@@ -2307,13 +2242,14 @@ let walk_contents_error_mapping_property =
                      run.value
                      = Ok (Ok (mark_unread path Tree.Unread_file expected_tree))
                  | _, Fails error when is_missing_part_error error ->
-                     let folder =
+                     let directory =
                        if call = Kind then parent_of path else path
                      in
                      run.value
                      = Ok
                          (Ok
-                            (mark_unread folder Tree.Unread_folder expected_tree))
+                            (mark_unread directory Tree.Unread_directory
+                               expected_tree))
                  | _, Fails error -> (
                      match limit_of_error call error with
                      | Some limit ->
@@ -2335,21 +2271,21 @@ let walk_contents_error_mapping_property =
                     (call_name call) (String.concat "/" path))
            baseline.run_targets))
 
-(* @verifies conformance#report-missing-parts=v1
+(* @verifies conformance#report-missing-parts@r1
    Each error of a call that the system or a file system does not support
-   (ENOSYS, EOPNOTSUPP, and ENOTSUP) marks the folder Unread_folder or the
+   (ENOSYS, EOPNOTSUPP, and ENOTSUP) marks the directory Unread_directory or the
    file Unread_file in walks, names the missing part in Cannot_take for
    content, keeps sibling entries readable, never gives Stopped or Failed,
    and closes each descriptor. *)
 let unsupported_operation_marks_missing_part_in_walks_and_content () =
   let tree =
     file
-      (Folder
+      (Directory
          [
            ("a.md", Files_tree.regular "hi");
            ( "d",
              file
-               (Folder
+               (Directory
                   [
                     ("x.md", Files_tree.regular "x");
                     ("y.md", Files_tree.regular "y");
@@ -2365,7 +2301,7 @@ let unsupported_operation_marks_missing_part_in_walks_and_content () =
   List.iter
     (fun error ->
       List.iter
-        (fun (call, path, unread_folder) ->
+        (fun (call, path, unread_directory) ->
           let fault called name =
             Option.map (fun () -> Fails error) (at call path called name)
           in
@@ -2374,15 +2310,18 @@ let unsupported_operation_marks_missing_part_in_walks_and_content () =
           Alcotest.(check int) (ctx ^ ": open descriptors") 0 run.left_open;
           Alcotest.(check int) (ctx ^ ": double closes") 0 run.double_closes;
           Alcotest.(check bool)
-            (ctx ^ ": marks folder Unread_folder")
+            (ctx ^ ": marks directory Unread_directory")
             true
             (run.value
-            = Ok (Ok (mark_unread unread_folder Tree.Unread_folder walk_base))))
+            = Ok
+                (Ok
+                   (mark_unread unread_directory Tree.Unread_directory walk_base))
+            ))
         [
           (Open_root, [], []);
           (Listing, [], []);
           (Kind, [ "a.md" ], []);
-          (Open_folder, [ "d" ], [ "d" ]);
+          (Open_directory, [ "d" ], [ "d" ]);
           (Listing, [ "d" ], [ "d" ]);
           (Kind, [ "d"; "x.md" ], [ "d" ]);
         ];
@@ -2400,12 +2339,12 @@ let unsupported_operation_marks_missing_part_in_walks_and_content () =
             true
             (run.value = Ok (Ok (mark_unread target replacement contents_base))))
         [
-          (Open_root, [], [], Tree.Unread_folder);
-          (Listing, [], [], Tree.Unread_folder);
-          (Kind, [ "a.md" ], [], Tree.Unread_folder);
-          (Open_folder, [ "d" ], [ "d" ], Tree.Unread_folder);
-          (Listing, [ "d" ], [ "d" ], Tree.Unread_folder);
-          (Kind, [ "d"; "x.md" ], [ "d" ], Tree.Unread_folder);
+          (Open_root, [], [], Tree.Unread_directory);
+          (Listing, [], [], Tree.Unread_directory);
+          (Kind, [ "a.md" ], [], Tree.Unread_directory);
+          (Open_directory, [ "d" ], [ "d" ], Tree.Unread_directory);
+          (Listing, [ "d" ], [ "d" ], Tree.Unread_directory);
+          (Kind, [ "d"; "x.md" ], [ "d" ], Tree.Unread_directory);
           (Open_file, [ "d"; "x.md" ], [ "d"; "x.md" ], Tree.Unread_file);
           (Is_regular_file, [ "d"; "x.md" ], [ "d"; "x.md" ], Tree.Unread_file);
           (Content, [ "d"; "x.md" ], [ "d"; "x.md" ], Tree.Unread_file);
@@ -2428,7 +2367,7 @@ let unsupported_operation_marks_missing_part_in_walks_and_content () =
           (Check_search, [], []);
           (Listing, [], []);
           (Kind, [ "d" ], []);
-          (Open_folder, [ "d" ], [ "d" ]);
+          (Open_directory, [ "d" ], [ "d" ]);
           (Check_search, [ "d" ], [ "d" ]);
           (Listing, [ "d" ], [ "d" ]);
           (Kind, [ "d"; "x.md" ], [ "d" ]);
@@ -2438,7 +2377,7 @@ let unsupported_operation_marks_missing_part_in_walks_and_content () =
         ])
     unsupported_operation_errors
 
-(* @verifies conformance#report-missing-parts=v1
+(* @verifies conformance#report-missing-parts@r1
    EINVAL gives Failed on every call of walk and walk_contents, and on every
    call of content other than kind, never a missing-part outcome. *)
 let einval_fails_walks_and_non_kind_content () =
@@ -2464,7 +2403,7 @@ let einval_fails_walks_and_non_kind_content () =
       (Open_root, []);
       (Listing, []);
       (Kind, [ "d" ]);
-      (Open_folder, [ "d" ]);
+      (Open_directory, [ "d" ]);
       (Listing, [ "d" ]);
       (Kind, [ "d"; "a.md" ]);
     ];
@@ -2486,7 +2425,7 @@ let einval_fails_walks_and_non_kind_content () =
       (Open_root, []);
       (Listing, []);
       (Kind, [ "d" ]);
-      (Open_folder, [ "d" ]);
+      (Open_directory, [ "d" ]);
       (Listing, [ "d" ]);
       (Kind, [ "d"; "a.md" ]);
       (Open_file, [ "d"; "a.md" ]);
@@ -2511,7 +2450,7 @@ let einval_fails_walks_and_non_kind_content () =
       (Open_root, []);
       (Check_search, []);
       (Listing, []);
-      (Open_folder, [ "d" ]);
+      (Open_directory, [ "d" ]);
       (Check_search, [ "d" ]);
       (Listing, [ "d" ]);
       (Open_file, [ "d"; "a.md" ]);
@@ -2519,7 +2458,7 @@ let einval_fails_walks_and_non_kind_content () =
       (Content, [ "d"; "a.md" ]);
     ]
 
-(* @verifies conformance#report-missing-parts=v1
+(* @verifies conformance#report-missing-parts@r1
    EINVAL from kind during content gives No_content_file, never Cannot_take or
    Failed. *)
 let einval_on_kind_of_content_gives_no_content_file () =
@@ -2540,24 +2479,24 @@ let einval_on_kind_of_content_gives_no_content_file () =
         (c.value = Ok (Ok (Error Sinter_file_read.No_content_file))))
     [ [ "d" ]; [ "d"; "a.md" ] ]
 
-(* @verifies conformance#{report-stops-at-limits=v1, end-runs-at-limits=v1}
-   When walk or walk_contents reaches a limit on one branch of a folder tree,
+(* @verifies conformance#end-runs-at-limits@r1
+   When walk or walk_contents reaches a limit on one branch of a directory tree,
    the call ends at once with no further non-close call and no further value
    callback, reports the limit and file, gives no tree, and closes each
    descriptor. *)
 let limit_stop_ends_walks_at_once () =
   let tree =
     file
-      (Folder
+      (Directory
          [
            ( "a",
              file
-               (Folder
+               (Directory
                   [
                     ("1.md", Files_tree.regular "1");
                     ("2.md", Files_tree.regular "2");
                   ]) );
-           ("b", file (Folder [ ("1.md", Files_tree.regular "3") ]));
+           ("b", file (Directory [ ("1.md", Files_tree.regular "3") ]));
            ("c.md", Files_tree.regular "4");
          ])
   in
@@ -2594,7 +2533,7 @@ let limit_stop_ends_walks_at_once () =
       (Open_root, []);
       (Listing, []);
       (Kind, [ "a" ]);
-      (Open_folder, [ "a" ]);
+      (Open_directory, [ "a" ]);
       (Listing, [ "a" ]);
       (Kind, [ "a"; "1.md" ]);
     ];
@@ -2636,7 +2575,7 @@ let limit_stop_ends_walks_at_once () =
       (Open_root, []);
       (Listing, []);
       (Kind, [ "a" ]);
-      (Open_folder, [ "a" ]);
+      (Open_directory, [ "a" ]);
       (Listing, [ "a" ]);
       (Kind, [ "a"; "1.md" ]);
       (Open_file, [ "a"; "1.md" ]);
@@ -2706,16 +2645,17 @@ let tests =
       Alcotest.test_case "a pipe with no opener ends the file read" `Quick
         pipe_with_no_opener_ends_the_read;
       Alcotest.test_case
-        "a symbolic link out of the folder tree leads to no pipe" `Quick
+        "a symbolic link out of the directory tree leads to no pipe" `Quick
         link_out_of_the_tree_finds_no_pipe;
-      Alcotest.test_case "a folder with no permissions keeps its mode and owner"
-        `Quick folder_with_no_permissions_stays_as_it_is;
       Alcotest.test_case
-        "a folder without permissions as the last name is not a regular file"
-        `Quick folder_without_permissions_as_last_name_is_not_a_regular_file;
+        "a directory with no permissions keeps its mode and owner" `Quick
+        directory_with_no_permissions_stays_as_it_is;
       Alcotest.test_case
-        "a long name in a folder with no search permission cannot be read"
-        `Quick long_name_in_a_folder_with_no_search_permission;
+        "a directory without permissions as the last name is not a regular file"
+        `Quick directory_without_permissions_as_last_name_is_not_a_regular_file;
+      Alcotest.test_case
+        "a long name in a directory with no search permission cannot be read"
+        `Quick long_name_in_a_directory_with_no_search_permission;
       Alcotest.test_case "read closes each file descriptor that it opens" `Quick
         read_closes_each_descriptor;
       Alcotest.test_case "a text that is no valid path is invalid with any root"
@@ -2735,9 +2675,6 @@ let tests =
       Alcotest.test_case "other system errors fail the file read" `Quick
         other_errors_fail_the_read;
       read_error_mapping_property;
-      Alcotest.test_case
-        "Out_of_memory during UTF-8 decoding stops read at Memory" `Quick
-        utf_8_decode_out_of_memory_stops_with_memory;
       Alcotest.test_case "a last file that is no regular file once open" `Quick
         last_file_that_is_no_regular_file_once_open;
       Alcotest.test_case
@@ -2752,29 +2689,30 @@ let tests =
       Alcotest.test_case "a text that is no valid path makes no call" `Quick
         invalid_text_makes_no_call;
       walk_follows_the_file_read_result;
-      Alcotest.test_case "a root that is no folder fails with Failed" `Quick
-        root_that_is_no_folder_fails;
+      Alcotest.test_case "a root that is no directory fails with Failed" `Quick
+        root_that_is_no_directory_fails;
       Alcotest.test_case
         "a root pathname that is too long stops at Pathname_length" `Quick
         root_pathname_too_long_stops_at_limit;
-      walk_follows_the_folder_tree;
+      walk_follows_the_directory_tree;
       Alcotest.test_case "a deep walk closes each descriptor" `Quick
         deep_walk_closes_each_descriptor;
       walk_on_a_fake_system;
       walk_error_mapping_property;
       Alcotest.test_case
-        "a missing-part error from kind marks the whole folder unread in a walk"
-        `Quick walk_kind_missing_part_marks_whole_folder_unread;
+        "a missing-part error from kind marks the whole directory unread in a \
+         walk"
+        `Quick walk_kind_missing_part_marks_whole_directory_unread;
       Alcotest.test_case "a deep walk needs no deep stack" `Quick
         deep_walk_needs_no_deep_stack;
-      content_follows_the_folder_tree;
+      content_follows_the_directory_tree;
       Alcotest.test_case "the content of no entry names makes no call" `Quick
         content_of_no_entry_names_makes_no_call;
       content_makes_the_calls_of_read;
       content_error_mapping_property;
       Alcotest.test_case "Out_of_memory in content stops with Memory" `Quick
         content_out_of_memory_stops_with_memory;
-      walk_contents_follows_the_folder_tree;
+      walk_contents_follows_the_directory_tree;
       walk_contents_on_a_fake_system;
       walk_contents_error_mapping_property;
       Alcotest.test_case

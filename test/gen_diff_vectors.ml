@@ -685,10 +685,369 @@ let generate_xml ~count state =
       in
       xml_vector_of_bytes bytes)
 
+module Path = Sinter_paths.Path
+module Glob = Sinter_paths.Glob
+module Path_set = Sinter_paths.Path_set
+
+let concat_picks state count pieces =
+  String.concat "" (List.init count (fun _ -> pick state pieces))
+
+let path_pieces =
+  [|
+    "a";
+    "b";
+    "A";
+    "/";
+    "/";
+    ".";
+    "..";
+    "...";
+    " ";
+    "\t";
+    "\n";
+    "\r";
+    "\000";
+    "\\";
+    "*";
+    "\xc3\xa9";
+    "e\xcc\x81";
+    "\xf0\x9f\x92\xa1";
+  |]
+
+let glob_pieces =
+  [|
+    "a";
+    "b";
+    "*";
+    "*";
+    "**";
+    "/";
+    "/";
+    ".";
+    "..";
+    "!";
+    "?";
+    "[";
+    "]";
+    "{";
+    "}";
+    "\\";
+    "\000";
+    "\n";
+    " ";
+    "\xc3\xa9";
+  |]
+
+let segment_names = [| "a"; "b"; "A"; ".x"; "..."; "\xc3\xa9"; "a b"; "x.md" |]
+
+let random_valid_path state =
+  String.concat "/"
+    (List.init
+       (1 + Random.State.int state 4)
+       (fun _ -> pick state segment_names))
+
+let glob_segment_pieces = [| "a"; "b"; "*"; "."; "x"; "\xc3\xa9"; "A" |]
+
+let random_glob_segment state =
+  match Random.State.int state 5 with
+  | 0 -> "**"
+  | _ ->
+      let rec segment () =
+        let text =
+          concat_picks state (1 + Random.State.int state 4) glob_segment_pieces
+        in
+        let rec single_stars index =
+          index + 1 >= String.length text
+          || (not (text.[index] = '*' && text.[index + 1] = '*'))
+             && single_stars (index + 1)
+        in
+        if text = "." || text = ".." || not (single_stars 0) then segment ()
+        else text
+      in
+      segment ()
+
+let random_valid_glob state =
+  let segments =
+    List.init
+      (1 + Random.State.int state 4)
+      (fun _ -> random_glob_segment state)
+  in
+  String.concat "/" segments ^ if Random.State.int state 4 = 0 then "/" else ""
+
+let text_of_bytes bytes = decode_valid_text bytes
+
+let string_line ~form ~group input result =
+  `Assoc
+    [
+      ("form", `String form);
+      ("group", `String group);
+      ("input", input);
+      ("result", `String result);
+    ]
+
+let path_line text =
+  string_line ~form:"#path-vector@r1" ~group:"paths" (`String text)
+    (match Path.of_text (text_of_bytes text) with
+    | Ok _ -> "valid"
+    | Error _ -> "invalid")
+
+let glob_line text =
+  string_line ~form:"#glob-vector@r1" ~group:"globs" (`String text)
+    (match Glob.of_text (text_of_bytes text) with
+    | Ok _ -> "valid"
+    | Error _ -> "invalid")
+
+let valid_glob text =
+  match Glob.of_text (text_of_bytes text) with
+  | Ok glob -> glob
+  | Error _ -> invalid_arg "a generated glob is not valid"
+
+let valid_path text =
+  match Path.of_text (text_of_bytes text) with
+  | Ok path -> path
+  | Error _ -> invalid_arg "a generated path is not valid"
+
+let match_line ~glob ~path =
+  string_line ~form:"#glob-match-vector@r1" ~group:"matches"
+    (`Assoc [ ("glob", `String glob); ("path", `String path) ])
+    (if Glob.matches (valid_glob glob) (valid_path path) then "matches"
+     else "does not match")
+
+let path_set_of members =
+  match Path_set.of_texts (List.map text_of_bytes members) with
+  | Error _ -> None
+  | Ok set -> Result.to_option (Path_set.validate set)
+
+let members_json members = `List (List.map (fun m -> `String m) members)
+
+let path_set_line members =
+  string_line ~form:"#path-set-vector@r1" ~group:"path-sets"
+    (members_json members)
+    (match path_set_of members with Some _ -> "valid" | None -> "invalid")
+
+let random_members state =
+  let member () =
+    let glob =
+      if Random.State.int state 6 = 0 then
+        concat_picks state (1 + Random.State.int state 4) glob_pieces
+      else random_valid_glob state
+    in
+    if Random.State.int state 3 = 0 then "!" ^ glob else glob
+  in
+  let members = List.init (Random.State.int state 4) (fun _ -> member ()) in
+  match members with
+  | first :: _ when Random.State.int state 5 = 0 -> members @ [ first ]
+  | _ -> members
+
+let rec random_valid_members state =
+  let members = random_members state in
+  match path_set_of members with
+  | Some _ -> members
+  | None -> random_valid_members state
+
+let membership_line ~members ~path =
+  let set =
+    match path_set_of members with
+    | Some set -> set
+    | None -> invalid_arg "a generated path set is not valid"
+  in
+  string_line ~form:"#membership-vector@r1" ~group:"memberships"
+    (`Assoc [ ("path", `String path); ("path-set", members_json members) ])
+    (if Path_set.mem set (valid_path path) then "in the set"
+     else "not in the set")
+
+type file =
+  | Directory of { entries : (string * file) list; read : bool; search : bool }
+  | Regular of { content : string; read : bool }
+  | Link of string
+  | Fifo
+
+let file_names = [| "a"; "b"; "d"; "x.md"; "\xc3\xa9" |]
+
+let contents =
+  [| "hi"; ""; "\xff\xfe"; "\xc3\xa9"; "a\r\nb"; "\xef\xbb\xbfx"; "\xc3" |]
+
+let references = [| "a"; "../a"; "d/a"; "/"; "missing" |]
+
+let rec random_file state depth =
+  match Random.State.int state (if depth = 0 then 3 else 4) with
+  | 0 ->
+      Regular
+        { content = pick state contents; read = Random.State.int state 8 > 0 }
+  | 1 -> Link (pick state references)
+  | 2 -> Fifo
+  | _ -> random_directory state (depth - 1)
+
+and random_directory state depth =
+  let entries =
+    List.sort_uniq
+      (fun (a, _) (b, _) -> String.compare a b)
+      (List.init (Random.State.int state 4) (fun _ ->
+           (pick state file_names, random_file state depth)))
+  in
+  Directory
+    {
+      entries;
+      read = Random.State.int state 10 > 0;
+      search = Random.State.int state 10 > 0;
+    }
+
+let payload bytes =
+  if String.is_valid_utf_8 bytes then `String bytes
+  else `Assoc [ ("hex", `String (hex_of_bytes bytes)) ]
+
+let rec file_json = function
+  | Directory { entries; read; search } ->
+      `Assoc
+        ([
+           ("type", `String "directory");
+           ( "entries",
+             `List
+               (List.map
+                  (fun (name, file) ->
+                    `Assoc [ ("name", payload name); ("file", file_json file) ])
+                  entries) );
+         ]
+        @ (if read then [] else [ ("read", `Bool false) ])
+        @ if search then [] else [ ("search", `Bool false) ])
+  | Regular { content; read } ->
+      `Assoc
+        ([ ("type", `String "regular file"); ("content", payload content) ]
+        @ if read then [] else [ ("read", `Bool false) ])
+  | Link reference ->
+      `Assoc
+        [ ("type", `String "symbolic link"); ("reference", payload reference) ]
+  | Fifo -> `Assoc [ ("type", `String "FIFO special file") ]
+
+let rec needs_of = function
+  | Directory { entries; read; search } ->
+      List.concat_map
+        (fun (name, file) ->
+          (if String.exists (fun c -> Char.code c >= 0x80) name then
+             [ "names-kept" ]
+           else [])
+          @ needs_of file)
+        entries
+      @ if read && search then [] else [ "no-privilege" ]
+  | Regular { read; _ } -> if read then [] else [ "no-privilege" ]
+  | Link _ | Fifo -> []
+
+let rec store path = function
+  | Directory { entries; read; search } ->
+      Unix.mkdir path 0o700;
+      List.iter
+        (fun (name, file) -> store (Filename.concat path name) file)
+        entries;
+      Unix.chmod path
+        ((if read then 0o400 else 0) lor 0o200 lor if search then 0o100 else 0)
+  | Regular { content; read } ->
+      Out_channel.with_open_bin path (fun channel ->
+          Out_channel.output_string channel content);
+      Unix.chmod path (if read then 0o600 else 0o200)
+  | Link reference -> Unix.symlink reference path
+  | Fifo -> Unix.mkfifo path 0o600
+
+let rec remove path =
+  match Unix.lstat path with
+  | { Unix.st_kind = Unix.S_DIR; _ } ->
+      Unix.chmod path 0o700;
+      Array.iter
+        (fun name -> remove (Filename.concat path name))
+        (Sys.readdir path);
+      Unix.rmdir path
+  | _ -> Unix.unlink path
+  | exception Unix.Unix_error (Unix.ENOENT, _, _) -> ()
+
+let read_in_tree tree text =
+  let base = Filename.temp_dir "gen-diff-files" "" in
+  let root = Filename.concat base "root" in
+  Fun.protect
+    ~finally:(fun () -> remove base)
+    (fun () ->
+      store root tree;
+      Sinter_file_read.read ~root (text_of_bytes text))
+
+let outcome_json = function
+  | Ok Sinter_file_read.Invalid -> ("invalid", `Assoc [])
+  | Ok (Sinter_file_read.Found text) ->
+      ("found", `Assoc [ ("text", `String (Text.encode text)) ])
+  | Ok Sinter_file_read.No_file -> ("no file", `Assoc [])
+  | Ok Sinter_file_read.Symbolic_link -> ("symbolic link", `Assoc [])
+  | Ok Sinter_file_read.Not_a_regular_file -> ("not a regular file", `Assoc [])
+  | Ok Sinter_file_read.Not_utf_8 -> ("not UTF-8", `Assoc [])
+  | Ok Sinter_file_read.Cannot_read -> ("cannot read", `Assoc [])
+  | Error _ -> invalid_arg "a generated file read gave no result"
+
+let file_read_line state =
+  let tree =
+    match random_directory state 2 with
+    | Directory directory ->
+        Directory { directory with read = true; search = true }
+    | other -> other
+  in
+  let text =
+    match Random.State.int state 6 with
+    | 0 -> concat_picks state (1 + Random.State.int state 4) path_pieces
+    | _ ->
+        String.concat "/"
+          (List.init
+             (1 + Random.State.int state 3)
+             (fun _ -> pick state file_names))
+  in
+  let result, values = outcome_json (read_in_tree tree text) in
+  let needs = List.sort_uniq String.compare (needs_of tree) in
+  `Assoc
+    ([
+       ("form", `String "#file-read-vector@r1");
+       ("group", `String "file-reads");
+       ("input", `Assoc [ ("text", `String text); ("tree", file_json tree) ]);
+       ("result", `String result);
+       ("values", values);
+     ]
+    @
+    if needs = [] then []
+    else [ ("needs", `List (List.map (fun n -> `String n) needs)) ])
+
+let generate_files ~count state =
+  let rec go index left acc =
+    if left <= 0 then List.rev acc
+    else
+      match index mod 6 with
+      | 0 ->
+          go (index + 1) (left - 1)
+            (path_line
+               (if Random.State.bool state then random_valid_path state
+                else concat_picks state (Random.State.int state 6) path_pieces)
+            :: acc)
+      | 1 ->
+          go (index + 1) (left - 1)
+            (glob_line
+               (if Random.State.bool state then random_valid_glob state
+                else concat_picks state (Random.State.int state 6) glob_pieces)
+            :: acc)
+      | 2 when left >= 2 ->
+          let glob = random_valid_glob state in
+          let path = random_valid_path state in
+          go (index + 1) (left - 2)
+            (match_line ~glob ~path :: glob_line glob :: acc)
+      | 3 ->
+          go (index + 1) (left - 1) (path_set_line (random_members state) :: acc)
+      | 4 when left >= 2 ->
+          let members = random_valid_members state in
+          let path = random_valid_path state in
+          go (index + 1) (left - 2)
+            (membership_line ~members ~path :: path_set_line members :: acc)
+      | 5 -> go (index + 1) (left - 1) (file_read_line state :: acc)
+      | _ ->
+          go (index + 1) (left - 1) (path_line (random_valid_path state) :: acc)
+  in
+  go 0 count []
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
     { name = "xml"; generate = generate_xml };
+    { name = "files"; generate = generate_files };
   ]
 
 let usage =

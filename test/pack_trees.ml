@@ -4,7 +4,7 @@
 module Gen = QCheck2.Gen
 
 let empty = Files_tree.regular ""
-let folder = Files_tree.folder
+let directory = Files_tree.directory
 
 let portable c =
   (c >= 'A' && c <= 'Z')
@@ -22,17 +22,17 @@ let non_portable_names =
 
 let probes =
   [
-    ("case-distinct-names", folder [ ("A", empty); ("a", empty) ]);
-    ("long-names", folder [ (String.make 255 'x', empty) ]);
+    ("case-distinct-names", directory [ ("A", empty); ("a", empty) ]);
+    ("long-names", directory [ (String.make 255 'x', empty) ]);
     ( "names-kept",
-      folder
+      directory
         [
-          ("d", folder [ ("\xc3\xa9.txt", empty) ]);
-          ("e", folder [ ("e\xcc\x81", empty) ]);
-          ("f", folder [ ("\xef\xbf\xbd\xf0\x9f\x98\x80", empty) ]);
+          ("d", directory [ ("\xc3\xa9.txt", empty) ]);
+          ("e", directory [ ("e\xcc\x81", empty) ]);
+          ("f", directory [ ("\xef\xbf\xbd\xf0\x9f\x98\x80", empty) ]);
         ] );
-    ("non-portable-names", folder non_portable_names);
-    ("non-utf-8-names", folder [ ("\xff", empty); ("a\x80", empty) ]);
+    ("non-portable-names", directory non_portable_names);
+    ("non-utf-8-names", directory [ ("\xff", empty); ("a\x80", empty) ]);
   ]
 
 let needs =
@@ -113,13 +113,13 @@ let gen_of ~names ~fold =
           Gen.oneof_weighted
             (( 3,
                Gen.map
-                 (fun entries -> file (Folder (unique ~fold entries)))
+                 (fun entries -> file (Directory (unique ~fold entries)))
                  (Gen.list_size (Gen.int_bound 4)
                     (Gen.pair name_gen (self (depth - 1)))) )
             :: leaf))
   in
   Gen.map
-    (fun entries -> file (Folder (unique ~fold entries)))
+    (fun entries -> file (Directory (unique ~fold entries)))
     (Gen.list_size (Gen.int_bound 5) (Gen.pair name_gen (file_gen 3)))
 
 let tree_gen =
@@ -138,14 +138,14 @@ let unstored_tree_gen =
 
 let deep_tree depth =
   let rec go depth =
-    if depth = 0 then folder [ ("f", Files_tree.regular "deep") ]
-    else folder [ ("a", go (depth - 1)) ]
+    if depth = 0 then directory [ ("f", Files_tree.regular "deep") ]
+    else directory [ ("a", go (depth - 1)) ]
   in
   go depth
 
 let rec print (file : Files_tree.file) =
   match file.kind with
-  | Folder entries ->
+  | Directory entries ->
       Printf.sprintf "{%s }"
         (String.concat ""
            (List.map

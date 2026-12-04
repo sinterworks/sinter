@@ -27,10 +27,8 @@
   test_documents
   test_dylink
   test_ecma_pattern
-  test_file_read
   test_finding_parts
   test_git_model
-  test_glob_fit
   test_grammars
   test_identifier_lines
   test_inline_citations
@@ -41,8 +39,6 @@
   test_pack_descriptor
   test_packs
   test_parse_tree
-  test_path
-  test_path_set
   test_slug_form
   test_tag_inputs
   test_test_vector_file_name
@@ -67,6 +63,8 @@
   sinter_core
   sinter_bridge
   sinter_text
+  sinter_paths
+  sinter_file_read
   sinter_hashes
   sinter_toml
   sinter_xml
@@ -84,7 +82,7 @@
 (executable
  (name gen_diff_vectors)
  (modules gen_diff_vectors)
- (libraries sinter_text sinter_xml yojson))
+ (libraries sinter_text sinter_xml sinter_paths sinter_file_read unix yojson))
 
 (subdir
  cases/scan-prints-the-facts-of-the-repository/tree

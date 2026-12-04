@@ -294,7 +294,8 @@ let file_grammar bytes ~path =
         (fun (grammar, globs) ->
           if
             List.exists
-              (fun glob -> Paths_reference.fits ~path:name ~glob:(uchars glob))
+              (fun glob ->
+                Paths_reference.matches ~path:name ~glob:(uchars glob))
               globs
           then Some grammar
           else None)
