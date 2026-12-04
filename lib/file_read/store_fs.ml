@@ -42,10 +42,29 @@ module type S = sig
     root:string -> string list -> (unit, write_error) result
 end
 
-module Posix = struct
-  module System = Calls.System
+module type CALLS = sig
+  type descr
+  type kind = Directory | Regular_file | Symbolic_link | Other_kind
 
-  let close descr = try System.close descr with Unix.Unix_error _ -> ()
+  val open_root : string -> descr
+  val open_directory : descr -> string -> descr
+  val open_file : descr -> string -> descr
+  val kind : descr -> string -> kind
+  val file_kind : descr -> Unix.file_kind
+  val content : descr -> string
+  val close : descr -> unit
+  val mkdir_at : descr -> string -> unit
+  val create_at : descr -> string -> descr
+  val single_write : descr -> string -> int -> int -> int
+  val rename_at : descr -> string -> string -> unit
+  val unlink_at : descr -> string -> unit
+  val eilseq : int
+  val estale : int
+  val enotsup : int
+end
+
+module Make (C : CALLS) = struct
+  let close descr = try C.close descr with Unix.Unix_error _ -> ()
   let closing descr f = Fun.protect ~finally:(fun () -> close descr) f
 
   let call f =
@@ -60,7 +79,7 @@ module Posix = struct
 
   let rejects_name = function
     | Unix.ENOENT | Unix.ENAMETOOLONG | Unix.EINVAL -> true
-    | Unix.EUNKNOWNERR code -> code = System.eilseq
+    | Unix.EUNKNOWNERR code -> code = C.eilseq
     | _ -> false
 
   let classify names = function
@@ -69,8 +88,7 @@ module Posix = struct
     | Unix.ENETDOWN | Unix.ENETRESET | Unix.ENETUNREACH | Unix.EHOSTUNREACH
     | Unix.ENOSYS | Unix.EOPNOTSUPP ->
         Ok Cannot_read
-    | Unix.EUNKNOWNERR code when code = System.estale || code = System.enotsup
-      ->
+    | Unix.EUNKNOWNERR code when code = C.estale || code = C.enotsup ->
         Ok Cannot_read
     | Unix.EMFILE | Unix.ENFILE ->
         Error (Stopped { limit = Descriptors; names })
@@ -79,36 +97,36 @@ module Posix = struct
     | error -> Error (Failed { names; error })
 
   let read_regular names file =
-    match call (fun () -> System.again Unix.LargeFile.fstat file) with
+    match call (fun () -> C.file_kind file) with
     | Error error -> classify names error
-    | Ok { st_kind = Unix.S_REG; _ } -> (
-        match call (fun () -> System.content file) with
+    | Ok Unix.S_REG -> (
+        match call (fun () -> C.content file) with
         | Ok bytes -> Ok (Regular bytes)
         | Error error -> classify names error)
-    | Ok { st_kind = Unix.S_DIR; _ } -> Ok Directory
+    | Ok Unix.S_DIR -> Ok Directory
     | Ok _ -> Ok Other_kind
 
   let target directory names name =
-    match call (fun () -> System.kind directory name) with
+    match call (fun () -> C.kind directory name) with
     | Error error when rejects_name error -> Ok Missing
     | Error error -> classify names error
-    | Ok Calls.Directory -> Ok Directory
-    | Ok Calls.Symbolic_link -> Ok Symbolic_link
-    | Ok Calls.Other_kind -> Ok Other_kind
-    | Ok Calls.Regular_file -> (
-        match call (fun () -> System.open_file directory name) with
+    | Ok C.Directory -> Ok Directory
+    | Ok C.Symbolic_link -> Ok Symbolic_link
+    | Ok C.Other_kind -> Ok Other_kind
+    | Ok C.Regular_file -> (
+        match call (fun () -> C.open_file directory name) with
         | Error error -> classify names error
         | Ok file -> closing file (fun () -> read_regular names file))
 
   let ancestor directory names name =
-    match call (fun () -> System.kind directory name) with
+    match call (fun () -> C.kind directory name) with
     | Error error when rejects_name error -> `Done (Ok Missing)
     | Error error -> `Done (classify names error)
-    | Ok Calls.Directory -> (
-        match call (fun () -> System.open_directory directory name) with
+    | Ok C.Directory -> (
+        match call (fun () -> C.open_directory directory name) with
         | Ok inner -> `Enter inner
         | Error error -> `Done (classify names error))
-    | Ok (Calls.Regular_file | Calls.Symbolic_link | Calls.Other_kind) ->
+    | Ok (C.Regular_file | C.Symbolic_link | C.Other_kind) ->
         `Done (Ok (Blocked_ancestor names))
 
   let rec descend directory above name rest =
@@ -123,7 +141,7 @@ module Posix = struct
   let inspect ~root names =
     match names with
     | name :: rest when List.for_all is_entry_name names -> (
-        match call (fun () -> System.open_root root) with
+        match call (fun () -> C.open_root root) with
         | Error Unix.ENAMETOOLONG ->
             Error (Stopped { limit = Pathname_length; names = [] })
         | Error error -> classify [] error
@@ -136,13 +154,13 @@ module Posix = struct
     | Error error -> Error (System { names; error })
 
   let enter ~create directory names name =
-    let open_inner () = System.open_directory directory name in
-    match call (fun () -> System.kind directory name) with
-    | Ok Calls.Directory -> system names open_inner
-    | Ok (Calls.Regular_file | Calls.Symbolic_link | Calls.Other_kind) ->
+    let open_inner () = C.open_directory directory name in
+    match call (fun () -> C.kind directory name) with
+    | Ok C.Directory -> system names open_inner
+    | Ok (C.Regular_file | C.Symbolic_link | C.Other_kind) ->
         Error (Ancestor_not_directory names)
     | Error Unix.ENOENT when create -> (
-        match call (fun () -> Calls.again (Calls.mkdir_at directory) name) with
+        match call (fun () -> C.mkdir_at directory name) with
         | Ok () | Error Unix.EEXIST -> system names open_inner
         | Error error -> Error (System { names; error }))
     | Error Unix.ENOENT -> Error (Ancestor_missing names)
@@ -159,19 +177,26 @@ module Posix = struct
           | Ok inner -> walk inner names rest
           | Error error -> Error error)
     in
-    match system [] (fun () -> System.open_root root) with
+    match system [] (fun () -> C.open_root root) with
     | Ok directory -> walk directory [] names
     | Error error -> Error error
 
-  let in_store ~least names =
-    match names with
-    | ".sinter" :: _ ->
-        List.length names >= least && List.for_all is_entry_name names
+  let any_store = function ".sinter" :: _ -> true | _ -> false
+  let store_entry = function ".sinter" :: _ :: _ -> true | _ -> false
+
+  let object_entry = function
+    | ".sinter" :: "objects" :: _ :: _ -> true
     | _ -> false
 
-  let with_parent ~create ~least ~root names action =
+  let local_entry = function
+    | ".sinter" :: "local" :: _ :: _ -> true
+    | _ -> false
+
+  let in_store shape names = shape names && List.for_all is_entry_name names
+
+  let with_parent ~create ~shape ~root names action =
     match List.rev names with
-    | last :: reversed when in_store ~least names -> (
+    | last :: reversed when in_store shape names -> (
         let parent = List.rev reversed in
         match open_directories ~create ~root parent with
         | Ok directory ->
@@ -180,7 +205,7 @@ module Posix = struct
     | _ -> Error Not_in_store
 
   let ensure_dir ~root names =
-    if in_store ~least:1 names then
+    if in_store any_store names then
       match open_directories ~create:true ~root names with
       | Ok directory ->
           close directory;
@@ -192,12 +217,7 @@ module Posix = struct
     let length = String.length bytes in
     let rec from offset =
       if offset < length then
-        from
-          (offset
-          + Calls.again
-              (fun () ->
-                Unix.single_write_substring file bytes offset (length - offset))
-              ())
+        from (offset + C.single_write file bytes offset (length - offset))
     in
     from 0
 
@@ -210,37 +230,42 @@ module Posix = struct
         | Error error -> Error error
         | Ok () ->
             closed := true;
-            call (fun () -> System.close file))
+            call (fun () -> C.close file))
 
   let remove directory name =
-    ignore (call (fun () -> Calls.again (Calls.unlink_at directory) name))
+    ignore (call (fun () -> C.unlink_at directory name))
 
   let write_new_object ~root names bytes =
-    match names with
-    | ".sinter" :: "objects" :: _ ->
-        with_parent ~create:true ~least:3 ~root names (fun directory _ last ->
-            match
-              call (fun () -> Calls.again (Calls.create_at directory) last)
-            with
-            | Error Unix.EEXIST -> Error Target_exists
-            | Error error -> Error (System { names; error })
-            | Ok file -> (
+    with_parent ~create:true ~shape:object_entry ~root names
+      (fun directory _ last ->
+        match call (fun () -> C.create_at directory last) with
+        | Error Unix.EEXIST -> Error Target_exists
+        | Error error -> Error (System { names; error })
+        | Ok file ->
+            let written = ref false in
+            Fun.protect
+              ~finally:(fun () -> if not !written then remove directory last)
+              (fun () ->
                 match write_and_close file bytes with
-                | Ok () -> Ok ()
-                | Error error ->
-                    remove directory last;
-                    Error (System { names; error })))
-    | _ -> Error Not_in_store
+                | Ok () ->
+                    written := true;
+                    Ok ()
+                | Error error -> Error (System { names; error })))
 
   let temporary directory parent =
     let rec create attempt =
       let name = Printf.sprintf ".sinter-temp-%d-%d" (Unix.getpid ()) attempt in
-      match call (fun () -> Calls.again (Calls.create_at directory) name) with
+      match call (fun () -> C.create_at directory name) with
       | Error Unix.EEXIST -> create (attempt + 1)
       | Error error -> Error (System { names = parent @ [ name ]; error })
       | Ok file -> Ok (name, file)
     in
-    create 0
+    create
+      (0
+      [@mutaml.skip
+        "each attempt number gives a name that create_at tries until one is \
+         free, and no caller sees the name, so another first number gives the \
+         same results"])
 
   let replace directory parent names last bytes =
     match temporary directory parent with
@@ -253,32 +278,63 @@ module Posix = struct
             match write_and_close file bytes with
             | Error error -> Error (System { names; error })
             | Ok () -> (
-                match
-                  call (fun () ->
-                      Calls.again (Calls.rename_at directory name) last)
-                with
+                match call (fun () -> C.rename_at directory name last) with
                 | Ok () ->
                     renamed := true;
                     Ok ()
                 | Error error -> Error (System { names; error })))
 
   let write_local_file ~root names bytes =
-    with_parent ~create:true ~least:2 ~root names (fun directory parent last ->
-        match call (fun () -> System.kind directory last) with
-        | Ok Calls.Regular_file | Error Unix.ENOENT ->
+    with_parent ~create:true ~shape:local_entry ~root names
+      (fun directory parent last ->
+        match call (fun () -> C.kind directory last) with
+        | Ok C.Regular_file | Error Unix.ENOENT ->
             replace directory parent names last bytes
-        | Ok (Calls.Directory | Calls.Symbolic_link | Calls.Other_kind) ->
+        | Ok (C.Directory | C.Symbolic_link | C.Other_kind) ->
             Error Target_not_regular
         | Error error -> Error (System { names; error }))
 
   let delete_regular_file ~root names =
-    with_parent ~create:false ~least:2 ~root names (fun directory _ last ->
-        match call (fun () -> System.kind directory last) with
+    with_parent ~create:false ~shape:store_entry ~root names
+      (fun directory _ last ->
+        match call (fun () -> C.kind directory last) with
         | Error Unix.ENOENT -> Error Target_missing
         | Error error -> Error (System { names; error })
-        | Ok (Calls.Directory | Calls.Symbolic_link | Calls.Other_kind) ->
+        | Ok (C.Directory | C.Symbolic_link | C.Other_kind) ->
             Error Target_not_regular
-        | Ok Calls.Regular_file ->
-            system names (fun () ->
-                Calls.again (Calls.unlink_at directory) last))
+        | Ok C.Regular_file ->
+            system names (fun () -> C.unlink_at directory last))
 end
+
+module Posix_calls = struct
+  type descr = Unix.file_descr
+
+  type kind = Calls.kind =
+    | Directory
+    | Regular_file
+    | Symbolic_link
+    | Other_kind
+
+  let open_root = Calls.System.open_root
+  let open_directory = Calls.System.open_directory
+  let open_file = Calls.System.open_file
+  let kind = Calls.System.kind
+  let file_kind file = (Calls.again Unix.LargeFile.fstat file).st_kind
+  let content = Calls.System.content
+  let close = Calls.System.close
+  let mkdir_at directory = Calls.again (Calls.mkdir_at directory)
+  let create_at directory = Calls.again (Calls.create_at directory)
+
+  let single_write file bytes offset =
+    Calls.again (Unix.single_write_substring file bytes offset)
+
+  let rename_at directory source =
+    Calls.again (Calls.rename_at directory source)
+
+  let unlink_at directory = Calls.again (Calls.unlink_at directory)
+  let eilseq = Calls.System.eilseq
+  let estale = Calls.System.estale
+  let enotsup = Calls.System.enotsup
+end
+
+module Posix = Make (Posix_calls)

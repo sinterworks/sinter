@@ -398,6 +398,18 @@ let names_outside_the_store_are_refused () =
       List.iter
         (fun names ->
           check_write
+            ("local file " ^ show_names names)
+            (Error Store_fs.Not_in_store)
+            (Posix.write_local_file ~root names "x"))
+        [
+          [ ".sinter"; "local" ];
+          [ ".sinter"; "objects"; "ab"; "x" ];
+          [ ".sinter"; "x"; "y" ];
+          [ ".sinter"; "local"; "." ];
+        ];
+      List.iter
+        (fun names ->
+          check_write
             ("directory " ^ show_names names)
             (Error Store_fs.Not_in_store)
             (Posix.ensure_dir ~root names))
@@ -508,7 +520,7 @@ let operation_gen =
         (fun names bytes -> New_object (".sinter" :: "objects" :: names, bytes))
         names_gen bytes;
       Gen.map2
-        (fun names bytes -> Local (".sinter" :: names, bytes))
+        (fun names bytes -> Local (".sinter" :: "local" :: names, bytes))
         names_gen bytes;
       Gen.map (fun names -> Delete (".sinter" :: names)) names_gen;
     ]
@@ -640,6 +652,531 @@ let operations_follow_their_inspection =
              && outside_store base = before
              && temporaries (base / "tree") = [])))
 
+module Fake = struct
+  type node = Directory_node | File_node of string | Link_node | Fifo_node
+
+  type call =
+    | Open_root
+    | Open_directory of string list
+    | Open_file of string list
+    | Kind of string list
+    | File_kind of string list
+    | Content of string list
+    | Close of string list
+    | Mkdir of string list
+    | Create of string list
+    | Write of string list
+    | Rename of string list * string list
+    | Unlink of string list
+
+  let files : (string list, node) Hashtbl.t = Hashtbl.create 16
+  let opened : (int, string list) Hashtbl.t = Hashtbl.create 16
+  let next = ref 3
+  let double_closes = ref 0
+  let calls = ref []
+  let fault = ref (fun (_ : call) -> ())
+  let chunk = ref max_int
+  let open_kind = ref None
+
+  let reset ?(on = fun _ -> ()) ?(most = max_int) ?seen nodes =
+    Hashtbl.reset files;
+    Hashtbl.reset opened;
+    next := 3;
+    double_closes := 0;
+    calls := [];
+    fault := on;
+    chunk := most;
+    open_kind := seen;
+    Hashtbl.replace files [] Directory_node;
+    List.iter (fun (path, node) -> Hashtbl.replace files path node) nodes
+
+  let fail error = raise (Unix.Unix_error (error, "fake", ""))
+
+  let happen call =
+    calls := call :: !calls;
+    !fault call
+
+  let path_of descr =
+    match Hashtbl.find_opt opened descr with
+    | Some path -> path
+    | None -> fail Unix.EBADF
+
+  let open_path path =
+    let descr = !next in
+    incr next;
+    Hashtbl.replace opened descr path;
+    descr
+
+  let child directory name = path_of directory @ [ name ]
+
+  let unlinks () =
+    List.rev
+      (List.filter_map (function Unlink path -> Some path | _ -> None) !calls)
+
+  let creates () =
+    List.rev
+      (List.filter_map (function Create path -> Some path | _ -> None) !calls)
+
+  let temporaries () =
+    Hashtbl.fold
+      (fun path _ found ->
+        match List.rev path with
+        | last :: _ when String.starts_with ~prefix:".sinter-temp-" last ->
+            path :: found
+        | _ -> found)
+      files []
+end
+
+module Fake_calls = struct
+  type descr = int
+  type kind = Directory | Regular_file | Symbolic_link | Other_kind
+
+  let open_root _ =
+    Fake.happen Fake.Open_root;
+    Fake.open_path []
+
+  let open_directory directory name =
+    let path = Fake.child directory name in
+    Fake.happen (Fake.Open_directory path);
+    match Hashtbl.find_opt Fake.files path with
+    | Some Fake.Directory_node -> Fake.open_path path
+    | Some Fake.Link_node -> Fake.fail Unix.ELOOP
+    | Some (Fake.File_node _ | Fake.Fifo_node) -> Fake.fail Unix.ENOTDIR
+    | None -> Fake.fail Unix.ENOENT
+
+  let open_file directory name =
+    let path = Fake.child directory name in
+    Fake.happen (Fake.Open_file path);
+    match Hashtbl.find_opt Fake.files path with
+    | Some Fake.Link_node -> Fake.fail Unix.ELOOP
+    | Some _ -> Fake.open_path path
+    | None -> Fake.fail Unix.ENOENT
+
+  let kind directory name =
+    let path = Fake.child directory name in
+    Fake.happen (Fake.Kind path);
+    match Hashtbl.find_opt Fake.files path with
+    | Some Fake.Directory_node -> Directory
+    | Some (Fake.File_node _) -> Regular_file
+    | Some Fake.Link_node -> Symbolic_link
+    | Some Fake.Fifo_node -> Other_kind
+    | None -> Fake.fail Unix.ENOENT
+
+  let file_kind file =
+    let path = Fake.path_of file in
+    Fake.happen (Fake.File_kind path);
+    match (!Fake.open_kind, Hashtbl.find_opt Fake.files path) with
+    | Some kind, _ -> kind
+    | None, Some Fake.Directory_node -> Unix.S_DIR
+    | None, Some Fake.Fifo_node -> Unix.S_FIFO
+    | None, _ -> Unix.S_REG
+
+  let content file =
+    let path = Fake.path_of file in
+    Fake.happen (Fake.Content path);
+    match Hashtbl.find_opt Fake.files path with
+    | Some (Fake.File_node bytes) -> bytes
+    | _ -> Fake.fail Unix.EISDIR
+
+  let close file =
+    match Hashtbl.find_opt Fake.opened file with
+    | None ->
+        incr Fake.double_closes;
+        Fake.fail Unix.EBADF
+    | Some path ->
+        Hashtbl.remove Fake.opened file;
+        Fake.happen (Fake.Close path)
+
+  let mkdir_at directory name =
+    let path = Fake.child directory name in
+    Fake.happen (Fake.Mkdir path);
+    if Hashtbl.mem Fake.files path then Fake.fail Unix.EEXIST
+    else Hashtbl.replace Fake.files path Fake.Directory_node
+
+  let create_at directory name =
+    let path = Fake.child directory name in
+    Fake.happen (Fake.Create path);
+    if Hashtbl.mem Fake.files path then Fake.fail Unix.EEXIST
+    else (
+      Hashtbl.replace Fake.files path (Fake.File_node "");
+      Fake.open_path path)
+
+  let single_write file bytes offset length =
+    let path = Fake.path_of file in
+    Fake.happen (Fake.Write path);
+    if offset < 0 || length < 1 || offset + length > String.length bytes then
+      invalid_arg "single_write";
+    let count = min !Fake.chunk length in
+    (match Hashtbl.find_opt Fake.files path with
+    | Some (Fake.File_node before) ->
+        Hashtbl.replace Fake.files path
+          (Fake.File_node (before ^ String.sub bytes offset count))
+    | _ -> Fake.fail Unix.EBADF);
+    count
+
+  let rename_at directory source target =
+    let from = Fake.child directory source in
+    let into = Fake.child directory target in
+    Fake.happen (Fake.Rename (from, into));
+    match
+      (Hashtbl.find_opt Fake.files from, Hashtbl.find_opt Fake.files into)
+    with
+    | None, _ -> Fake.fail Unix.ENOENT
+    | Some _, Some Fake.Directory_node -> Fake.fail Unix.EISDIR
+    | Some node, _ ->
+        Hashtbl.remove Fake.files from;
+        Hashtbl.replace Fake.files into node
+
+  let unlink_at directory name =
+    let path = Fake.child directory name in
+    Fake.happen (Fake.Unlink path);
+    match Hashtbl.find_opt Fake.files path with
+    | None -> Fake.fail Unix.ENOENT
+    | Some Fake.Directory_node -> Fake.fail Unix.EPERM
+    | Some _ -> Hashtbl.remove Fake.files path
+
+  let eilseq = 1001
+  let estale = 1002
+  let enotsup = 1003
+end
+
+module Faked = Store_fs.Make (Fake_calls)
+
+let fails error = raise (Unix.Unix_error (error, "fake", ""))
+let fault_at target error call = if call = target then raise error
+
+let check_descriptors () =
+  Alcotest.(check int) "open descriptors" 0 (Hashtbl.length Fake.opened);
+  Alcotest.(check int) "double closes" 0 !Fake.double_closes
+
+let content_at path =
+  match Hashtbl.find_opt Fake.files path with
+  | Some (Fake.File_node bytes) -> Some bytes
+  | _ -> None
+
+let check_content label expected path =
+  Alcotest.(check (option string)) label expected (content_at path)
+
+let faked_names = [ "a"; "b" ]
+
+let faked_nodes =
+  [ ([ "a" ], Fake.Directory_node); (faked_names, Fake.File_node "x") ]
+
+let unix error = Unix.Unix_error (error, "fake", "")
+
+let cannot_read_errors =
+  Unix.
+    [
+      EACCES;
+      EPERM;
+      EIO;
+      ENXIO;
+      ENODEV;
+      ETIMEDOUT;
+      ECONNABORTED;
+      ECONNRESET;
+      ENOTCONN;
+      ENETDOWN;
+      ENETRESET;
+      ENETUNREACH;
+      EHOSTUNREACH;
+      ENOSYS;
+      EOPNOTSUPP;
+      EUNKNOWNERR Fake_calls.estale;
+      EUNKNOWNERR Fake_calls.enotsup;
+    ]
+
+let stopped limit names = Error (Store_fs.Stopped { limit; names })
+let failed names error = Error (Store_fs.Failed { names; error })
+
+let inspect_cases =
+  let target = Fake.Kind faked_names in
+  List.map
+    (fun error -> (target, unix error, Ok Store_fs.Missing))
+    Unix.[ ENOENT; ENAMETOOLONG; EINVAL; EUNKNOWNERR Fake_calls.eilseq ]
+  @ List.map
+      (fun error -> (target, unix error, Ok Store_fs.Cannot_read))
+      cannot_read_errors
+  @ [
+      (target, unix Unix.EMFILE, stopped Store_fs.Descriptors faked_names);
+      (target, unix Unix.ENFILE, stopped Store_fs.Descriptors faked_names);
+      (target, unix Unix.ENOMEM, stopped Store_fs.Memory faked_names);
+      (target, Out_of_memory, stopped Store_fs.Memory faked_names);
+      (target, unix Unix.EOVERFLOW, stopped Store_fs.File_size faked_names);
+      (target, unix Unix.EBADF, failed faked_names Unix.EBADF);
+      ( target,
+        unix (Unix.EUNKNOWNERR 4242),
+        failed faked_names (Unix.EUNKNOWNERR 4242) );
+      (Fake.Kind [ "a" ], unix Unix.ENOENT, Ok Store_fs.Missing);
+      ( Fake.Kind [ "a" ],
+        unix (Unix.EUNKNOWNERR Fake_calls.eilseq),
+        Ok Store_fs.Missing );
+      (Fake.Kind [ "a" ], unix Unix.EACCES, Ok Store_fs.Cannot_read);
+      (Fake.Kind [ "a" ], unix Unix.EMFILE, stopped Store_fs.Descriptors [ "a" ]);
+      (Fake.Kind [ "a" ], unix Unix.EBADF, failed [ "a" ] Unix.EBADF);
+      (Fake.Open_directory [ "a" ], unix Unix.EACCES, Ok Store_fs.Cannot_read);
+      ( Fake.Open_directory [ "a" ],
+        unix Unix.ENFILE,
+        stopped Store_fs.Descriptors [ "a" ] );
+      ( Fake.Open_root,
+        unix Unix.ENAMETOOLONG,
+        stopped Store_fs.Pathname_length [] );
+      (Fake.Open_root, unix Unix.EACCES, Ok Store_fs.Cannot_read);
+      (Fake.Open_root, unix Unix.ENOENT, failed [] Unix.ENOENT);
+      (Fake.Open_file faked_names, unix Unix.EIO, Ok Store_fs.Cannot_read);
+      ( Fake.Open_file faked_names,
+        unix Unix.EMFILE,
+        stopped Store_fs.Descriptors faked_names );
+      (Fake.File_kind faked_names, unix Unix.EIO, Ok Store_fs.Cannot_read);
+      ( Fake.File_kind faked_names,
+        unix Unix.ENOMEM,
+        stopped Store_fs.Memory faked_names );
+      ( Fake.Content faked_names,
+        unix Unix.EOVERFLOW,
+        stopped Store_fs.File_size faked_names );
+      (Fake.Content faked_names, unix Unix.EIO, Ok Store_fs.Cannot_read);
+      (Fake.Close faked_names, unix Unix.EIO, Ok (Store_fs.Regular "x"));
+      (Fake.Close [ "a" ], unix Unix.EIO, Ok (Store_fs.Regular "x"));
+    ]
+
+let show_call = function
+  | Fake.Open_root -> "open_root"
+  | Fake.Open_directory path -> "open_directory " ^ show_names path
+  | Fake.Open_file path -> "open_file " ^ show_names path
+  | Fake.Kind path -> "kind " ^ show_names path
+  | Fake.File_kind path -> "file_kind " ^ show_names path
+  | Fake.Content path -> "content " ^ show_names path
+  | Fake.Close path -> "close " ^ show_names path
+  | Fake.Mkdir path -> "mkdir_at " ^ show_names path
+  | Fake.Create path -> "create_at " ^ show_names path
+  | Fake.Write path -> "single_write " ^ show_names path
+  | Fake.Rename (from, into) ->
+      "rename_at " ^ show_names from ^ " " ^ show_names into
+  | Fake.Unlink path -> "unlink_at " ^ show_names path
+
+let inspect_classifies_each_error_of_a_call () =
+  Fake.reset faked_nodes;
+  Alcotest.check inspection "no fault" (Ok (Store_fs.Regular "x"))
+    (Faked.inspect ~root:"r" faked_names);
+  check_descriptors ();
+  List.iter
+    (fun (call, error, expected) ->
+      Fake.reset ~on:(fault_at call error) faked_nodes;
+      Alcotest.check inspection
+        (show_call call ^ ": " ^ Printexc.to_string error)
+        expected
+        (Faked.inspect ~root:"r" faked_names);
+      check_descriptors ())
+    inspect_cases
+
+let inspect_takes_the_kind_of_the_open_file () =
+  List.iter
+    (fun (seen, expected) ->
+      Fake.reset ~seen faked_nodes;
+      Alcotest.check inspection "the kind once open" expected
+        (Faked.inspect ~root:"r" faked_names);
+      check_descriptors ())
+    [
+      (Unix.S_DIR, Ok Store_fs.Directory);
+      (Unix.S_FIFO, Ok Store_fs.Other_kind);
+      (Unix.S_LNK, Ok Store_fs.Other_kind);
+      (Unix.S_REG, Ok (Store_fs.Regular "x"));
+    ]
+
+let faked_object = [ ".sinter"; "objects"; "ab"; "cd.json" ]
+
+let write_new_object_writes_each_short_write () =
+  Fake.reset ~most:2 [];
+  check_write "write" (Ok ())
+    (Faked.write_new_object ~root:"r" faked_object "abcdefg");
+  check_content "the content" (Some "abcdefg") faked_object;
+  Alcotest.(check int)
+    "writes" 4
+    (List.length
+       (List.filter (function Fake.Write _ -> true | _ -> false) !Fake.calls));
+  Alcotest.(check (list (list string))) "removals" [] (Fake.unlinks ());
+  check_descriptors ()
+
+let write_new_object_removes_a_partial_file () =
+  List.iter
+    (fun (label, call, error) ->
+      Fake.reset ~most:1 ~on:(fault_at call (unix error)) [];
+      check_write label
+        (Error (Store_fs.System { names = faked_object; error }))
+        (Faked.write_new_object ~root:"r" faked_object "{}");
+      check_content label None faked_object;
+      Alcotest.(check (list (list string)))
+        label [ faked_object ] (Fake.unlinks ());
+      check_descriptors ())
+    [
+      ("a failed write", Fake.Write faked_object, Unix.ENOSPC);
+      ("a failed close", Fake.Close faked_object, Unix.EIO);
+    ];
+  let writes = ref 0 in
+  Fake.reset ~most:1
+    ~on:(function
+      | Fake.Write _ ->
+          incr writes;
+          if !writes = 2 then raise Exit
+      | _ -> ())
+    [];
+  (match Faked.write_new_object ~root:"r" faked_object "{}" with
+  | _ -> Alcotest.fail "the exception of the write does not leave the call"
+  | exception Exit -> ());
+  check_content "an exception" None faked_object;
+  Alcotest.(check (list (list string)))
+    "an exception" [ faked_object ] (Fake.unlinks ());
+  check_descriptors ()
+
+let write_new_object_reports_a_failed_create () =
+  Fake.reset ~on:(fault_at (Fake.Create faked_object) (unix Unix.EACCES)) [];
+  check_write "create"
+    (Error (Store_fs.System { names = faked_object; error = Unix.EACCES }))
+    (Faked.write_new_object ~root:"r" faked_object "{}");
+  Alcotest.(check (list (list string))) "removals" [] (Fake.unlinks ());
+  check_descriptors ()
+
+let faked_local = [ ".sinter"; "local"; "s"; "state.json" ]
+let faked_local_parent = [ ".sinter"; "local"; "s" ]
+
+let faked_local_nodes =
+  [
+    ([ ".sinter" ], Fake.Directory_node);
+    ([ ".sinter"; "local" ], Fake.Directory_node);
+    (faked_local_parent, Fake.Directory_node);
+    (faked_local, Fake.File_node "old");
+  ]
+
+let is_temporary = function
+  | Fake.Create path -> path <> faked_local
+  | _ -> false
+
+let write_local_file_retries_a_taken_name () =
+  let first = ref true in
+  Fake.reset
+    ~on:(fun call ->
+      if is_temporary call && !first then (
+        first := false;
+        fails Unix.EEXIST))
+    faked_local_nodes;
+  check_write "write" (Ok ())
+    (Faked.write_local_file ~root:"r" faked_local "new");
+  check_content "the content" (Some "new") faked_local;
+  (match Fake.creates () with
+  | [ taken; free ] ->
+      Alcotest.(check bool) "distinct names" false (taken = free);
+      Alcotest.(check (list string))
+        "the directory of the first name" faked_local_parent
+        (List.filteri (fun i _ -> i < 3) taken)
+  | creates ->
+      Alcotest.failf "creates: %s"
+        (String.concat ", " (List.map show_names creates)));
+  Alcotest.(check (list (list string))) "removals" [] (Fake.unlinks ());
+  Alcotest.(check (list (list string))) "temporaries" [] (Fake.temporaries ());
+  check_descriptors ()
+
+let write_local_file_removes_its_temporary_file () =
+  List.iter
+    (fun (label, matches, error) ->
+      Fake.reset ~most:2
+        ~on:(fun call -> if matches call then fails error)
+        faked_local_nodes;
+      check_write label
+        (Error (Store_fs.System { names = faked_local; error }))
+        (Faked.write_local_file ~root:"r" faked_local "new");
+      check_content label (Some "old") faked_local;
+      (match Fake.unlinks () with
+      | [ removed ] ->
+          Alcotest.(check bool) label true (Fake.creates () = [ removed ])
+      | removed ->
+          Alcotest.failf "%s: removals %s" label
+            (String.concat ", " (List.map show_names removed)));
+      Alcotest.(check (list (list string))) label [] (Fake.temporaries ());
+      check_descriptors ())
+    [
+      ( "a failed write",
+        (function Fake.Write _ -> true | _ -> false),
+        Unix.ENOSPC );
+      ( "a failed close",
+        (function
+        | Fake.Close path -> List.mem (Fake.Create path) !Fake.calls
+        | _ -> false),
+        Unix.EIO );
+      ( "a failed rename",
+        (function Fake.Rename _ -> true | _ -> false),
+        Unix.EXDEV );
+    ]
+
+let write_local_file_removes_nothing_after_a_rename () =
+  Fake.reset ~most:2 faked_local_nodes;
+  check_write "write" (Ok ())
+    (Faked.write_local_file ~root:"r" faked_local "abcde");
+  check_content "the content" (Some "abcde") faked_local;
+  Alcotest.(check (list (list string))) "removals" [] (Fake.unlinks ());
+  Alcotest.(check (list (list string))) "temporaries" [] (Fake.temporaries ());
+  check_descriptors ()
+
+let write_local_file_reports_failed_calls () =
+  Fake.reset
+    ~on:(fun call -> if is_temporary call then fails Unix.EACCES)
+    faked_local_nodes;
+  (match Faked.write_local_file ~root:"r" faked_local "new" with
+  | Error (Store_fs.System { names; error = Unix.EACCES }) ->
+      Alcotest.(check (list string))
+        "the directory of the temporary file" faked_local_parent
+        (List.filteri (fun i _ -> i < 3) names);
+      Alcotest.(check int) "names" 4 (List.length names)
+  | Ok () -> Alcotest.fail "the create gives Ok"
+  | Error error -> Alcotest.failf "the create gives %s" (show_write_error error));
+  check_descriptors ();
+  Fake.reset
+    ~on:(fault_at (Fake.Kind faked_local) (unix Unix.EIO))
+    faked_local_nodes;
+  check_write "kind"
+    (Error (Store_fs.System { names = faked_local; error = Unix.EIO }))
+    (Faked.write_local_file ~root:"r" faked_local "new");
+  check_content "the content" (Some "old") faked_local;
+  check_descriptors ()
+
+let ensure_dir_accepts_a_directory_made_meanwhile () =
+  Fake.reset
+    ~on:(function
+      | Fake.Mkdir path ->
+          Hashtbl.replace Fake.files path Fake.Directory_node;
+          fails Unix.EEXIST
+      | _ -> ())
+    [];
+  check_write "race" (Ok ()) (Faked.ensure_dir ~root:"r" [ ".sinter"; "x" ]);
+  check_descriptors ();
+  List.iter
+    (fun (call, error, names) ->
+      Fake.reset
+        ~on:(fault_at call (unix error))
+        [ ([ ".sinter" ], Fake.Directory_node) ];
+      check_write (show_call call)
+        (Error (Store_fs.System { names; error }))
+        (Faked.ensure_dir ~root:"r" [ ".sinter"; "x" ]);
+      check_descriptors ())
+    [
+      (Fake.Mkdir [ ".sinter"; "x" ], Unix.EACCES, [ ".sinter"; "x" ]);
+      (Fake.Kind [ ".sinter" ], Unix.EIO, [ ".sinter" ]);
+      (Fake.Open_directory [ ".sinter" ], Unix.EMFILE, [ ".sinter" ]);
+      (Fake.Open_root, Unix.ENOENT, []);
+    ]
+
+let delete_regular_file_reports_failed_calls () =
+  List.iter
+    (fun (call, error) ->
+      Fake.reset ~on:(fault_at call (unix error)) faked_local_nodes;
+      check_write (show_call call)
+        (Error (Store_fs.System { names = faked_local; error }))
+        (Faked.delete_regular_file ~root:"r" faked_local);
+      check_content "the content" (Some "old") faked_local;
+      check_descriptors ())
+    [
+      (Fake.Kind faked_local, Unix.EIO); (Fake.Unlink faked_local, Unix.EACCES);
+    ]
+
 let tests =
   [
     Alcotest.test_case "inspect gives each kind of file" `Quick
@@ -673,4 +1210,26 @@ let tests =
     Alcotest.test_case "each call closes its descriptors" `Quick
       each_call_closes_its_descriptors;
     operations_follow_their_inspection;
+    Alcotest.test_case "inspect classifies each error of a call" `Quick
+      inspect_classifies_each_error_of_a_call;
+    Alcotest.test_case "inspect takes the kind of the open file" `Quick
+      inspect_takes_the_kind_of_the_open_file;
+    Alcotest.test_case "write_new_object writes each short write" `Quick
+      write_new_object_writes_each_short_write;
+    Alcotest.test_case "write_new_object removes a partial file" `Quick
+      write_new_object_removes_a_partial_file;
+    Alcotest.test_case "write_new_object reports a failed create" `Quick
+      write_new_object_reports_a_failed_create;
+    Alcotest.test_case "write_local_file retries a taken name" `Quick
+      write_local_file_retries_a_taken_name;
+    Alcotest.test_case "write_local_file removes its temporary file" `Quick
+      write_local_file_removes_its_temporary_file;
+    Alcotest.test_case "write_local_file removes nothing after a rename" `Quick
+      write_local_file_removes_nothing_after_a_rename;
+    Alcotest.test_case "write_local_file reports failed calls" `Quick
+      write_local_file_reports_failed_calls;
+    Alcotest.test_case "ensure_dir accepts a directory made meanwhile" `Quick
+      ensure_dir_accepts_a_directory_made_meanwhile;
+    Alcotest.test_case "delete_regular_file reports failed calls" `Quick
+      delete_regular_file_reports_failed_calls;
   ]

@@ -68,10 +68,13 @@ type failure =
 type write_error =
   | Not_in_store
       (** the sequence of names is not a sequence of entry names that the
-          function accepts: its first name must be [.sinter], and
-          {!S.write_new_object} also needs [objects] as its second name *)
+          function accepts: its first name must be [.sinter],
+          {!S.write_new_object} also needs [objects] as its second name, and
+          {!S.write_local_file} also needs [local] as its second name *)
   | Ancestor_not_directory of string list
-      (** the proper ancestor of these names exists and is not a directory *)
+      (** the proper ancestor of these names exists and is not a directory, or,
+          for {!S.ensure_dir}, the file of these names itself exists and is not
+          a directory *)
   | Ancestor_missing of string list
       (** {!S.delete_regular_file} only: the proper ancestor of these names does
           not exist *)
@@ -114,8 +117,9 @@ module type S = sig
       with the content [bytes], after {!ensure_dir} for the proper ancestors. It
       never replaces or changes an existing entry: when an entry of the last
       name exists, it is [Error Target_exists]. When a write of the content
-      fails, it removes the file that it created before it returns [System], so
-      no file with only part of [bytes] remains. The first two names must be
+      fails, or when the write raises an exception, it removes the file that it
+      created before it returns [System] or raises the exception again, so no
+      file with only part of [bytes] remains. The first two names must be
       [.sinter] and [objects], and [names] must hold at least three names. *)
 
   val write_local_file :
@@ -127,8 +131,9 @@ module type S = sig
       writes [bytes] to a new temporary file in the same directory and then
       renames that file to the last name, so a reader finds either the earlier
       content or [bytes]. It removes the temporary file on each path where the
-      rename does not happen. The first name must be [.sinter], and [names] must
-      hold at least two names. *)
+      rename does not happen. The first two names must be [.sinter] and [local],
+      and [names] must hold at least three names, so the function never changes
+      a file of [.sinter/objects]. *)
 
   val delete_regular_file :
     root:string -> string list -> (unit, write_error) result
@@ -139,6 +144,86 @@ module type S = sig
       file, and it then removes nothing. The first name must be [.sinter], and
       [names] must hold at least two names. *)
 end
+
+(** The calls of a system that {!Make} needs. Each function, except [eilseq],
+    [estale], and [enotsup], raises [Unix.Unix_error] with the error of the
+    system when the call fails, and runs the call again when a signal interrupts
+    it. No function follows a symbolic link of the directory tree, except that
+    [open_root] can follow one on the way to the root. *)
+module type CALLS = sig
+  type descr
+  (** An open file. *)
+
+  (** The kind of a file. *)
+  type kind =
+    | Directory  (** a directory *)
+    | Regular_file  (** a regular file *)
+    | Symbolic_link  (** a symbolic link itself, not a file that it leads to *)
+    | Other_kind  (** a file of another kind, such as a FIFO special file *)
+
+  val open_root : string -> descr
+  (** [open_root pathname] opens for reading the directory at [pathname]. *)
+
+  val open_directory : descr -> string -> descr
+  (** [open_directory directory name] opens for reading the directory of the
+      entry name [name] in [directory]. It fails when that file is a symbolic
+      link or not a directory. *)
+
+  val open_file : descr -> string -> descr
+  (** [open_file directory name] opens for reading the file of the entry name
+      [name] in [directory], and waits for no other process. It fails when that
+      file is a symbolic link. *)
+
+  val kind : descr -> string -> kind
+  (** [kind directory name] is the kind of the file of the entry name [name] in
+      [directory]. *)
+
+  val file_kind : descr -> Unix.file_kind
+  (** [file_kind file] is the kind of the open file [file]. *)
+
+  val content : descr -> string
+  (** [content file] is the whole content of the open regular file [file]. *)
+
+  val close : descr -> unit
+  (** [close file] closes [file]. It raises no exception other than
+      [Unix.Unix_error]. *)
+
+  val mkdir_at : descr -> string -> unit
+  (** [mkdir_at directory name] creates the directory [name] in [directory]. *)
+
+  val create_at : descr -> string -> descr
+  (** [create_at directory name] creates the regular file [name] in [directory],
+      and opens it for writing only. It fails with [EEXIST] when an entry [name]
+      exists, of any kind, a symbolic link included. *)
+
+  val single_write : descr -> string -> int -> int -> int
+  (** [single_write file bytes offset length] writes to [file] at least one and
+      at most [length] bytes of [bytes] from the index [offset], for
+      [length > 0], and is the number of bytes that it wrote. *)
+
+  val rename_at : descr -> string -> string -> unit
+  (** [rename_at directory source target] renames the entry [source] of
+      [directory] to [target] in [directory], and replaces an entry [target]
+      that is a regular file. *)
+
+  val unlink_at : descr -> string -> unit
+  (** [unlink_at directory name] removes the entry [name] of [directory]. It
+      fails for a directory. *)
+
+  val eilseq : int
+  (** The number of the error, as [Unix.EUNKNOWNERR], that a file system gives
+      when it does not accept a byte sequence as an entry name. *)
+
+  val estale : int
+  (** The number of the error [ESTALE] of the system, as [Unix.EUNKNOWNERR]. *)
+
+  val enotsup : int
+  (** The number of the error [ENOTSUP] of the system, as [Unix.EUNKNOWNERR]. *)
+end
+
+(** The calls on a directory tree that a store needs, on the given calls of a
+    system. *)
+module Make (_ : CALLS) : S
 
 module Posix : S
 (** The calls of this system: each opens a directory relative to the open
