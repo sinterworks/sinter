@@ -2,7 +2,7 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Hold grammars, parse trees, and compiled queries as handles of the Rust bridge
-@decision rust-bridge v2
+@decision rust-bridge v3
 @supersedes parser-bridge v2
 @cites implementation-language
 @cites builtin-streaming-plugins
@@ -17,10 +17,10 @@ files, and must find the parse errors of a tree. tree-sitter counts the
 references to a grammar, so a tree or a query stays valid without the
 parser that made it.
 
-Revision 1 of this record also held runner-adapter handles in a second
-wasmtime engine with fuel. Record `builtin-streaming-plugins` removes
-narrow WebAssembly runner adapters from v0.1 language packs and defers
-sandboxed WebAssembly plugin execution to the post-v0.1 streaming
+Revisions 1 and 2 of this record also held runner-adapter handles in a
+second wasmtime engine with fuel. Record `builtin-streaming-plugins`
+removes narrow WebAssembly runner adapters from v0.1 language packs and
+defers sandboxed WebAssembly plugin execution to the post-v0.1 streaming
 plugin adapter.
 
 ## Decision
@@ -48,10 +48,11 @@ plugin adapter.
   plugins returns to `bridge/` as a post-v0.1 roadmap item.
 - The other choices of `parser-bridge` stay: the crate in `bridge/`,
   linked statically; C stubs written by hand that copy each result
-  into OCaml; one build directory for each checkout, outside
-  `_build`; wasmtime's cache of compiled modules; the pinned Rust
-  toolchain; and no Sinter vocabulary in the bridge. That record gives
-  their alternatives and their measurements.
+  into OCaml; a build folder outside `_build`; wasmtime's cache of
+  compiled modules; the pinned Rust toolchain; and no Sinter vocabulary
+  in the bridge. That record gives their alternatives and their
+  measurements. The record `bridge-build-folders` says how checkouts
+  share the build folders and when a build removes them.
 
 ## Alternatives considered
 
