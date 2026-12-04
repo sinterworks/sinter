@@ -334,30 +334,10 @@ for each [location](sinter:#location@r1), the finding has these parts:
 #### Path finding subject
 
 @term path-finding-subject@r1
-@cites {
-    files#path@r1,
-    text#{character@r1, text@r1, algorithm@r1},
-    #finding-subject@r1,
-}
+@cites {files#path@r1, #finding-subject@r1}
 
-A valid `path` **needs path encoding** when the valid path holds a line
-feed (U+000A), starts with a space (U+0020) or a tab (U+0009), or ends
-with a space (U+0020) or a tab (U+0009). The path-finding subject of a
-valid path is a `finding-subject` for that valid path.
-
-The path-finding subject of a valid path *f* is the text that these
-steps return.
-
-1. If *f* does not need path encoding, return *f*.
-2. Let *s* be `/`.
-3. For each *ch* of *f*, in order:
-   1. Let *out* be *ch*.
-   2. If *ch* is `%`, set *out* to `%25`.
-   3. If *ch* is a line feed (U+000A), set *out* to `%0A`.
-   4. If *ch* is a space (U+0020), set *out* to `%20`.
-   5. If *ch* is a tab (U+0009), set *out* to `%09`.
-   6. Append *out* to *s*.
-4. Return *s*.
+The **path-finding subject** of a valid `path` is that valid path
+itself, used directly as a `finding-subject`.
 
 @example Path-finding subjects of [valid paths](sinter:files#path@r1) as
 [finding subjects](sinter:#finding-subject@r1):
@@ -366,9 +346,7 @@ steps return.
 |---|---|
 | `docs/a.md` | `docs/a.md` |
 | `100%.md` | `100%.md` |
-| ` 100%.md` (leading space) | `/%20100%25.md` |
-| `tmp.txt ` (trailing space) | `/tmp.txt%20` |
-| `a`, U+000A, `b` | `/a%0Ab` |
+| `a b/c`, U+0009, `d.md` | `a b/c`, U+0009, `d.md` |
 
 ### Returning finding parts
 

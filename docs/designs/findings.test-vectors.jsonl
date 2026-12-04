@@ -6,6 +6,8 @@
 {"form":"#finding-id-vector@r1","group":"finding-ids","input":{"class":"no-test","subject":"two words"},"values":{"finding-id":"finding:no-test:two words"}}
 {"form":"#finding-id-vector@r1","group":"finding-ids","input":{"class":"old-word","subject":"é"},"values":{"finding-id":"finding:old-word:é"}}
 {"form":"#finding-id-vector@r1","group":"finding-ids","input":{"class":"x","subject":"finding:y:z"},"values":{"finding-id":"finding:x:finding:y:z"}}
+{"form":"#finding-id-vector@r1","group":"finding-ids","input":{"class":"parse-error","subject":"100%.md"},"note":"a subject that holds % is joined unchanged","values":{"finding-id":"finding:parse-error:100%.md"}}
+{"form":"#finding-id-vector@r1","group":"finding-ids","input":{"class":"parse-error","subject":"a b/c\td.md"},"note":"a subject that holds interior spaces and a horizontal tab is joined unchanged","values":{"finding-id":"finding:parse-error:a b/c\td.md"}}
 {"form":"#location-position-vector@r1","group":"location-positions","input":{"span":{"from":0,"to":3},"text":"ab\ncd"},"note":"the span ends right after a line ending, so the position after the location is in column 1 of line 2","values":{"after":{"column":1,"line":2},"start":{"column":1,"line":1}}}
 {"form":"#location-position-vector@r1","group":"location-positions","input":{"span":{"from":1,"to":2},"text":"abc"},"values":{"after":{"column":3,"line":1},"start":{"column":2,"line":1}}}
 {"form":"#location-position-vector@r1","group":"location-positions","input":{"span":{"from":1,"to":4},"text":"ab\ncd"},"values":{"after":{"column":2,"line":2},"start":{"column":2,"line":1}}}
