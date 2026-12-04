@@ -19,6 +19,10 @@ type t = { size : int; brackets : int; containers : int }
 (** The limits that the calling code gives: the greatest size of a file, in
     bytes; the greatest bracket depth; and the greatest container depth. *)
 
+val default : t
+(** [default] is the standard limits of [commonmark-reader]: [size = 524_288]
+    (512 KiB), [brackets = 5], and [containers = 32]. *)
+
 (** The limit that stops a text. *)
 type limit =
   | Size  (** the size of the text is greater than [size] *)

@@ -4,7 +4,7 @@
 (library
  (name sinter_inline_citations)
  (public_name sinter.inline_citations)
- (libraries sinter_text sinter_identifiers cmarkit)
+ (libraries sinter_text sinter_identifiers sinter_markdown_limits cmarkit)
  (flags
   (:standard -open Sinter_identifiers))
  (instrumentation

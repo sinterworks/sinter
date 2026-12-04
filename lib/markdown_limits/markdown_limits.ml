@@ -4,6 +4,9 @@
 open Sinter_text
 
 type t = { size : int; brackets : int; containers : int }
+
+let default = { size = 524_288; brackets = 5; containers = 32 }
+
 type limit = Size | Brackets | Containers
 type text = Lines.t
 

@@ -2,6 +2,7 @@
 (* Copyright 2026 The Sinter Authors *)
 
 open Sinter_text
+open Sinter_markdown_limits
 module C = Cmarkit
 module Inline = C.Inline
 
@@ -10,26 +11,16 @@ type link_result =
   | Invalid
   | Valid of { target : Target.t; link_text : string }
 
-type link = { run : Text.run; result : link_result }
-
-(* @satisfies identifiers#{give-link-results=v1, give-values=v1}
-   The links and the images are those of the markdown document of the text:
-   the text of its body, with no U+FEFF at its start. *)
-let markdown_document text =
-  let body =
-    Text.encode
-      (Option.value ~default:Text.empty (Text.sub text (Text.body text)))
-  in
-  String.concat "\xEF\xBF\xBD" (String.split_on_char '\000' body)
+type link = { slice : Text.slice; result : link_result }
 
 let textloc meta = C.Meta.textloc meta
 let first_byte meta = C.Textloc.first_byte (textloc meta)
 let last_byte meta = C.Textloc.last_byte (textloc meta)
 
-let slice md meta =
+let slice_bytes md meta =
   String.sub md (first_byte meta) (last_byte meta - first_byte meta + 1)
 
-(* @satisfies identifiers#give-link-results=v1
+(* @satisfies identifiers#give-link-results@r1
    The blank characters are the Unicode whitespace characters of CommonMark
    0.31.2 and U+200B, U+200C, U+200D, U+2060, and U+FEFF. *)
 let is_blank = function
@@ -49,7 +40,7 @@ let all_blank s =
   in
   go 0
 
-(* @satisfies identifiers#give-link-results=v1
+(* @satisfies identifiers#give-link-results@r1
    An inline citation is invalid when the plain string content of its link
    text holds no character other than blank characters; raw HTML gives no
    characters to that content, and an autolink gives its text. *)
@@ -67,7 +58,7 @@ let rec blank (inline : Inline.t) =
 let tight_starts acc lines =
   List.fold_left (fun acc (_, (_, meta)) -> first_byte meta :: acc) acc lines
 
-(* @satisfies identifiers#give-values=v1
+(* @satisfies identifiers#give-link-results@r1
    The raw content that gives the link text starts a line at each line start
    of the paragraph or the heading that holds the link. *)
 let rec starts acc (inline : Inline.t) =
@@ -95,7 +86,7 @@ let rec starts acc (inline : Inline.t) =
   | Inline.Inlines (inlines, _) -> List.fold_left starts acc inlines
   | _ -> acc
 
-(* @satisfies identifiers#give-values=v1
+(* @satisfies identifiers#give-link-results@r1
    The link text is the text of the raw content, with each line without the
    markers of block quotes and list items and without the spaces and tabs at
    its start, and with a line feed between two lines. *)
@@ -118,14 +109,19 @@ let raw_content md line_starts first stop =
     if k < Array.length line_starts then Some line_starts.(k) else None
   in
   let rec prefix j =
-    match md.[j] with ' ' | '\t' | '>' -> prefix (j + 1) | _ -> j
+    if j < stop then
+      match md.[j] with ' ' | '\t' | '>' -> prefix (j + 1) | _ -> j
+    else j
   in
   let rec segments a i acc =
     if i >= stop then List.rev (String.sub md a (i - a) :: acc)
     else
       match md.[i] with
       | '\r' | '\n' ->
-          let q = if md.[i] = '\r' && md.[i + 1] = '\n' then i + 2 else i + 1 in
+          let q =
+            if md.[i] = '\r' && i + 1 < stop && md.[i + 1] = '\n' then i + 2
+            else i + 1
+          in
           let p = prefix q in
           let next = match next_start q with Some c -> min p c | None -> p in
           segments next next (String.sub md a (i - a) :: acc)
@@ -133,7 +129,7 @@ let raw_content md line_starts first stop =
   in
   String.concat "\n" (segments first first [])
 
-(* @satisfies identifiers#give-link-results=v1
+(* @satisfies identifiers#give-link-results@r1
    A link whose destination does not start with `sinter:` is not an inline
    citation; an inline citation is valid only when its destination matches
    `inline-destination` under the binding and its link text is not blank. *)
@@ -149,30 +145,56 @@ let citation binding destination link_text ~blank =
     | Some target when not blank -> Valid { target; link_text }
     | _ -> Invalid
 
-let read binding text =
-  let md = markdown_document text in
+let boundary_of_byte indexed offset =
+  match Text.Indexed.boundary_of_byte indexed offset with
+  | Some b -> b
+  | None -> invalid_arg "Inline_citation: byte offset is not a UTF-8 boundary"
+
+(* @satisfies identifiers#give-link-results@r1
+   The links and the images are those of the markdown document of the text:
+   the text of its body, with no U+FEFF at its start and each U+0000 replaced
+   by U+FFFD. *)
+let read_within_limits binding checked =
+  let text = Lines.text (Markdown_limits.lines checked) in
+  let indexed = Text.Indexed.of_text text in
+  let has_bom = Text.has_byte_order_mark text in
+  let body_from = if has_bom then 1 else 0 in
+  let body_byte_offset = if has_bom then 3 else 0 in
+  let encoded = Text.encode text in
+  let body_bytes =
+    if has_bom then String.sub encoded 3 (String.length encoded - 3)
+    else encoded
+  in
+  let md, slice_of_meta =
+    if not (Text.Indexed.has_nul indexed) then
+      let slice_of_meta meta =
+        {
+          Text.from =
+            boundary_of_byte indexed (body_byte_offset + first_byte meta);
+          to_ = boundary_of_byte indexed (body_byte_offset + last_byte meta + 1);
+        }
+      in
+      (body_bytes, slice_of_meta)
+    else
+      let md =
+        String.concat "\xEF\xBF\xBD" (String.split_on_char '\000' body_bytes)
+      in
+      let md_indexed =
+        match Text.decode md with
+        | Ok md_text -> Text.Indexed.of_text md_text
+        | Error _ ->
+            invalid_arg
+              "Inline_citation: invalid UTF-8 after U+0000 replacement"
+      in
+      let slice_of_meta meta =
+        {
+          Text.from = body_from + boundary_of_byte md_indexed (first_byte meta);
+          to_ = body_from + boundary_of_byte md_indexed (last_byte meta + 1);
+        }
+      in
+      (md, slice_of_meta)
+  in
   let doc = C.Doc.of_string ~strict:true ~locs:true md in
-  let from = (Text.body text).from in
-  let boundaries =
-    lazy
-      (let index = Array.make (String.length md + 1) 0 in
-       String.iteri
-         (fun i c ->
-           index.(i + 1) <-
-             (index.(i) + if Char.code c land 0xC0 = 0x80 then 0 else 1))
-         md;
-       index)
-  in
-  let run meta =
-    let index = Lazy.force boundaries in
-    {
-      Text.from = from + index.(first_byte meta);
-      until = from + index.(last_byte meta + 1);
-    }
-  in
-  (* @satisfies identifiers#give-values=v1
-     The link text of an inline link or a reference link is the raw content
-     between its `[` and the `]` that closes that `[`. *)
   let link_text line_starts l meta =
     let closer =
       match Inline.Link.text l with
@@ -189,10 +211,6 @@ let read binding text =
         | None -> "")
     | _ -> ""
   in
-  (* @satisfies identifiers#{give-link-results=v1, give-values=v1}
-     Each link and each image gets exactly one link result: an image is not
-     an inline citation, and the link text of an autolink is its text between
-     `<` and `>`. *)
   let rec visit line_starts acc (inline : Inline.t) =
     match inline with
     | Inline.Link (l, meta) ->
@@ -202,15 +220,19 @@ let read binding text =
             ~blank:(blank (Inline.Link.text l))
         in
         visit line_starts
-          ({ run = run meta; result } :: acc)
+          ({ slice = slice_of_meta meta; result } :: acc)
           (Inline.Link.text l)
     | Inline.Image (l, meta) ->
         visit line_starts
-          ({ run = run meta; result = Not_an_inline_citation } :: acc)
+          ({ slice = slice_of_meta meta; result = Not_an_inline_citation }
+          :: acc)
           (Inline.Link.text l)
     | Inline.Autolink (a, meta) ->
-        let raw = slice md (snd (Inline.Autolink.link a)) in
-        { run = run meta; result = citation binding raw raw ~blank:false }
+        let raw = slice_bytes md (snd (Inline.Autolink.link a)) in
+        {
+          slice = slice_of_meta meta;
+          result = citation binding raw raw ~blank:false;
+        }
         :: acc
     | Inline.Emphasis (e, _) | Inline.Strong_emphasis (e, _) ->
         visit line_starts acc (Inline.Emphasis.inline e)
@@ -223,10 +245,6 @@ let read binding text =
     Array.sort compare line_starts;
     visit line_starts acc inline
   in
-  (* @satisfies identifiers#{give-link-results=v1, give-no-results-for-non-inputs=v1}
-     Only the links and the images of the paragraphs and the headings of the
-     markdown document get a link result, so a text in a code block gets
-     none. *)
   let rec blocks acc (block : C.Block.t) =
     match block with
     | C.Block.Blocks (bs, _) -> List.fold_left blocks acc bs
@@ -240,3 +258,11 @@ let read binding text =
     | _ -> acc
   in
   List.rev (blocks [] (C.Doc.block doc))
+
+(* @satisfies conformance#end-runs-at-limits@r1
+   Enforce Markdown_limits.check before invoking cmarkit so hostile inputs
+   stop with the exceeded limit without entering the Markdown parser. *)
+let read ~limits binding text =
+  match Markdown_limits.check limits (Lines.of_text text) with
+  | Error limit -> Error limit
+  | Ok checked -> Ok (read_within_limits binding checked)
