@@ -17,7 +17,7 @@
     rfc/7405,
     rfc/8259,
 }
-Conforming programs read Markdown files and code files of a tree to derive declared items, example blocks, tests, code hashes, sites, canonical objects, containment, edges, extern directives, and tree findings.
+Conforming programs read Markdown files and code files of a tree to derive declared items, example blocks, tests, sites, canonical objects, containment, edges, extern directives, and tree findings.
 
 Declared items and trailing example blocks live in the text encoding of
 Markdown and code files outside `.sinter/`. Parameter bindings select
@@ -26,11 +26,11 @@ with a language pack (`file-readers`) and list the configured external
 namespaces (`external-namespaces`).
 
 From parsed Markdown blocks and language-pack parse trees, a program
-extracts tag texts, trailing example blocks, code tests, and code
-hashes, resolves declarations into extents, sites, containment, and
-canonical objects, and produces citation edges, extern directives, and
-tree findings. The grammar productions use ABNF (RFC 5234) with the
-case-sensitive strings of RFC 7405.
+extracts tag texts, trailing example blocks, and code tests, resolves
+declarations into extents, sites, containment, and canonical objects,
+and produces citation edges, extern directives, and tree findings. The
+grammar productions use ABNF (RFC 5234) with the case-sensitive strings
+of RFC 7405.
 
 ## Parameters
 
@@ -38,10 +38,11 @@ case-sensitive strings of RFC 7405.
 
 @schema file-readers@r1
 @cites {
-    files#path-set@r1,
-    ontology#parameter@r1,
-    packs#{pack@r1, valid-pack@r1},
-    text#text@r1,
+    conformance#input@r1,
+    files#{path@r1, path-set@r1, path-set-membership@r1},
+    ontology#{parameter@r1, tree@r1},
+    packs#{file-grammar@r1, pack@r1, valid-pack@r1},
+    text#{text@r1, valid-utf-8@r1},
 }
 
 A binding of the `parameter` `file-readers` is a finite sequence of
@@ -52,6 +53,16 @@ A binding meets the schema `file-readers` when every `path-set` in the
 binding is valid and every `pack` in the binding is a `valid-pack`.
 Otherwise, the binding is invalid.
 
+For a `tree` and a valid binding of `file-readers`, the **matched
+grammars** of a `pack` in that tree are the `file-grammar` names
+matched by the valid `path`s of `valid-utf-8` files of that tree whose
+valid path does not start with `.sinter/` and whose first matching
+`path-set` (`path-set-membership`) in the binding pairs with that pack.
+A valid binding of `file-readers` is **valid for a tree** when each
+`pack` in the binding is a `valid-pack` for its matched grammars in
+that tree. Otherwise, the binding is an invalid `input` for each
+requirement of this design that takes that tree.
+
 ## Definitions
 
 ### Read files
@@ -61,7 +72,7 @@ Otherwise, the binding is invalid.
     files#{path@r1, path-set@r1, path-set-membership@r1},
     ontology#{parameter@r1, tree@r1},
     packs#pack@r1,
-    text#{character@r1, text@r1},
+    text#text@r1,
     #file-readers@r1,
 }
 
@@ -74,14 +85,11 @@ binding whose `path-set` has that valid path in its set
 of the binding has no reader.
 
 A **read file** of a `tree` is a file of that tree whose valid `path`
-meets all four of these conditions:
+meets both of these conditions:
 
-- its valid path has a reader;
+- its valid path has a reader; and
 - its valid path does not start with `.sinter/` (it does not have two
-  or more path segments with path segment 1 equal to `.sinter`);
-- its valid path contains no line feed (U+000A); and
-- its valid path neither starts nor ends with a space (U+0020) or a tab
-  (U+0009).
+  or more path segments with path segment 1 equal to `.sinter`).
 
 The **reader** of a read file is the reader of its valid path. A read
 file is a **markdown file** when its reader is the `text` `markdown`,
@@ -95,13 +103,13 @@ code file).
     files#path@r1,
     ontology#{parameter@r1, tree@r1},
     packs#{file-parse@r1, parse-result@r1},
-    text#{text@r1, utf-8-text@r1, valid-utf-8@r1},
+    text#{utf-8-text@r1, valid-utf-8@r1},
     #{file-readers@r1, read-file@r1},
 }
 
-For a `tree` and a valid binding of the `parameter` `file-readers`, a
-`read-file` of the tree is **unreadable** when either of these
-conditions holds:
+For a `tree` and a binding of the `parameter` `file-readers` that is
+valid for that tree, a `read-file` of the tree is **unreadable** when
+either of these conditions holds:
 
 - the content of the read file is not `valid-utf-8`; or
 - the read file is a code file, and the `file-parse` of its
@@ -187,8 +195,7 @@ A code file is parsed with the grammar of its pack into comment,
 definition, decoration, and test nodes. From those parse nodes, a
 program groups adjacent comments into comment sequences, strips comment
 sigils and shared indentation, attaches comment sequences to
-definitions and tests, and derives code texts, code hashes, and file
-tests.
+definitions and tests, and derives file tests.
 
 ### Definitions
 
@@ -463,101 +470,11 @@ other test:
   that attaches (`attachment`) to an attachment target whose
   `node-slice` equals that `test-node`'s `node-slice`.
 
-#### Code hashes
-
-@term code-hash@r1
-@cites {
-    data-forms#hash@r1,
-    packs#{comment-node@r1, definition-node@r1, node-slice@r1},
-    text#{
-        algorithm@r1, character@r1, line@r1, slice@r1, text@r1,
-        utf-8-encoding@r1,
-    },
-    #{
-        attachment@r1, comment-line@r1, comment-sequence@r1,
-        read-file@r1, slice-line@r1, unreadable-file@r1,
-    },
-}
-
-For a `slice` `r` of the text of a readable (`unreadable-file`) code
-file (`read-file`):
-
-- When a `line` of that text starts at the start boundary of `r`, the
-  **measured lines** of `r` are the `slice-line`s of `r` that contain at
-  least one `character` other than a space (U+0020) or a tab (U+0009),
-  in order.
-- When no `line` of that text starts at the start boundary of `r`, the
-  **measured lines** of `r` are the `slice-line`s of `r`, excluding the
-  first slice line of `r`, that contain at least one `character` other
-  than a space (U+0020) or a tab (U+0009), in order.
-
-The code text of an attachment target *a* is the text that these steps
-return.
-
-1. Let *r* be the node slice of *a*.
-2. If *a* is a definition node, set *r* to the slice of the text of the
-   file of *a* from the least boundary where the node slice of a body
-   node of *a* starts to the greatest boundary where the node slice of
-   a body node of *a* ends.
-3. If a line of the text of the file of *a* starts at or before the
-   start boundary of *r* and ends at or after the start boundary of *r*,
-   then:
-   1. Let *l* be that line.
-   2. If every character of the slice of the text of the file of *a*
-      from the start boundary of *l* to the start boundary of *r* is a
-      space (U+0020) or a tab (U+0009), set *r* to the slice of the text
-      of the file of *a* from the start boundary of *l* to the end
-      boundary of *r*.
-4. Let *shared* be the margin of the sequence of the texts of the
-   measured lines of *r*, in order.
-5. Let *c* be the empty text.
-6. For each *x* of the slice lines of *r*, in order:
-   1. Let *t* be the text of *x* without any trailing spaces (U+0020)
-      and tabs (U+0009).
-   2. If *x* is a measured line of *r*, remove the first characters of
-      *t*, as many characters as *shared* has, from *t*.
-   3. Append *t* to *c*.
-   4. Append a line feed (U+000A) to *c*.
-7. Return *c*.
-
-A `comment-sequence` that contains at least one tagged `comment-node`
-and attaches (`attachment`) to an attachment target `a` has a **code
-hash**: the `hash` of the `utf-8-encoding` of the code text of `a`.
-Every other comment sequence has no code hash.
-
-### Computing code hashes and code texts
-
-@req compute-code-hashes@r1
-@cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
-    identifiers#external-namespaces@r1,
-    ontology#tree@r1,
-    text#slice@r1,
-    #{
-        attachment@r1, code-hash@r1, comment-sequence@r1,
-        file-readers@r1, read-file@r1, unreadable-file@r1,
-    },
-}
-
-Given a `tree` and valid bindings of `file-readers` and
-`external-namespaces`, when a conforming program computes the code
-hashes of that tree, the program must return once each
-`comment-sequence` of each readable (`unreadable-file`) code file
-(`read-file`) of the tree that has a `code-hash`, together with its
-file, its `slice`, its `code-hash`, and, when the program returns code
-texts, the code text (`code-hash`) of the attachment target to which
-that comment sequence attaches (`attachment`).
-
-When `file-readers` or `external-namespaces` is invalid, a conforming
-program must return no code hash and no code text
-(`reject-invalid-inputs`).
-
 ### Returning tests
 
 @req give-tests@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
-    identifiers#external-namespaces@r1,
+    conformance#conforming-program@r1,
     ontology#{test@r1, tree@r1},
     packs#{node-slice@r1, test-name@r1},
     #{
@@ -566,16 +483,13 @@ program must return no code hash and no code text
     },
 }
 
-Given a `tree` and valid bindings of `file-readers` and
-`external-namespaces`, when a conforming program returns the `test`s of
-that tree, the program must return once each `file-test` of each
-readable (`unreadable-file`) code file (`read-file`) of the tree,
-together with its file, its name path (`test-name`), its code
-`node-slice`, and each `comment-sequence` that is a comment on that
+Given a `tree` and a binding of `file-readers` that is valid for that
+tree, when a conforming program returns the `test`s of that tree, the
+program must return once each `file-test` of each readable
+(`unreadable-file`) code file (`read-file`) of the tree, together with
+its file, its name path (`test-name`), its code `node-slice`, and each
+`comment-sequence` that is a comment on that
 test.
-
-When `file-readers` or `external-namespaces` is invalid, a conforming
-program must return no `test` (`reject-invalid-inputs`).
 
 ## Tag extraction
 
@@ -785,8 +699,9 @@ paragraph takes (`markdown-section`), in order:
     },
 }
 
-Under a valid binding of `file-readers`, a readable file (`read-file`,
-`unreadable-file`) has these **tag texts**, and no other tag text:
+Under a binding of `file-readers` that is valid for that tree, a
+readable file (`read-file`, `unreadable-file`) has these **tag texts**,
+and no other tag text:
 
 - For a markdown file: one tag text for each first paragraph of a
   `markdown-section` and one tag text for each first paragraph of a
@@ -975,10 +890,11 @@ file lines when none of its file lines belongs to that set.
     },
 }
 
-For a `tree` under valid bindings of `file-readers` and
-`external-namespaces`, the **inputs of the tree** are the line inputs
-and link inputs evaluated by a conforming program of Identifiers
-(`give-line-results`, `give-link-results`) under that binding of
+For a `tree`, a binding of `file-readers` that is valid for that tree,
+and a valid binding of `external-namespaces`, the **inputs of the tree**
+are the line inputs and link inputs evaluated by a conforming program of
+Identifiers (`give-line-results`, `give-link-results`) under that
+binding of
 `external-namespaces` across every readable file (`read-file`,
 `unreadable-file`) of the tree:
 
@@ -1299,26 +1215,21 @@ of `C`.
 
 @req give-read-files@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
-    identifiers#external-namespaces@r1,
+    conformance#conforming-program@r1,
     ontology#tree@r1,
     #{file-readers@r1, read-file@r1},
 }
 
-Given a `tree` and valid bindings of `file-readers` and
-`external-namespaces`, when a conforming program returns the read files
-of that tree, the program must return each `read-file` of the tree once,
-paired with its reader, and no other file.
-
-When `file-readers` or `external-namespaces` is invalid, a conforming
-program must return no read file (`reject-invalid-inputs`).
+Given a `tree` and a valid binding of `file-readers`, when a conforming
+program returns the read files of that tree, the program must return
+each `read-file` of the tree once, paired with its reader, and no other
+file.
 
 ### Returning file findings
 
 @req give-file-findings@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
-    identifiers#external-namespaces@r1,
+    conformance#conforming-program@r1,
     ontology#{tree@r1, finding-class@r1},
     #{
         file-readers@r1, tree-finding@r1, parse-error-finding@r1,
@@ -1326,17 +1237,13 @@ program must return no read file (`reject-invalid-inputs`).
     },
 }
 
-Given a `tree` and valid bindings of `file-readers` and
-`external-namespaces`, when a conforming program returns the findings of
-that tree of one of the finding classes (`finding-class`) `parse-error`,
-`typo-tag`, or `ignored-tag`, the program must return once each
-`tree-finding` of that class that the tree has (`parse-error-finding`,
-`typo-tag-finding`, `ignored-tag-finding`), and no other finding of that
+Given a `tree` and a binding of `file-readers` that is valid for that
+tree, when a conforming program returns the findings of that tree of one
+of the finding classes (`finding-class`) `parse-error`, `typo-tag`, or
+`ignored-tag`, the program must return once each `tree-finding` of that
+class that the tree has (`parse-error-finding`, `typo-tag-finding`,
+`ignored-tag-finding`), and no other finding of that
 class.
-
-When `file-readers` or `external-namespaces` is invalid, a conforming
-program must return no finding of any of these three classes
-(`reject-invalid-inputs`).
 
 ## Declarations
 
@@ -1361,10 +1268,11 @@ every declared item and every comment on a test that carry citations or
     },
 }
 
-For a `tree` with valid bindings of `file-readers` and
-`external-namespaces`, each `accepted-input` that is a `declaration` and
-does not lie inside an `example-block` declares one **declared item** of
-the tree, and the tree has no other declared item. That accepted input
+For a `tree`, a binding of `file-readers` that is valid for that tree,
+and a valid binding of `external-namespaces`, each `accepted-input` that
+is a `declaration` and does not lie inside an `example-block` declares
+one **declared item** of the tree, and the tree has no other declared
+item. That accepted input
 is the **declaration** of that declared item. The **file** of that
 declared item is the `read-file` whose `tag-text` contains that
 declaration. The declaration word determines the item's kind
@@ -1787,10 +1695,7 @@ matching target:
 
 @req give-declared-items@r1
 @cites {
-    conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
-        read-defined-encodings@r1,
-    },
+    conformance#{conforming-program@r1, read-defined-encodings@r1},
     identifiers#{external-namespaces@r1, label@r1, tag-line-text@r1},
     ontology#{
         tree@r1, declared-item@r1, item-name@r1, revised-content@r1,
@@ -1801,10 +1706,11 @@ matching target:
     },
 }
 
-A conforming program (`conforming-program`, `read-defined-encodings`)
-must return each declared item of a `tree` (`item-file`) once, and must
-return no other declared item. For each declared item, the program must
-return:
+Given a `tree`, a binding of `file-readers` that is valid for that tree,
+and a valid binding of `external-namespaces`, a conforming program
+(`conforming-program`, `read-defined-encodings`) must return each
+declared item of that tree (`item-file`) once, and must return no other
+declared item. For each declared item, the program must return:
 
 - its kind of item (`declared-item`);
 - its name (`item-name`, under `tree-containment`);
@@ -1814,51 +1720,45 @@ return:
 - the `origin-position` of the `tag-line-text` of its declaration; and
 - its `extent` (its `file-line`s in file-line order).
 
-When `file-readers` or `external-namespaces` is invalid, a conforming
-program must withhold all declared items and extents
-(`reject-invalid-inputs`).
-
 ### Returning containment
 
 @req give-containment@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     identifiers#external-namespaces@r1,
     ontology#{tree@r1, declared-item@r1, containment@r1},
     #{file-readers@r1, tree-containment@r1},
 }
 
-Given a `tree` and valid bindings of `file-readers` and
-`external-namespaces`, when a conforming program returns the item of the
-kind `design`, or the item of the kind `spec`, to which a declared item
-of the tree belongs (`tree-containment`), the conforming program must
-return the item of that kind to which the declared item belongs, or
-return that the declared item belongs to no item of that kind when it
-belongs to none. When `file-readers` or `external-namespaces` is
-invalid, the conforming program must withhold all containment results
-(`reject-invalid-inputs`).
+Given a `tree`, a binding of `file-readers` that is valid for that tree,
+and a valid binding of `external-namespaces`, when a conforming
+program returns the item of the kind `design`, or the item of the kind
+`spec`, to which a declared item of the tree belongs
+(`tree-containment`), the conforming program must return the item of
+that kind to which the declared item belongs, or return that the
+declared item belongs to no item of that kind when it belongs to none.
 
 ### Returning sites
 
 @req give-sites@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     identifiers#external-namespaces@r1,
     ontology#{tree@r1, site@r1},
     #{file-readers@r1, read-file@r1, file-line@r1, tree-site@r1},
 }
 
-A conforming program (`conforming-program`) must return each site
-(`tree-site`, `ontology#site`) of each `read-file` of a `tree` once,
-with its file and its `file-line`s in file-line order, and must return
-no other site. When `file-readers` or `external-namespaces` is invalid,
-a conforming program must withhold all sites (`reject-invalid-inputs`).
+Given a `tree`, a binding of `file-readers` that is valid for that tree,
+and a valid binding of `external-namespaces`, a conforming program
+(`conforming-program`) must return each site (`tree-site`,
+`ontology#site`) of each `read-file` of that tree once, with its file
+and its `file-line`s in file-line order, and must return no other site.
 
 ### Returning status-tag sources
 
 @req give-status-tag-items@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     identifiers#{
         external-namespaces@r1, status-tag@r1, tag-line-text@r1,
     },
@@ -1870,15 +1770,14 @@ a conforming program must withhold all sites (`reject-invalid-inputs`).
     },
 }
 
-A conforming program (`conforming-program`) must return once each
-`accepted-input` of a `tree` that is a `status-tag` and does not lie
-inside an `example-block`, and must return no other status tag. For each
-such status tag, the program must return its `read-file`, the
-`origin-position` of its `tag-line-text`, and the item in which it
-stands (`item-part`, `file-test`, `tree-site`, `edge-source`) or that it
-stands in no item. When `file-readers` or `external-namespaces` is
-invalid, a conforming program must withhold all status-tag results
-(`reject-invalid-inputs`).
+Given a `tree`, a binding of `file-readers` that is valid for that tree,
+and a valid binding of `external-namespaces`, a conforming program
+(`conforming-program`) must return once each `accepted-input` of that
+tree that is a `status-tag` and does not lie inside an `example-block`,
+and must return no other status tag. For each such status tag, the
+program must return its `read-file`, the `origin-position` of its
+`tag-line-text`, and the item in which it stands (`item-part`,
+`file-test`, `tree-site`, `edge-source`) or that it stands in no item.
 
 ## Canonical objects
 
@@ -2052,10 +1951,11 @@ A **section number** is a `text` that matches the `production`
 section-number  = 1*DIGIT "." [ 1*DIGIT *( "." 1*DIGIT ) [ "." ] ] 1*WSP
 ```
 
-This term is for a `tree`, a valid binding of `file-readers`, a valid
-binding of `external-namespaces` (`accepted-input`), and a target
-mapping *m* (`normalized-inline-text`). Normalized lines encode blocks
-and tag clusters with a leading **prefix** (`heading `, `paragraph: `,
+This term is for a `tree`, a binding of `file-readers` that is valid for
+that tree, a valid binding of `external-namespaces` (`accepted-input`),
+and a target mapping *m* (`normalized-inline-text`). Normalized lines
+encode blocks and tag clusters with a leading **prefix** (`heading `,
+`paragraph: `,
 `code`, `html:`, `break`, `quote:`, `bullet list:`,
 `ordered list from `, `item:`, `task: `, `tag: `, or `| `) after depth
 indentation.
@@ -2538,18 +2438,12 @@ code json:
 @term canonical-target@r1
 @cites {
     identifiers#{
-        citation@r1, citation-entry@r1, inline-citation@r1,
+        citation-entry@r1, inline-citation@r1,
         external-id@r1, external-target@r1, label@r1,
         canonical-entry@r1,
     },
-    ontology#{
-        tree@r1, object-kind@r1, content-id@r1,
-        computed-identity@r1, declared-item@r1, item-name@r1,
-    },
-    #{
-        accepted-input@r1, item-file@r1, home-container@r1,
-        normalized-inline-text@r1,
-    },
+    ontology#{content-id@r1, computed-identity@r1},
+    #{accepted-input@r1, home-container@r1, normalized-inline-text@r1},
 }
 
 **Expanded name.** For an accepted `citation-entry` or accepted
@@ -2563,18 +2457,9 @@ citation.** For an accepted `citation-entry` (`accepted-input`) or
 accepted `inline-citation` with `home-container` *h* (or none):
 
 1. **Exact pin `(n, l)`** (where *n* is the expanded name and *l* is the
-   `label`):
-   - When the tree has exactly one declared item (`item-file`) whose
-     `item-name` equals *n*, let *k* be the declared-item object kind
-     word (`"design"`, `"spec"`, `"schema"`, `"req"`, `"atom"`,
-     `"term"`, or `"decision"`, `ontology#object-kind`) of that declared
-     item; the canonical target is the `content-id` of
-     `{"kind":"pin","label":l,"name":n,"target-kind":k,"v":1}`
-     (`ontology#computed-identity`).
-   - Otherwise (the tree has zero or two or more declared items whose
-     `item-name` equals *n*, including `#<part-name>` with no
-     `home-container`), the canonical target is the `content-id` of
-     `{"kind":"pin","label":l,"name":n,"v":1}`.
+   `label`): the canonical target is the `content-id` of
+   `{"kind":"pin","label":l,"name":n,"v":1}`
+   (`ontology#computed-identity`).
 2. **Unpinned citation (`@*`):** with expanded name *n*, the canonical
    target is the `content-id` of `{"kind":"name","name":n,"v":1}`.
 3. **External target:** for an `external-target` with `external-ref` *r*
@@ -2600,18 +2485,18 @@ accepted `inline-citation` with `home-container` *h* (or none):
     },
     text#code-point-order@r1,
     #{
-        file-readers@r1, read-file@r1, accepted-input@r1,
-        example-block@r1, item-file@r1, home-container@r1,
-        tree-containment@r1, hashed-line@r1, item-part@r1,
-        normalized-inline-text@r1, normalized-line@r1,
+        file-readers@r1, read-file@r1, unreadable-file@r1,
+        accepted-input@r1, example-block@r1, item-file@r1,
+        home-container@r1, tree-containment@r1, hashed-line@r1,
+        item-part@r1, normalized-inline-text@r1, normalized-line@r1,
         canonical-target@r1,
     },
 }
 
 In the sense of `conformance#encoding` and `ontology#encoding`, the read
 files of a `tree` (`read-file`) constitute one input in the text
-encoding. That input is valid when the bindings of `file-readers` and
-`external-namespaces` are valid.
+encoding. That input is valid when the binding of `file-readers` is
+valid for that tree and the binding of `external-namespaces` is valid.
 
 Over a valid text encoding of a `tree`, the canonical objects of the
 tree, each with a `content-hash` and a `content-id`, are these canonical
@@ -2699,15 +2584,14 @@ The parent requirement `d#r1` excludes the `@example` block from its
 ```
 
 Its 1-based `example` object
-(`example:414b23ecdbfcf4ca9c1d086448fa12cc`) has its own
+(`example:608ec6b4994fb8e888d76e6a7e945351`) has its own
 [normalized lines](sinter:#normalized-line@r1) and resolves both inline
 citations locally through
-[canonical-target](sinter:#canonical-target@r1) (`#r1@r1` yields the
-`"pin"` object with `"target-kind":"req"`, while `#nope@r1` yields the
-`"pin"` object without `"target-kind"`):
+[canonical-target](sinter:#canonical-target@r1) to their fixed `"pin"`
+computed identity objects:
 
 ```json
-{"edges":[{"kind":"about","to":"name:1e78c58765669d51857b196ddab3a206"},{"kind":"cites","to":"pin:8b1b22067c884a86ccd145270c4e5c7f"},{"kind":"cites","to":"pin:cd235a8da07db0a510526113df731f65"}],"index":1,"kind":"example","text":"paragraph: Uses {link{r1}{sinter:pin:8b1b22067c884a86ccd145270c4e5c7f}} and {link{missing}{sinter:pin:cd235a8da07db0a510526113df731f65}}.\n","v":1}
+{"edges":[{"kind":"about","to":"name:1e78c58765669d51857b196ddab3a206"},{"kind":"cites","to":"pin:68363ebe48fb61e6a37279369632b3ed"},{"kind":"cites","to":"pin:cd235a8da07db0a510526113df731f65"}],"index":1,"kind":"example","text":"paragraph: Uses {link{r1}{sinter:pin:68363ebe48fb61e6a37279369632b3ed}} and {link{missing}{sinter:pin:cd235a8da07db0a510526113df731f65}}.\n","v":1}
 ```
 
 ### Returning canonical objects
@@ -2715,7 +2599,7 @@ citations locally through
 @req give-canonical-objects@r1
 @cites {
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         give-results-over-canonical-objects@r1,
         read-defined-encodings@r1,
     },
@@ -2729,8 +2613,8 @@ citations locally through
     },
 }
 
-Given a `tree` and valid bindings of `file-readers` and
-`external-namespaces` (`read-defined-encodings`,
+Given a `tree`, a binding of `file-readers` that is valid for that tree,
+and a valid binding of `external-namespaces` (`read-defined-encodings`,
 `give-results-over-canonical-objects`):
 
 - When a conforming program returns the canonical object, content hash,
@@ -2741,10 +2625,6 @@ Given a `tree` and valid bindings of `file-readers` and
   of each declared item of the tree, identified by its parent declared
   item and 1-based index, together with its canonical object, content
   hash, and content ID.
-
-When `file-readers` or `external-namespaces` is invalid, the conforming
-program must return no canonical object, content hash, or content ID
-(`reject-invalid-inputs`).
 
 ## Edges, extern directives, and tree findings
 
@@ -3152,7 +3032,7 @@ A tree has these `tree-finding` values of the class `extern-mismatch`:
 
 @req give-edges@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     identifiers#{
         external-namespaces@r1, citation-entry@r1, inline-citation@r1,
     },
@@ -3160,10 +3040,10 @@ A tree has these `tree-finding` values of the class `extern-mismatch`:
     #{file-readers@r1, tree-edge@r1, origin-position@r1},
 }
 
-Given a `tree` and valid bindings of `file-readers` and
-`external-namespaces`, when returning the edges of that tree, a
-conforming program must return each `tree-edge` of the tree once (and
-no other edge) with:
+Given a `tree`, a binding of `file-readers` that is valid for that tree,
+and a valid binding of `external-namespaces`, when returning the edges
+of that tree, a conforming program must return each `tree-edge` of the
+tree once (and no other edge) with:
 
 - the file of that edge;
 - the `origin-position` of its `citation-entry` or `inline-citation`;
@@ -3172,35 +3052,30 @@ no other edge) with:
 - its source (`edge-source`), or that the edge has no source; and
 - its cited item, or that the edge has no cited item.
 
-When `file-readers` or `external-namespaces` is invalid, the program
-must return no edges (`reject-invalid-inputs`).
-
 ### Returning extern directives
 
 @req give-extern-directives@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     identifiers#{external-namespaces@r1, tag-line-text@r1},
     ontology#{tree@r1, declared-item@r1},
     #{file-readers@r1, extern-directive@r1, origin-position@r1},
 }
 
-Given a `tree` and valid bindings of `file-readers` and
-`external-namespaces`, when returning the extern directives of that
-tree, a conforming program must return each `extern-directive` of the
-tree once (and no other extern directive) with the file and
-`origin-position` of the `tag-line-text` of its `@extern` line, the
-`design` or top-level `spec` of that extern directive, and whether that
-extern directive is valid. When `file-readers` or `external-namespaces`
-is invalid, the program must return no extern directives
-(`reject-invalid-inputs`).
+Given a `tree`, a binding of `file-readers` that is valid for that tree,
+and a valid binding of `external-namespaces`, when returning the
+extern directives of that tree, a conforming program must return each
+`extern-directive` of the tree once (and no other extern directive) with
+the file and `origin-position` of the `tag-line-text` of its `@extern`
+line, the `design` or top-level `spec` of that extern directive, and
+whether that extern directive is valid.
 
 ### Returning tree findings
 
 @req give-tree-findings@r1
 @cites {
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         give-results-over-canonical-objects@r1,
     },
     identifiers#external-namespaces@r1,
@@ -3213,17 +3088,13 @@ is invalid, the program must return no extern directives
     },
 }
 
-Given a `tree` and valid bindings of `file-readers` and
-`external-namespaces`, when returning findings of the tree of any of the
-six classes `invalid-target`, `duplicate`, `dangling`, `invalid-edge`,
-`misplaced-declaration`, and `extern-mismatch`, a conforming program
-must return each `tree-finding` of that class that the tree has once,
-and no other finding of that class
+Given a `tree`, a binding of `file-readers` that is valid for that tree,
+and a valid binding of `external-namespaces`, when returning findings
+of the tree of any of the six classes `invalid-target`, `duplicate`,
+`dangling`, `invalid-edge`, `misplaced-declaration`, and
+`extern-mismatch`, a conforming program must return each `tree-finding`
+of that class that the tree has once, and no other finding of that class
 (`give-results-over-canonical-objects`).
-
-When `file-readers` or `external-namespaces` is invalid, the program
-must return no finding of any of these six classes
-(`reject-invalid-inputs`).
 
 ## Test vectors
 
@@ -3267,7 +3138,7 @@ The two vector groups of this design share these RFC 8259 JSON encodings
 in `input` and `values` (every JSON object has only its listed members):
 
 - **file content:** a `utf-8-text` string when `valid-utf-8`, or
-  `{"bytes": "<hex>"}` (`hex-text` of the `byte-sequence`) otherwise.
+  `{"hex": "<hex>"}` (`hex-text` of the `byte-sequence`) otherwise.
 - **slice:** `{"from": int, "to": int}` (boundaries of the file's
   `text`, `text#slice`).
 - **position:** `{"line": int, "column": int}` (1-based line and
@@ -3286,9 +3157,9 @@ Shared `input` and `values` members across both groups:
 | field | type | meaning |
 |---|---|---|
 | `input.files` | object | input `tree`, mapping each file's valid `path` to its file content |
-| `input.external-namespaces` | array of strings | binding of `external-namespaces` (`namespace-name` strings; element order has no meaning; no two elements are equal) |
-| `values.read-files` | object (optional) | maps each `read-file` valid `path` to the 1-based `index` in `input.file-readers` of the first matching pair |
-| `values.items[]` | array of objects (optional) | declared items sorted by `code-point-order` of `file`, then `position-order` of `at` |
+| `input.external-namespaces` | array of strings | valid binding of `external-namespaces` (`namespace-name` strings; element order has no meaning; no two elements are equal) |
+| `values.read-files` | object | maps each `read-file` valid `path` to the 1-based `index` in `input.file-readers` of the first matching pair |
+| `values.items[]` | array of objects | declared items sorted by `code-point-order` of `file`, then `position-order` of `at` |
 | `values.items[].kind` | string | object kind word: `design`, `spec`, `req`, `schema`, `atom`, `term`, or `decision` |
 | `values.items[].name` | string | resolved item name |
 | `values.items[].file` | string | valid `path` of the item's file |
@@ -3298,49 +3169,44 @@ Shared `input` and `values` members across both groups:
 | `values.items[].object` | `json-value` object | item's canonical object |
 | `values.items[].design` | integer (optional) | 1-based `index` in `items` of the containing `design` (`tree-containment`) |
 | `values.items[].specification` | integer (optional) | 1-based `index` in `items` of the containing `spec` (`tree-containment`) |
-| `values.examples[]` | array of objects (optional) | `example` objects of declared items, sorted by `(of, index)` |
+| `values.examples[]` | array of objects | `example` objects of declared items, sorted by `(of, index)` |
 | `values.examples[].of` | integer | 1-based `index` in `items` of the parent declared item |
 | `values.examples[].index` | integer (`>= 1`) | 1-based index of the `example-block` on its parent |
 | `values.examples[].content-id` | string | `content-id` of the `example` object |
 | `values.examples[].object` | `json-value` object | canonical `example` object |
-| `values.sites[]` | array of objects (optional) | `tree-site` values sorted by `code-point-order` of `file`, then start boundary of first line |
+| `values.sites[]` | array of objects | `tree-site` values sorted by `code-point-order` of `file`, then start boundary of first line |
 | `values.sites[].file` | string | valid `path` of the site's file |
 | `values.sites[].lines` | array of slices | file lines of the site, in order |
-| `values.edges[]` | array of objects (optional) | `tree-edge` values sorted by `code-point-order` of `file`, `position-order` of `at`, `code-point-order` of `kind`, then `code-point-order` of `to` |
+| `values.edges[]` | array of objects | `tree-edge` values sorted by `code-point-order` of `file`, `position-order` of `at`, `code-point-order` of `kind`, then `code-point-order` of `to` |
 | `values.edges[].kind` | string | citation edge kind (`cites`, `satisfies`, `verifies`, `refines`, or `supersedes`) |
 | `values.edges[].file` | string | valid `path` of the edge's file |
 | `values.edges[].at` | position | `origin-position` of the citation entry or inline citation |
 | `values.edges[].to` | string | canonical target `content-id` |
 | `values.edges[].source` | reference (optional) | edge source (`edge-source`, including `{"example": i, "of": k}` for inline citations inside `@example`); absent when no source |
 | `values.edges[].cited` | reference (optional) | cited item; absent when none |
-| `values.status-tags[]` | array of objects (optional) | accepted `status-tag` inputs outside `example-block`s, sorted by `code-point-order` of `file`, then `position-order` of `at` |
+| `values.status-tags[]` | array of objects | accepted `status-tag` inputs outside `example-block`s, sorted by `code-point-order` of `file`, then `position-order` of `at` |
 | `values.status-tags[].file` | string | valid `path` of the status tag's file |
 | `values.status-tags[].at` | position | `origin-position` of the status tag |
 | `values.status-tags[].item` | reference (optional) | what the status tag stands in; absent when none |
-| `values.extern-directives[]` | array of objects (optional) | `extern-directive` values sorted by `code-point-order` of `file`, then `position-order` of `at` |
+| `values.extern-directives[]` | array of objects | `extern-directive` values sorted by `code-point-order` of `file`, then `position-order` of `at` |
 | `values.extern-directives[].file` | string | valid `path` of the `@extern` line's file |
 | `values.extern-directives[].at` | position | `origin-position` of the `@extern` line |
 | `values.extern-directives[].owner` | integer | 1-based `index` in `items` of the directive's `design` or top-level `spec` |
 | `values.extern-directives[].valid` | boolean | whether the `extern-directive` is valid |
-| `values.findings[]` | array of objects (optional) | `tree-finding` values of all nine classes sorted by `code-point-order` of `class`, then `subject` |
+| `values.findings[]` | array of objects | `tree-finding` values of all nine classes sorted by `code-point-order` of `class`, then `subject` |
 | `values.findings[].class` | string | `finding-class` slug |
 | `values.findings[].subject` | string | `finding-subject` |
 | `values.findings[].location` | location (optional) | finding `location`; absent when no location |
 
-Each group schema specifies when `values` is `{}` for invalid inputs.
-When `values` is `{}`, a conforming program returns none of the outputs
-listed in this table. When a program returns an output represented by a
-present member, its output matches that member, and for any absent
-optional field on an element, the program returns that the element has
-no such value.
+When a program returns an output represented by a member of `values`,
+its output matches that member, and for any absent optional field on an
+element, the program returns that the element has no such value.
 
 ### Markdown vectors
 
 @schema markdown-vector@r1
 @cites {
-    conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
-    },
+    conformance#conforming-program@r1,
     files#{path@r1, path-set@r1},
     data-forms#{
         test-vector-set@r1, vector-line@r1, group-schema@r1,
@@ -3357,47 +3223,37 @@ no such value.
     },
 }
 
-`markdown-vector` is a `group-schema` for group `markdown` on trees
-with no code files. Each line is a `vector-line` in the
-`test-vector-set`, omits `result` and `needs`, follows `vector-meaning`,
-and uses the encodings and shared `input` and `values` members of
-`vector-encoding`, testing `give-read-files`, `give-file-findings`,
-`give-declared-items`, `give-sites`, `give-status-tag-items`,
-`give-canonical-objects`, `give-containment`, `give-edges`,
-`give-extern-directives`, `give-tree-findings`, and
-`reject-invalid-inputs`.
+`markdown-vector` is a `group-schema` for group `markdown` on a tree
+with no code files under a binding of `file-readers` that is valid for
+that tree and a valid binding of `external-namespaces`. Each line is a
+`vector-line` in the `test-vector-set`, omits `result` and `needs`,
+follows `vector-meaning`, and uses the encodings and the shared `input`
+and `values` members of `vector-encoding`, testing `give-read-files`,
+`give-file-findings`, `give-declared-items`, `give-sites`,
+`give-status-tag-items`, `give-canonical-objects`, `give-containment`,
+`give-edges`, `give-extern-directives`, and `give-tree-findings`.
 
 | field | type | meaning |
 |---|---|---|
-| `input.file-readers` | array of arrays | one `path-set` string array per pair in `file-readers` order, each paired with reader `"markdown"` |
-
-Invalid-input omission in `values`:
-
-- When `file-readers` or `external-namespaces` is invalid, `values` is
-  `{}` (every listed output requirement returns no output when either
-  binding is invalid).
-- Otherwise, `values` has all eight shared members of `vector-encoding`.
+| `input.file-readers` | array of arrays | one valid `path-set` string array per pair in `file-readers` order, each paired with reader `"markdown"` |
 
 @example Sample lines testing
 [give-read-files](sinter:#give-read-files@r1),
 [give-file-findings](sinter:#give-file-findings@r1), and
-[reject-invalid-inputs](sinter:conformance#reject-invalid-inputs@r1)
-for invalid [file-readers](sinter:#file-readers@r1) and invalid
-[external-namespaces](sinter:identifiers#external-namespaces@r1)
-bindings ([vector-line](sinter:data-forms#vector-line@r1)):
+[give-tree-findings](sinter:#give-tree-findings@r1) on valid
+[file-readers](sinter:#file-readers@r1) bindings and files that are not
+valid UTF-8 ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#markdown-vector@r1","group":"markdown","input":{"external-namespaces":["gh"],"file-readers":[["!docs/old/"]],"files":{"docs/a.md":"# A\n@design a@v1\n"}},"note":"a path set whose members are all ! members is not valid","values":{}}
-{"form":"#markdown-vector@r1","group":"markdown","input":{"external-namespaces":["gh-"],"file-readers":[["docs/"]],"files":{"docs/d.md":"# D\n@design d@v1\n"}},"note":"a namespace name ending with a hyphen makes the binding of external-namespaces invalid and gives no output","values":{}}
+{"form":"#markdown-vector@r1","group":"markdown","input":{"external-namespaces":["gh"],"file-readers":[["docs/","!docs/old/"],["**"]],"files":{"c.md":"x\n","docs/a.md":"x\n","docs/old/b.md":"x\n"}},"note":"the first pair whose path set has a valid path in its set gives its reader","values":{"edges":[],"examples":[],"extern-directives":[],"findings":[],"items":[],"read-files":{"c.md":2,"docs/a.md":1,"docs/old/b.md":2},"sites":[],"status-tags":[]}}
+{"form":"#markdown-vector@r1","group":"markdown","input":{"external-namespaces":["gh"],"file-readers":[["docs/**/*.md","*.md"]],"files":{"README.md":"@cites b@v1\n","docs/bad.md":{"hex":"4064657369676e20623d76310aff"}}},"note":"a file that is not valid UTF-8 cannot be read: one parse-error finding, and no declared item","values":{"edges":[{"at":{"column":8,"line":1},"file":"README.md","kind":"cites","source":{"site":1},"to":"pin:877cd5a3ff97b6d1c5f1fbd9cd087d69"}],"examples":[],"extern-directives":[],"findings":[{"class":"dangling","location":{"path":"README.md","span":{"from":7,"to":11}},"subject":"README.md@L1C8"},{"class":"parse-error","location":{"path":"docs/bad.md"},"subject":"docs/bad.md"}],"items":[],"read-files":{"README.md":1,"docs/bad.md":1},"sites":[{"file":"README.md","lines":[{"from":0,"to":11}]}],"status-tags":[]}}
 ```
 
 ### Code vectors
 
 @schema code-vector@r1
 @cites {
-    conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
-    },
+    conformance#conforming-program@r1,
     text#{slice@r1, valid-utf-8@r1, code-point-order@r1},
     files#{path@r1, path-set@r1},
     data-forms#{
@@ -3413,9 +3269,9 @@ bindings ([vector-line](sinter:data-forms#vector-line@r1)):
     },
     #{
         file-readers@r1, comment-sequence@r1, attachment@r1,
-        file-test@r1, code-hash@r1, vector-encoding@r1,
+        file-test@r1, vector-encoding@r1,
         give-read-files@r1, give-file-findings@r1,
-        give-tests@r1, compute-code-hashes@r1,
+        give-tests@r1,
         give-declared-items@r1, give-sites@r1,
         give-status-tag-items@r1, give-canonical-objects@r1,
         give-containment@r1, give-edges@r1, give-extern-directives@r1,
@@ -3423,15 +3279,15 @@ bindings ([vector-line](sinter:data-forms#vector-line@r1)):
     },
 }
 
-`code-vector` is a `group-schema` for group `code` on trees that can
-contain code files. Each line is a `vector-line` in the `test-vector-set`,
-omits `result` and `needs`, follows `vector-meaning`, and uses the
-encodings and shared `input` and `values` members of `vector-encoding`,
-testing `give-read-files`, `give-file-findings`, `give-tests`,
-`compute-code-hashes`, `give-declared-items`, `give-sites`,
+`code-vector` is a `group-schema` for group `code` on a tree that can
+contain code files under a binding of `file-readers` that is valid for
+that tree and a valid binding of `external-namespaces`. Each line is a
+`vector-line` in the `test-vector-set`, omits `result` and `needs`,
+follows `vector-meaning`, and uses the encodings and the shared `input`
+and `values` members of `vector-encoding`, testing `give-read-files`,
+`give-file-findings`, `give-tests`, `give-declared-items`, `give-sites`,
 `give-status-tag-items`, `give-canonical-objects`, `give-containment`,
-`give-edges`, `give-extern-directives`, `give-tree-findings`, and
-`reject-invalid-inputs`.
+`give-edges`, `give-extern-directives`, and `give-tree-findings`.
 
 A **name path** (`test-name`) is an array of own names in order, where
 each own name is an array of piece objects (`{"text": string}` for a
@@ -3440,48 +3296,31 @@ can use `{"test": k}` (1-based index in `values.tests`).
 
 | field | type | meaning |
 |---|---|---|
-| `input.file-readers[]` | array of objects | pairs of `file-readers` in order |
-| `input.file-readers[].paths` | array of strings | `path-set` of the pair |
-| `input.file-readers[].reader` | string or object | `"markdown"`, or a pack object standing for a `valid-pack` |
+| `input.file-readers[]` | array of objects | pairs of a `file-readers` binding that is valid for that tree, in order |
+| `input.file-readers[].paths` | array of strings | valid `path-set` of the pair |
+| `input.file-readers[].reader` | string or object | `"markdown"`, or a pack object standing for a `valid-pack` for its matched grammars (`file-readers`) |
 | `input.file-readers[].reader.line` | array of strings | line `comment-sigil` strings of the pack's descriptor, in order |
 | `input.file-readers[].reader.inner` | array of strings | inner `comment-sigil` strings of the pack's descriptor, in order |
 | `input.file-readers[].reader.foreign-tags` | array of strings | `foreign-tag-word` strings of the pack's descriptor, in order |
 | `input.file-readers[].reader.block` | array of 2-string arrays | `[opening-sigil, closing-sigil]` pairs of the pack's descriptor, in order |
 | `input.file-readers[].reader.parses` | object | maps each `valid-utf-8` read file matched by this pair (and no earlier pair) to its `file-parse` object: `{"result": parse-result}` plus `nodes[]` only when `result` is `"parsed"` |
-| `input.file-readers[].reader.parses.<path>.nodes[]` | array of objects | every `comment-node`, `definition-node`, `decoration-node`, and `test-node` in `parse-tree-order`, each having `slice` (`node-slice`) plus applicable kind members: `comment` (`"tagged"` or `"untagged"`), `body` (array of `slice`s of body nodes in `parse-tree-order`), `decoration` (`true`), and `test` (name path); a node that is both a definition node and a test node carries both `body` and `test` |
-| `values.tests[]` | array of objects (optional) | `file-test` entries sorted by `code-point-order` of `file`, start boundary of `code`, then `parse-tree-order` of `test-node` |
+| `input.file-readers[].reader.parses.<path>.nodes[]` | array of objects | every `comment-node`, `definition-node`, `decoration-node`, and `test-node` in `parse-tree-order`, each having `slice` (`node-slice`) plus applicable kind members: `comment` (`"tagged"` or `"untagged"`), `definition` (`true`), `decoration` (`true`), and `test` (name path); a node that is both a definition node and a test node carries both `definition` and `test` |
+| `values.tests[]` | array of objects | `file-test` entries sorted by `code-point-order` of `file`, start boundary of `code`, then `parse-tree-order` of `test-node` |
 | `values.tests[].file` | string | valid `path` of the test's file |
 | `values.tests[].name` | name path | `test-name` of the test |
 | `values.tests[].code` | slice | code slice of the test |
 | `values.tests[].comments` | array of slices | slices of attached `comment-sequence`s on the test, sorted by start boundary |
-| `values.code-hashes[]` | array of objects (optional) | `code-hash` entries sorted by `code-point-order` of `file`, then start boundary of `comments` |
-| `values.code-hashes[].file` | string | valid `path` of the comment sequence's file |
-| `values.code-hashes[].comments` | slice | slice from start to end boundary of the `comment-sequence` |
-| `values.code-hashes[].code-text` | string | normalized code text of the `attachment` target |
-| `values.code-hashes[].code-hash` | string | 64-character SHA-256 hex digest of `code-text` |
 
 In `nodes[]`, for every element and every later element, either the
 later element's `slice` lies within the earlier element's `slice` or
 the earlier element's `slice` ends at or before the later element's
-`slice` starts (`node-slice`, `parse-tree-order`). Under a valid
-`file-readers` binding, each pack reader's `parses` object has no other
-key; under an invalid `file-readers` binding, each key of `parses` is a
-valid `path` mapped to a parse object. Each element of `nodes[]` carries
-at least one of `comment`, `body`, `decoration`, or `test`; `body` is
-non-empty; and `test` has at least one own name. The input stands for
-every binding of `file-readers` whose pairs have those path sets,
-`"markdown"` readers, and valid packs with those comment sigils and
-foreign tag words that produce those `file-parse` results on those
-files.
-
-Invalid-input omission in `values`:
-
-- When `file-readers` or `external-namespaces` is invalid, `values` is
-  `{}` (every listed output requirement returns no output when either
-  binding is invalid, including no tests, no code texts, and no code
-  hashes).
-- Otherwise, `values` has `tests`, `code-hashes`, and all eight shared
-  members of `vector-encoding`.
+`slice` starts (`node-slice`, `parse-tree-order`). Each pack reader's
+`parses` object has no other key. Each element of `nodes[]` carries at
+least one of `comment`, `definition`, `decoration`, or `test`; and
+`test` has at least one own name. The input stands for every binding of
+`file-readers` whose pairs have those path sets, `"markdown"` readers,
+and valid packs with those comment sigils and foreign tag words that
+produce those `file-parse` results on those files.
 
 @example Sample lines testing
 [give-file-findings](sinter:#give-file-findings@r1) on unreadable code
@@ -3490,6 +3329,6 @@ files and [give-tests](sinter:#give-tests@r1) with an empty
 ([vector-line](sinter:data-forms#vector-line@r1)):
 
 ```json
-{"form":"#code-vector@r1","group":"code","input":{"external-namespaces":["gh"],"file-readers":[{"paths":["lib/"],"reader":{"block":[],"foreign-tags":[],"inner":[],"line":["//"],"parses":{"lib/a.rs":{"result":"parse failure"},"lib/b.rs":{"result":"no grammar"}}}}],"files":{"lib/a.rs":"// @req a@v1\n","lib/b.rs":"// @req b@v1\n","lib/c.rs":{"bytes":"2f2f20ff0a"}}},"note":"a code file cannot be read when its parse has the result no grammar or parse failure, or when its content is not valid UTF-8","values":{"code-hashes":[],"edges":[],"examples":[],"extern-directives":[],"findings":[{"class":"parse-error","location":{"path":"lib/a.rs"},"subject":"lib/a.rs"},{"class":"parse-error","location":{"path":"lib/b.rs"},"subject":"lib/b.rs"},{"class":"parse-error","location":{"path":"lib/c.rs"},"subject":"lib/c.rs"}],"items":[],"read-files":{"lib/a.rs":1,"lib/b.rs":1,"lib/c.rs":1},"sites":[],"status-tags":[],"tests":[]}}
-{"form":"#code-vector@r1","group":"code","input":{"external-namespaces":["gh"],"file-readers":[{"paths":["tests/"],"reader":{"block":[],"foreign-tags":[],"inner":[],"line":["//"],"parses":{"tests/a.test.ts":{"nodes":[{"slice":{"from":0,"to":4},"test":[[]]}],"result":"parsed"}}}}],"files":{"tests/a.test.ts":"it()\n"}},"note":"a test node whose kept matches capture no node under name or placeholder has an own name with no piece (packs test-name), and that is the name of its test (file-test)","values":{"code-hashes":[],"edges":[],"examples":[],"extern-directives":[],"findings":[],"items":[],"read-files":{"tests/a.test.ts":1},"sites":[],"status-tags":[],"tests":[{"code":{"from":0,"to":4},"comments":[],"file":"tests/a.test.ts","name":[[]]}]}}
+{"form":"#code-vector@r1","group":"code","input":{"external-namespaces":["gh"],"file-readers":[{"paths":["lib/"],"reader":{"block":[],"foreign-tags":[],"inner":[],"line":["//"],"parses":{"lib/a.rs":{"result":"parse failure"},"lib/b.rs":{"result":"no grammar"}}}}],"files":{"lib/a.rs":"// @req a@v1\n","lib/b.rs":"// @req b@v1\n","lib/c.rs":{"hex":"2f2f20ff0a"}}},"note":"a code file cannot be read when its parse has the result no grammar or parse failure, or when its content is not valid UTF-8","values":{"edges":[],"examples":[],"extern-directives":[],"findings":[{"class":"parse-error","location":{"path":"lib/a.rs"},"subject":"lib/a.rs"},{"class":"parse-error","location":{"path":"lib/b.rs"},"subject":"lib/b.rs"},{"class":"parse-error","location":{"path":"lib/c.rs"},"subject":"lib/c.rs"}],"items":[],"read-files":{"lib/a.rs":1,"lib/b.rs":1,"lib/c.rs":1},"sites":[],"status-tags":[],"tests":[]}}
+{"form":"#code-vector@r1","group":"code","input":{"external-namespaces":["gh"],"file-readers":[{"paths":["tests/"],"reader":{"block":[],"foreign-tags":[],"inner":[],"line":["//"],"parses":{"tests/a.test.ts":{"nodes":[{"slice":{"from":0,"to":4},"test":[[]]}],"result":"parsed"}}}}],"files":{"tests/a.test.ts":"it()\n"}},"note":"a test node whose kept matches capture no node under name or placeholder has an own name with no piece (packs test-name), and that is the name of its test (file-test)","values":{"edges":[],"examples":[],"extern-directives":[],"findings":[],"items":[],"read-files":{"tests/a.test.ts":1},"sites":[],"status-tags":[],"tests":[{"code":{"from":0,"to":4},"comments":[],"file":"tests/a.test.ts","name":[[]]}]}}
 ```
