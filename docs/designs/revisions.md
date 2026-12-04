@@ -5,17 +5,16 @@
 @design revisions@r1
 @cites {
     conformance@r1, text@r1, identifiers@r1, files@r1, data-forms@r1,
-    ontology@r1, changes@r1, findings@r1, documents@r1,
+    ontology@r1, findings@r1, documents@r1,
 }
-Revision checks compare declared items between a tree and a base tree to flag altered items with unchanged revision labels, apply base comparison across branch changes and default-branch commits, and flag pinned citation edges that no longer match a current declared item.
+Revision checks compare declared items between a tree and a base tree to flag altered items with unchanged revision labels, and flag pinned citation edges that no longer match a current declared item.
 
 A revision label names one revised content of a declared item. Against
 a base tree, `needs-revision` findings flag declared items that changed
 without a new revision label. Within one tree, `suspect` findings flag
 pinned citation edges whose target no longer matches a current declared
-item. What a conforming program returns from a repository read that is
-not undisturbed, or from a file that changes while the program reads
-it, is a matter of quality of implementation.
+item. What a conforming program returns from a file that changes while
+the program reads it is a matter of quality of implementation.
 
 ## Definitions
 
@@ -195,7 +194,7 @@ containing `[a](sinter:#a@r1)` produces a `cites` edge on the `example`
 object ([canonical-object](sinter:documents#canonical-object@r1))
 targeting the `"pin"`
 [computed identity](sinter:ontology#computed-identity@r1) object for
-`d#a` at label `r1` with `target-kind` `"req"`
+`d#a` at label `r1`
 ([canonical-target](sinter:documents#canonical-target@r1)). Because
 `d#a`'s current label `r2` differs from `r1`, that edge is suspect
 ([suspect-edge](sinter:ontology#suspect-edge@r1)) and produces one
@@ -211,7 +210,7 @@ the [slice location](sinter:documents#slice-location@r1) of
 @req give-needs-revision-findings@r1
 @cites {
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         give-results-over-canonical-objects@r1,
         read-defined-encodings@r1,
     },
@@ -230,16 +229,12 @@ program must return each `needs-revision-finding` (`tree-finding`) that
 `T` has against `B` once, and must return no other finding of that
 class.
 
-When `file-readers` or `external-namespaces` is invalid, a conforming
-program must return no `needs-revision` finding
-(`reject-invalid-inputs`).
-
 ### Returning `suspect` findings
 
 @req give-suspect-findings@r1
 @cites {
     conformance#{
-        conforming-program@r1, reject-invalid-inputs@r1,
+        conforming-program@r1,
         give-results-over-canonical-objects@r1,
         read-defined-encodings@r1,
     },
@@ -256,60 +251,11 @@ findings of the `finding-class` `suspect` of that tree
 program must return each `suspect-finding` (`tree-finding`) that the
 tree has once, and must return no other finding of that class.
 
-When `file-readers` or `external-namespaces` is invalid, a conforming
-program must return no `suspect` finding (`reject-invalid-inputs`).
-
-### Comparing against a base tree
-
-@req compare-with-base@r1
-@cites {
-    conformance#{
-        conforming-program@r1, report@r1, reject-invalid-inputs@r1,
-        report-missing-parts@r1,
-    },
-    identifiers#external-namespaces@r1,
-    ontology#{finding-class@r1, tree@r1, parameter@r1},
-    changes#{
-        default-branch-name@r1, base-comparison@r1, commit-file@r1,
-        working-tree-file@r1, repository-read@r1, undisturbed-read@r1,
-    },
-    documents#file-readers@r1,
-    #give-needs-revision-findings@r1,
-}
-
-For a head `tree` `H` and base `tree` `B` determined by
-`base-comparison` in a git repository under valid bindings of the
-`parameter`s `default-branch-name`, `file-readers`, and
-`external-namespaces`, when every `repository-read` from which a
-conforming program resolves `base-comparison` and reads the files of
-`H` and `B` (`commit-file`, `working-tree-file`) is undisturbed
-(`undisturbed-read`):
-
-- **When `B` is not a missing part:** When returning the findings of
-  the `finding-class` `needs-revision` for that comparison, the program
-  must return the findings that `give-needs-revision-findings` obliges
-  for `H` against `B`, and must not return a `report` stating that the
-  base tree is missing under `report-missing-parts`.
-- **When `B` is a missing part under `base-comparison`:** When the
-  program would return the findings of the `finding-class`
-  `needs-revision` for that comparison, the program must end the run,
-  return a `report` stating that the base tree is missing
-  (`report-missing-parts`), return no finding of the class
-  `needs-revision`, return no other result of that run, and write
-  nothing durable.
-
-When a provided base commit is invalid under `base-comparison`, or when
-`default-branch-name`, `file-readers`, or `external-namespaces` is
-invalid, a conforming program must end the run, report the invalid
-input (`reject-invalid-inputs`), return no `needs-revision` findings,
-return no `report` stating that the base tree is missing, return no
-other result of that run, and write nothing durable.
-
 ## Test vectors
 
 @schema trees-vector@r1
 @cites {
-    conformance#{conforming-program@r1, reject-invalid-inputs@r1},
+    conformance#conforming-program@r1,
     text#{
         text@r1, byte-sequence@r1, valid-utf-8@r1, utf-8-text@r1,
         code-point-order@r1, slice@r1, span@r1,
@@ -340,28 +286,22 @@ this table, and each JSON string represents a `text`.
 
 | field | type | meaning |
 |---|---|---|
-| `input.base` | object | base `tree`: maps each file's valid `path` to its content `byte-sequence`, as its `utf-8-text` string when `valid-utf-8` or `{"bytes": "<hex-text>"}` otherwise |
+| `input.base` | object | base `tree`: maps each file's valid `path` to its content `byte-sequence`, as its `utf-8-text` string when `valid-utf-8` or `{"hex": "<hex-text>"}` otherwise |
 | `input.tree` | object | target `tree`, encoded in the same form as `input.base` |
-| `input.file-readers` | array of arrays | binding of `file-readers` in pair order: each element is one `path-set` string array paired with reader `"markdown"` |
-| `input.external-namespaces` | array of strings | binding of `external-namespaces` (element order has no meaning; no two elements are equal) |
-| `values.findings[]` | array of objects (optional) | present when `file-readers` and `external-namespaces` are valid; absent (`values` is `{}`) when either is invalid; sorted in `code-point-order` of `class` then `subject` |
+| `input.file-readers` | array of arrays | valid binding of `file-readers` in pair order: each element is one valid `path-set` string array paired with reader `"markdown"` |
+| `input.external-namespaces` | array of strings | valid binding of `external-namespaces` (element order has no meaning; no two elements are equal) |
+| `values.findings[]` | array of objects | all `needs-revision-finding` and `suspect-finding` entries (`tree-finding`), sorted in `code-point-order` of `class` then `subject` |
 | `values.findings[].class` | string | `finding-class` `slug`: `"needs-revision"` or `"suspect"` |
 | `values.findings[].subject` | string | `finding-subject` text |
 | `values.findings[].location` | object (optional) | finding `location` (`path` string and `span` object with non-negative integer `from` and `to` `slice` boundaries of the file's text); absent when the finding has no location |
 
-When `values` is `{}`, a conforming program returns no finding of either
-class for `input.tree` (`reject-invalid-inputs`). Otherwise,
-`values.findings` holds each `needs-revision-finding` (`tree-finding`)
-of `input.tree` against `input.base` and each `suspect-finding`
-(`tree-finding`) of `input.tree`.
-
-When `values` is not `{}` and a conforming program returns findings of
-one of these classes for `input.tree` (against `input.base` for
-`needs-revision`), the program returns one finding per element of
-`values.findings` of that class with its `subject` and no other finding
-of that class. When the program returns a finding's `location`, the
-program returns that element's `location` (with its `span`), and returns
-no location when that element omits `location`.
+When a conforming program returns findings of one of these classes for
+`input.tree` (against `input.base` for `needs-revision`), the program
+returns one finding per element of `values.findings` of that class with
+its `subject` and no other finding of that class. When the program
+returns a finding's `location`, the program returns that element's
+`location` (with its `span`), and returns no location when that element
+omits `location`.
 
 @example Sample lines testing
 [give-needs-revision-findings](sinter:#give-needs-revision-findings@r1)
@@ -371,5 +311,5 @@ trailing [example blocks](sinter:documents#example-block@r1)
 
 ```json
 {"form":"#trees-vector@r1","group":"trees","input":{"base":{"d.md":"# D\n@design d@v1\n\n## R\n@req r@v1\nMust hold.\n\n@example Old example text.\n"},"external-namespaces":["gh"],"file-readers":[["*.md"]],"tree":{"d.md":"# D\n@design d@v1\n\n## R\n@req r@v1\nMust hold.\n\n@example Updated example text.\n"}},"note":"editing a trailing @example block does not change its parent item canonical object and triggers no needs-revision finding","values":{"findings":[]}}
-{"form":"#trees-vector@r1","group":"trees","input":{"base":{"d.md":"# D\n@design d@v1\n\n## A\n@req a@v1\nOld.\n\n## B\n@req b@v1\nNorm.\n\n@example Uses [a](sinter:#a@v1).\n"},"external-namespaces":["gh"],"file-readers":[["*.md"]],"tree":{"d.md":"# D\n@design d@v1\n\n## A\n@req a@v2\nNew.\n\n## B\n@req b@v1\nNorm.\n\n@example Uses [a](sinter:#a@v1).\n"}},"note":"a stale inline citation inside a trailing @example block gives a suspect finding whose subject names the example object","values":{"findings":[{"class":"suspect","location":{"path":"d.md","span":{"from":75,"to":92}},"subject":"example:2cc2d0abd58bf1333aa49f4f674d5e84 cites pin:9b5dbd86189943c86db9ffaa7a564c11"}]}}
+{"form":"#trees-vector@r1","group":"trees","input":{"base":{"d.md":"# D\n@design d@v1\n\n## A\n@req a@v1\nOld.\n\n## B\n@req b@v1\nNorm.\n\n@example Uses [a](sinter:#a@v1).\n"},"external-namespaces":["gh"],"file-readers":[["*.md"]],"tree":{"d.md":"# D\n@design d@v1\n\n## A\n@req a@v2\nNew.\n\n## B\n@req b@v1\nNorm.\n\n@example Uses [a](sinter:#a@v1).\n"}},"note":"a stale inline citation inside a trailing @example block gives a suspect finding whose subject names the example object","values":{"findings":[{"class":"suspect","location":{"path":"d.md","span":{"from":75,"to":92}},"subject":"example:2843b36c953d32570d9f304ab66d59d0 cites pin:027599fa140c168384218a256cef1703"}]}}
 ```
