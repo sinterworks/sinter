@@ -22,7 +22,6 @@
  origins
  pack_descriptor
  packs
- paths
  tag_inputs
  test_vectors
  tree_inputs

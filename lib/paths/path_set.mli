@@ -2,7 +2,7 @@
 (* Copyright 2026 The Sinter Authors *)
 
 (** Path sets, their validity, and the valid paths in their sets, as the design
-    [files=v1] defines them.
+    [files@r1] defines them.
 
     A path set is a finite sequence of texts, its path set members, with numbers
     from 1 in order. A path set member that starts with [!] is a [!] member, and
@@ -31,7 +31,7 @@ type fault =
       (** the path set holds at least one path set member, and each path set
           member is a [!] member *)
 
-(* @satisfies conformance#reject-invalid-inputs=v1
+(* @satisfies conformance#reject-invalid-inputs@r1
    A sequence of texts in which a glob text is not a valid glob gives the
    number of that path set member and the fault of its glob text, and no value
    of the type [t], so no path set depends on it. *)
@@ -41,7 +41,7 @@ val of_texts : Sinter_text.Text.t list -> (t, glob_error) result
     members are [members], in order. It is [Error] otherwise, with the path set
     member of the lowest number whose glob text is not a valid glob. *)
 
-(* @satisfies conformance#reject-invalid-inputs=v1
+(* @satisfies conformance#reject-invalid-inputs@r1
    A path set that is not valid gives its fault, which names the two path set
    members that are the same text, or says that each path set member is a `!`
    member, and no value of the type [valid], so no membership depends on it. *)
@@ -57,6 +57,7 @@ val validate : t -> (valid, fault) result
 
 val mem : valid -> Path.t -> bool
 (** [mem set path] is [true] when [path] is in the set of the valid path set
-    [set]: when [path] fits the glob text of at least one plain member of [set],
-    and fits the glob text of no [!] member of [set]. It is [false] otherwise.
-    The order of the path set members does not change the result. *)
+    [set]: when [path] matches ({!Glob.matches}) the glob text of at least one
+    plain member of [set], and matches the glob text of no [!] member of [set].
+    It is [false] otherwise. The order of the path set members does not change
+    the result. *)

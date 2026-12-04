@@ -13,7 +13,7 @@ type fault =
   | Repeated_member of { first : int; second : int }
   | No_plain_member
 
-(* @satisfies files#{validate-path-sets=v1, decide-path-set-membership=v1}
+(* @satisfies files#{validate-path-sets@r1, decide-path-set-membership@r1}
    A path set member that starts with `!` is a `!` member whose glob text is
    the text after the `!`; each other path set member is its own glob text,
    and each glob text must be a valid glob. *)
@@ -22,7 +22,7 @@ let member_of number text =
   let glob_text =
     if excluding then
       Option.value ~default:Text.empty
-        (Text.sub text { from = 1; until = Text.length text })
+        (Text.sub text { from = 1; to_ = Text.length text })
     else text
   in
   match Glob.of_text glob_text with
@@ -39,7 +39,7 @@ let of_texts texts =
   in
   read 1 [] texts
 
-(* @satisfies files#validate-path-sets=v1
+(* @satisfies files#validate-path-sets@r1
    A path set whose glob texts are valid globs is valid unless two path set
    members are the same text, or it holds path set members and none of them is
    a plain member. *)
@@ -59,14 +59,15 @@ let validate set =
         Error No_plain_member
       else Ok set
 
-(* @satisfies files#decide-path-set-membership=v1
-   A valid path is in the set of a valid path set when it fits the glob text of
-   a plain member and the glob text of no `!` member; only a valid path set
-   reaches this function. *)
+(* @satisfies files#decide-path-set-membership@r1
+   A valid path is in the set of a valid path set when it matches the glob
+   text of a plain member and the glob text of no `!` member; only a valid
+   path set reaches this function. *)
 let mem set path =
-  let fits excluding =
+  let matching excluding =
     List.exists
-      (fun member -> member.excluding = excluding && Glob.fits member.glob path)
+      (fun member ->
+        member.excluding = excluding && Glob.matches member.glob path)
       set
   in
-  fits false && not (fits true)
+  matching false && not (matching true)
