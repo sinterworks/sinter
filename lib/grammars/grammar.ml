@@ -11,8 +11,21 @@ type t = {
   compiled : Wasm_module.t;
   information : Dylink.t;
   abi_version : int;
-  node_types : Text.t array;
+  node_types : Text.t option array;
 }
+
+type limit_stop =
+  | Wasm_fuel
+  | Wasm_memory
+  | Wasm_table
+  | Wasm_stack
+  | Text_too_long
+  | Query_too_long
+  | Too_many_patterns
+  | Match_limit
+  | Pattern_depth
+  | Pattern_steps
+  | Pattern_memory
 
 type invalid =
   | Not_a_module of string
@@ -20,34 +33,28 @@ type invalid =
   | Import_not_given of { module_name : string; name : string }
   | No_language_export
   | Wrong_start_export of string
-  | Link_failed of Instance.failure
+  | Trap of string
   | Abi_version of int
   | Not_parseable
   | Wrong_symbols of string
-  | Symbol_name of int
 
-type parse_failure =
-  | Too_long
-  | Failed of Instance.failure
-  | No_tree
-  | Wrong_record of string
+type decide_error =
+  | Invalid of invalid
+  | Stopped of limit_stop
+  | Engine_fault of string
 
-let limits ~fuel ~memory ~table =
-  Result.get_ok (Instance.limits ~fuel ~memory ~table)
+type parse_failure = Trap of string | No_tree | Wrong_record of string
 
-let load_limits =
-  limits ~fuel:10_000_000_000 ~memory:268_435_456 ~table:1_048_576
+type parse_error =
+  | Parse_failed of parse_failure
+  | Stopped of limit_stop
+  | Engine_fault of string
 
-let measured text =
-  let bytes = Parse_tree.parse_text text in
-  (bytes, String.length bytes)
-
-let parse_limits text =
-  let _, bytes = measured text in
-  limits
-    ~fuel:(1_000_000_000 + (100_000 * bytes))
-    ~memory:(268_435_456 + (1_024 * bytes))
-    ~table:1_048_576
+type linked = {
+  store : Store.t;
+  core_instance : Store.instance;
+  language : int;
+}
 
 let core_functions =
   [
@@ -88,13 +95,10 @@ let core_table = "__indirect_function_table"
 let i32_global ~mutable_ =
   Wasm_module.Global_import { value_type = I32; mutable_ }
 
-(* @satisfies packs#{confine-grammars=v1, isolate-grammars=v1}
-   The module of a grammar gets only the memory, the table, the global
-   __stack_pointer, and the function exports of its own instance of the core,
-   new constant globals, and a function that traps; each other import is
-   refused. So its code reaches nothing of another instance, and it gets no
-   function that takes bytes from a file, writes output, uses a network, reads
-   a clock, or starts a process. *)
+(* @satisfies packs#isolate-grammars@r1
+   The loader supplies a grammar module only with the memory, table, stack
+   pointer, and C helper exports of its own core instance, new constant base
+   globals, and a trapping assert function; every other import is rejected. *)
 let given core_exports (import : Wasm_module.import) =
   match (import.name, import.type_) with
   | "memory", Memory_import _ -> true
@@ -125,16 +129,16 @@ let check_exports name compiled =
             | None -> false)
           start_exports
       with
-      | Some start -> Error (Wrong_start_export start)
+      | Some start -> Error (Invalid (Wrong_start_export start))
       | None -> Ok exports)
-  | _ -> Error No_language_export
+  | _ -> Error (Invalid No_language_export)
 
 let check_module core name bytes =
   match Wasm_module.compile (Core.engine core) bytes with
-  | Error (Not_compiled message) -> Error (Not_a_module message)
+  | Error (Not_compiled message) -> Error (Invalid (Not_a_module message))
   | Ok compiled -> (
       match Dylink.read bytes with
-      | Error error -> Error (No_memory_information error)
+      | Error error -> Error (Invalid (No_memory_information error))
       | Ok information -> (
           let core_exports = Wasm_module.exports (Core.compiled core) in
           match
@@ -143,7 +147,8 @@ let check_module core name bytes =
               (Wasm_module.imports compiled)
           with
           | Some { module_name; name = import_name; _ } ->
-              Error (Import_not_given { module_name; name = import_name })
+              Error
+                (Invalid (Import_not_given { module_name; name = import_name }))
           | None ->
               Result.map
                 (fun exports -> (compiled, information, exports))
@@ -151,12 +156,6 @@ let check_module core name bytes =
 
 let unsigned number = Int32.to_int number land 0xFFFF_FFFF
 let ( let* ) = Result.bind
-
-type linked = {
-  store : Store.t;
-  core_instance : Store.instance;
-  language : int;
-}
 
 let call store instance name arguments =
   Result.map unsigned
@@ -166,48 +165,40 @@ let call store instance name arguments =
           arguments)
        Instance.Result_type.I32)
 
+let call_void store instance name arguments =
+  Store.invoke store instance name
+    (List.map
+       (fun number -> Instance.Value.I32 (Int32.of_int number))
+       arguments)
+    Instance.Result_type.Nothing
+
 let stopped limit = Error (Instance.Stopped limit)
 let page = 65_536
 let largest = 0xFFFF_FFFF
 
-let alignment_cap =
-  (33
-  [@mutaml.skip
-    "2 to the power 33, minus 1, is above 4,294,967,295, so from an alignment \
-     of 33 on, each number with the room for the alignment is above that \
-     bound, and every cap from 33 to 61 gives the same results"])
-
-let spare alignment = (1 lsl min alignment alignment_cap) - 1
-let with_room size alignment = size + spare alignment
-
-let round_up start alignment =
-  let spare = spare alignment in
-  (start + spare) land lnot spare
-
 let own_bytes store core (information : Dylink.t) =
   let alignment = information.memory_alignment in
-  let bytes = with_room information.memory_size alignment in
-  if bytes > largest then stopped Memory
+  if alignment >= 33 then stopped Memory
   else
-    Result.map
-      (fun address -> round_up address alignment)
-      (call store core "calloc" [ 1; bytes ])
+    let spare = (1 lsl alignment) - 1 in
+    let bytes = information.memory_size + spare in
+    if bytes > largest then stopped Memory
+    else
+      Result.map
+        (fun address -> (address + spare) land lnot spare)
+        (call store core "calloc" [ 1; bytes ])
 
 let own_elements store core (information : Dylink.t) =
   let alignment = information.table_alignment in
-  let elements = with_room information.table_size alignment in
-  if
-    (elements > largest)
-    [@mutaml.skip
-      "The table of the core holds at least one element before this growth. So \
-       a growth by 4,294,967,295 elements passes the maximum of 4,294,967,295 \
-       elements that a table holds. Store.grow_table then gives Error (Stopped \
-       Table), the same result as this check."]
-  then stopped Table
+  if alignment >= 33 then stopped Table
   else
-    Result.map
-      (fun start -> round_up start alignment)
-      (Store.grow_table store core core_table elements)
+    let spare = (1 lsl alignment) - 1 in
+    let elements = information.table_size + spare in
+    if elements > largest then stopped Table
+    else
+      Result.map
+        (fun start -> (start + spare) land lnot spare)
+        (Store.grow_table store core core_table elements)
 
 let grow_to_minimums store core imports =
   List.fold_left
@@ -246,14 +237,12 @@ let run_starts store grammar exports =
   if List.mem_assoc "_initialize" exports then invoke "_initialize"
   else invoke "__wasm_call_ctors"
 
-(* @satisfies packs#{confine-grammars=v1, end-grammar-code=v1}
-   Each instance of a grammar is a new store with a new instance of the core,
-   to which the program links the module alone; no store, memory, table, or
-   global is shared with another instance of a grammar or of an adapter. The
-   store has the limits of the decision or the parse, so the code of the
-   grammar stops at the fuel of those limits. *)
-let with_instance ~limits core compiled information exports name use =
-  let store = Store.create (Core.engine core) limits in
+(* @satisfies packs#{isolate-grammars@r1, end-parses@r1}
+   Every grammar execution runs inside a fresh store with finite fuel, memory,
+   and table limits, sharing no state with any other execution, and releases
+   the store on every exit path. *)
+let with_linked ~limits core compiled information exports name use =
+  let store = Store.create (Core.engine core) (Limits.to_wasm limits) in
   Fun.protect
     ~finally:(fun () -> Store.release store)
     (fun () ->
@@ -273,9 +262,25 @@ let with_instance ~limits core compiled information exports name use =
       in
       use linked)
 
+let with_instance ~limits grammar use =
+  let exports = Wasm_module.exports grammar.compiled in
+  with_linked ~limits grammar.core grammar.compiled grammar.information exports
+    grammar.name use
+
+let write_guest store core bytes =
+  let length = String.length bytes in
+  let alloc_size = if length = 0 then 1 else length in
+  let* address = call store core "malloc" [ alloc_size ] in
+  let* () =
+    if length = 0 then Ok ()
+    else Store.write store core ~memory:core_memory ~address bytes
+  in
+  Ok (address, length)
+
 let read_inside store core ~address ~length =
   let* size = Store.memory_size store core core_memory in
-  if length > size - address then Ok None
+  if length < 0 || address < 0 || address > size || length > size - address then
+    Ok None
   else
     Result.map Option.some
       (Store.read store core ~memory:core_memory ~address ~length)
@@ -287,7 +292,8 @@ let read_record store core address ~length_of =
 let symbol_names record =
   let length = String.length record in
   let take at size =
-    if size > length - at then None else Some (String.sub record at size)
+    if size < 0 || at < 0 || at > length || size > length - at then None
+    else Some (String.sub record at size)
   in
   let word at =
     Option.map (fun bytes -> unsigned (String.get_int32_le bytes 0)) (take at 4)
@@ -308,18 +314,21 @@ let symbol_names record =
       Option.bind (lengths 8 count []) (fun (at, lengths) ->
           names at [] lengths))
 
-let error_type =
-  Text.of_uchars (List.map Uchar.of_char [ 'E'; 'R'; 'R'; 'O'; 'R' ])
+let error_type = Result.to_option (Text.decode "ERROR")
 
 let node_types_of names =
-  let rec go index found = function
-    | [] -> Ok (Array.of_list (List.rev (error_type :: found)))
-    | name :: rest -> (
-        match Text.decode name with
-        | Ok text -> go (index + 1) (text :: found) rest
-        | Error _ -> Error (Symbol_name index))
-  in
-  go 0 [] names
+  Array.of_list
+    (List.map (fun name -> Result.to_option (Text.decode name)) names
+    @ [ error_type ])
+
+let classify_failure = function
+  | Instance.Trap message -> `Trap message
+  | Instance.Stack_exhausted -> `Stopped Wasm_stack
+  | Instance.Stopped Instance.Fuel -> `Stopped Wasm_fuel
+  | Instance.Stopped Instance.Memory -> `Stopped Wasm_memory
+  | Instance.Stopped Instance.Table -> `Stopped Wasm_table
+  | Instance.Busy -> `Fault "WebAssembly store is busy"
+  | Instance.Fault message -> `Fault message
 
 let describe linked =
   let { store; core_instance = core; language } = linked in
@@ -341,62 +350,88 @@ let describe linked =
             | None ->
                 Error
                   (Wrong_symbols "the record of the names is not well formed")
-            | Some names ->
-                Result.map
-                  (fun node_types -> (abi, node_types))
-                  (node_types_of names)))
+            | Some names -> Ok (abi, node_types_of names)))
 
-let decide ?(limits = load_limits) core name bytes =
+(* @satisfies packs#validate-packs@r1
+   Grammar validation verifies that the bytes form a WebAssembly module
+   exporting a tree-sitter ABI 13 to 15 language for the grammar name, while
+   permitting non-UTF-8 symbol names to defer UTF-8 checking until capture. *)
+let decide ?(limits = Limits.load_default) core name bytes =
   let* compiled, information, exports = check_module core name bytes in
-  with_instance ~limits core compiled information exports name (fun linked ->
+  with_linked ~limits core compiled information exports name (fun linked ->
       match Result.bind linked describe with
-      | Error failure -> Error (Link_failed failure)
-      | Ok (Error invalid) -> Error invalid
+      | Error failure -> (
+          match classify_failure failure with
+          | `Trap message -> Error (Invalid (Trap message))
+          | `Stopped stop -> Error (Stopped stop)
+          | `Fault message -> Error (Engine_fault message))
+      | Ok (Error invalid) -> Error (Invalid invalid)
       | Ok (Ok (abi_version, node_types)) ->
           Ok { core; name; compiled; information; abi_version; node_types })
 
 let grammar_name grammar = grammar.name
 let abi_version grammar = grammar.abi_version
 let node_types grammar = Array.copy grammar.node_types
-
-let parse_tree grammar text bytes linked =
-  let { store; core_instance = core; language } = linked in
-  let* parser = call store core "sinter_parser" [ language ] in
-  let length = String.length bytes in
-  let* address = call store core "malloc" [ length ] in
-  let* () = Store.write store core ~memory:core_memory ~address bytes in
-  let* record = call store core "sinter_parse" [ parser; address; length ] in
-  if record = 0 then Ok (Error No_tree)
-  else
-    let* found =
-      read_record store core record ~length_of:(fun count -> 8 + (16 * count))
-    in
-    Ok
-      (match found with
-      | None ->
-          Error (Wrong_record "the record of the tree lies outside the memory")
-      | Some found -> (
-          match Parse_tree.decode ~node_types:grammar.node_types text found with
-          | Ok tree -> Ok tree
-          | Error _ ->
-              Error
-                (Wrong_record
-                   "the record is not a record of a parse tree of the text")))
-
+let raw_node_types grammar = grammar.node_types
 let too_long bytes = bytes > 0xFFFF_FFFF
 
-(* @satisfies packs#omit-nodes-of-unparsed-readings=v1
-   A parse that gives no parse tree, such as a text that is too long, a parse
-   with no tree, a record that is not a parse tree, a failure of the code, or
-   a stop at a limit of the program, gives an error and no parse tree, so the
-   reading gives no node. *)
-let parse ~limits grammar text =
-  let bytes, length = measured text in
-  if too_long length then Error Too_long
+let parse_tree_in_instance grammar indexed bytes linked =
+  let { store; core_instance = core; language } = linked in
+  let* parser = call store core "sinter_parser" [ language ] in
+  if parser = 0 then Ok (Error No_tree)
   else
-    let exports = Wasm_module.exports grammar.compiled in
-    with_instance ~limits grammar.core grammar.compiled grammar.information
-      exports grammar.name (fun linked ->
-        match Result.bind linked (parse_tree grammar text bytes) with
-        | Error failure -> Error (Failed failure)
-        | Ok result -> result)
+    let* address, length = write_guest store core bytes in
+    let* tree_ptr =
+      call store core "sinter_parse_tree" [ parser; address; length ]
+    in
+    if tree_ptr = 0 then Ok (Error No_tree)
+    else
+      let* idx_ptr =
+        call store core "sinter_tree_index" [ language; tree_ptr ]
+      in
+      let* record_ptr =
+        call store core "sinter_tree_index_record" [ idx_ptr ]
+      in
+      let* found =
+        read_record store core record_ptr ~length_of:(fun count ->
+            8 + (16 * count))
+      in
+      Ok
+        (match found with
+        | None ->
+            Error
+              (Wrong_record "the record of the tree lies outside the memory")
+        | Some found -> (
+            match
+              Parse_tree.decode ~node_types:grammar.node_types indexed found
+            with
+            | Ok tree -> Ok tree
+            | Error _ ->
+                Error
+                  (Wrong_record
+                     "the record is not a record of a parse tree of the text")))
+
+let parse_indexed ?limits grammar indexed =
+  let bytes = Parse_tree.parse_text (Text.Indexed.text indexed) in
+  let length = String.length bytes in
+  if too_long length then Error (Stopped Text_too_long)
+  else
+    let limits =
+      match limits with
+      | Some limits -> limits
+      | None -> Limits.parse_default ~byte_length:length
+    in
+    with_instance ~limits grammar (fun linked ->
+        match
+          Result.bind linked (parse_tree_in_instance grammar indexed bytes)
+        with
+        | Error failure -> (
+            match classify_failure failure with
+            | `Trap message -> Error (Parse_failed (Trap message))
+            | `Stopped stop -> Error (Stopped stop)
+            | `Fault message -> Error (Engine_fault message))
+        | Ok (Ok tree) -> Ok tree
+        | Ok (Error failure) -> Error (Parse_failed failure))
+
+let parse ?limits grammar text =
+  parse_indexed ?limits grammar (Text.Indexed.of_text text)

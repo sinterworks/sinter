@@ -4,7 +4,11 @@
 (library
  (name sinter_grammars)
  (public_name sinter.grammars)
- (libraries sinter_pack_descriptor sinter_text sinter_wasm_engine)
+ (libraries
+  sinter_ecma_pattern
+  sinter_pack_descriptor
+  sinter_text
+  sinter_wasm_engine)
  (private_modules core_bytes)
  (instrumentation
   (backend bisect_ppx))
