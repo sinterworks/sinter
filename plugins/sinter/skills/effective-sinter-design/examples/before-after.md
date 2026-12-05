@@ -1,9 +1,10 @@
 # Annotated before-and-after examples
 
 The examples below use two invented domains—a webhook delivery service and a
-structured audit-log envelope—to contrast weak and strong Sinter designs across
-a behavioral feature, a data format, `@example` blocks, and a test-vector
-schema.
+structured audit-log envelope with a higher-layer export—to contrast weak and
+strong Sinter designs across a behavioral feature, a data format, `@example`
+blocks, a test-vector schema, higher-layer preconditions, and exact algorithm
+branching.
 
 ---
 
@@ -343,3 +344,86 @@ Group `retry-schedule` in
   `#schedule-retry@r1`, `#retry-policy@r1`, and `#delivery-state@r1` so Sinter
   flags the sample when those items change while keeping sample edits out of
   the `@schema` hash.
+
+---
+
+## Example 4: Higher-layer schema preconditions, declarative definitions, and exact branching
+
+### Before (weak)
+
+```markdown
+### Export input
+
+@schema export-input@r1
+@cites {audit-log#{audit-envelope@r1}, rfc/3339}
+
+An export input holds `envelopes`, a list of byte sequences that are each a
+valid `audit-envelope` with no leading byte order mark, no duplicate JSON
+keys, and an RFC 3339 UTC timestamp with uppercase `Z`. The program may supply
+an optional `prefix` string; the program rejects any `prefix` containing a
+newline.
+
+### Escaped template
+
+@term escaped-template@r1
+
+The escaped template of a text *text* is the value that this algorithm
+returns:
+1. Let *out* be the empty text.
+2. For each scalar value *c* of *text*:
+   a. If *c* is `{`, append `{{` to *out*.
+   b. If *c* is `}`, append `}}` to *out*.
+   c. Otherwise, append *c* to *out*.
+3. Return *out*.
+```
+
+**Why this fails:**
+
+- `@schema export-input` duplicates byte-order-mark, duplicate-key, and
+  timestamp checks that `audit-log#audit-envelope@r1` already owns; the
+  `rfc/3339` pin exists only for the duplicated timestamp rule, so the pin goes
+  with that rule.
+- `@schema export-input` places a permission word (`may`) and program-action
+  clauses (`"The program may supply"`, `"the program rejects"`) inside a
+  declarative `@schema`.
+- `@term escaped-template` flattens a nested conditional into two sibling `If`
+  steps followed by one `Otherwise`. Because `Otherwise` pairs only with step
+  2b (*c* is `}`), an input `{` runs step 2a (appends `{{`) and then also
+  enters step 2c (appends `{`), producing `{{{` instead of `{{`.
+
+### After (strong)
+
+```markdown
+### Export input
+
+@schema export-input@r1
+@cites audit-log#{audit-envelope@r1}
+
+An export input holds `envelopes`, a list of byte sequences that are each a
+valid `audit-envelope`, and an optional `prefix` string that contains no LF
+(`U+000A`) or CR (`U+000D`).
+
+### Escaped template
+
+@term escaped-template@r1
+
+The escaped template of a text *text* is the value that this algorithm
+returns:
+1. Let *out* be the empty text.
+2. For each scalar value *c* of *text*:
+   a. If *c* is `{`, append `{{` to *out*.
+   b. Otherwise:
+      i. If *c* is `}`, append `}}` to *out*.
+      ii. Otherwise, append *c* to *out*.
+3. Return *out*.
+```
+
+**Why this works:**
+
+- `@schema export-input` relies on `audit-log#audit-envelope@r1` for lower-layer
+  validity, states only its own constraint (`prefix` has no line breaks), drops
+  the `rfc/3339` pin that existed only for the duplicated timestamp rule, and
+  uses purely declarative present tense.
+- `@term escaped-template` uses a singular noun-phrase name, initializes and
+  returns *out*, and nests `Otherwise` explicitly so `{` maps to `{{`, `}` maps
+  to `}}`, and every other scalar value appends once.

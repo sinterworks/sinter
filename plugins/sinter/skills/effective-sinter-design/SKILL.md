@@ -86,6 +86,11 @@ in final passes.
   parent declared item (`@design`, `@spec`, `@schema`, `@req`, `@atom`, or
   `@term`). For a `@spec` or `@design`, place `@example` blocks at the end of
   its introduction, before its first child item.
+- **Keep `@example` scenarios realizable and verified.** Every `@example`
+  scenario must represent a valid state that agrees with all cited designs, not
+  a hand-crafted partial state that omits fields or findings a cited design
+  requires. When a reference model or checker exists, run `@example` cases
+  against it alongside the test vectors.
 - **Track example dependencies accurately.** Sinter extracts and hashes each
   `@example` as its own anonymous, uncitable `example` object with a 1-based
   index attached to its parent item, outside the parent item's hashed text.
@@ -127,17 +132,28 @@ and Test vectors sections without `@spec`.
 | `@atom` | An observable outcome, state, result word, or finding class, plus the condition that produces it | Does a requirement oblige a program to emit this named outcome or classification? |
 | `@term` | A shared concept, grammar production, relation, or computed value | Do two or more normative items—or a citing design—depend on this exact meaning? |
 
-Apply the **single-use test** to `@term`: if only one requirement or schema
-uses a detail, keep that detail inside that item instead of declaring a
-separate `@term`. Likewise, group tightly paired behaviors—such as validating
-an input and returning its decoded value—into one `@req` unless callers
-genuinely implement them independently.
+Apply the **single-use test** to `@term` in both directions: if only one
+requirement or schema uses a detail, keep that detail inside that item instead
+of declaring a separate `@term`; as soon as a second normative item relies on a
+shared concept, record shape, or shorthand call notation, declare it as a
+`@term` and pin it in `@cites`. Likewise, group tightly paired behaviors—such
+as validating an input and returning its decoded value—into one `@req` unless
+callers genuinely implement them independently.
 
 **Write direct obligations and definitions:**
 
-- **Keep definitions declarative; put `must` and `may` in `@req`.** Write
-  `@term`, `@schema`, and `@atom` in declarative present tense. Place program
-  obligations (`must`) and optional permissions (`may`) only in `@req` items.
+- **Keep definitions declarative; put obligations and permission words in `@req`.**
+  Write `@term`, `@schema`, and `@atom` in declarative present tense. Keep
+  program obligations (`must`) and permission words (`may`, `permitted`,
+  `allowed to`) out of `@term`, `@schema`, and `@atom`, placing `must` and
+  `may` only in `@req` items. Also avoid capability words (such as `can`) and
+  program-action clauses (such as "the program supplies" or "the program
+  rejects") inside definitions.
+- **Separate preconditions from boundary validity.** When an operation receives
+  inputs whose validity a cited design already owns, state that valid
+  lower-layer input as the operation's precondition instead of repeating
+  lower-layer validity checks inside a higher-layer `@schema`. Put only the
+  current layer's own layout and intrinsic constraints inside its `@schema`.
 - **Assume ordinary engineering meaning.** Do not define ordinary verbs such as
   "return", "give", or "represent" for values.
 - **Use standard engineering vocabulary.** Use the standard technical words and
@@ -170,20 +186,30 @@ genuinely implement them independently.
   extra outputs.
 - **Match exactness to the boundary.** Write exact ABNF grammars, tables, or
   step-by-step algorithms where bytes, wire formats, hashes, or shared
-  identifiers must match across implementations. For behavioral features, state
-  the rule plainly and let test vectors settle fine combinations.
+  identifiers must match across implementations. In a step-by-step algorithm,
+  keep every `Otherwise` branch paired strictly with its matching `If` branch;
+  never flatten nested `If` / `Otherwise` branches into sibling `If` steps
+  followed by one `Otherwise`, because flattening silently changes branch
+  conditions. For behavioral features, state the rule plainly and let test
+  vectors settle fine combinations.
 - **Cite external standards only when they simplify.** When a published
-  standard fits cleanly, cite it, verify every cited section number against the
-  standard, and state only the project's narrowings or departures in a short
-  table or list. You may briefly note a simplified consequence of your narrowed
-  domain or clarify a known caveat in the cited standard so implementers avoid
-  real bugs, without restating the standard's ordinary rules. Skip any
-  secondary standard whose exceptions take more prose than stating the rules
-  directly against the primary standard.
+  standard fits cleanly, cite it, verify every cited section number, secondary
+  clause, character class (including letter casing such as lowercase vs.
+  uppercase hexadecimal digits), and escaping or encoding caveat directly
+  against the standard, and state only the project's narrowings or departures
+  in a short table or list. Never reuse a narrower lower-design token (such as
+  a lowercase-only hex production) where the cited standard expects a different
+  range or case, unless the design declares that narrowing. You may briefly
+  note a simplified consequence of your narrowed domain or clarify a known
+  caveat in the cited standard so implementers avoid real bugs, without
+  restating the standard's ordinary rules. Skip any secondary standard whose
+  exceptions take more prose than stating the rules directly against the
+  primary standard.
 - **Keep `@cites` accurate and acyclic.** Pin every normative item and standard
   that the item's own text depends on, form no pin cycles, never point at prose
-  or section numbers, and drop unused `@cites` pins so changes to unrelated
-  items do not trigger false review noise.
+  paragraphs, section numbers, or numbered steps or stages inside another item
+  (cite a declared item or extract a shared `@term` instead), and drop unused
+  `@cites` pins so changes to unrelated items do not trigger false review noise.
 
 ### 3. Test vectors (conformance arbiter)
 
@@ -196,9 +222,10 @@ vector file tests schemas and requirements declared in that `@spec`.
 
 - **Cover normal inputs and real edge cases thoroughly.** Every boundary value,
   error case, derivation rule, and non-obvious interaction that a real user or
-  implementation can hit belongs in the vector file. Supply raw inputs before
-  declared derivation rules rather than precomputed intermediate values that
-  leave the derivation untested.
+  implementation can hit belongs in the vector file. Supply realizable raw
+  inputs that obey cited designs (never hand-crafted partial states that omit
+  outputs or findings a cited design requires, and never precomputed
+  intermediate values that leave a declared derivation rule untested).
 - **Keep normative text and vectors aligned.** Normative items must agree with
   every vector and must cover the behaviors the vectors test, while leaving
   exhaustive enumeration of boundary combinations to the vectors.
@@ -217,8 +244,8 @@ See [references/syntax.md](./references/syntax.md) for Sinter core terms, tag
 syntax, revision and hashing rules, `@example` mechanics, brief-line
 conventions, item naming, partial-rewrite rules, and formatting conventions.
 See [examples/before-after.md](./examples/before-after.md) for annotated worked
-contrasts across a behavioral feature, a data format, and a vector-group
-schema.
+contrasts across a behavioral feature, a data format, a vector-group schema,
+and higher-layer preconditions with exact algorithm branching.
 
 ## Root impulses behind weak designs
 
@@ -256,10 +283,13 @@ Before handing a design to the human author or a reviewer, check these points:
 3. **Cooperative-engineer check:** Can you cut any clause, definition, unused
    `@cites` pin, or boilerplate paragraph without causing a cooperative
    engineer or future agent to misimplement the feature?
-4. **Vector and standard check:** Does every test vector agree with the
-   normative items, supply raw inputs for derivation rules, and settle the real
-   boundary cases that prose leaves concise? Does every section number of a
-   cited standard point to the right section?
+4. **Vector, example, and standard check:** Does every test vector and
+   `@example` scenario describe a realizable state that agrees with cited
+   designs, supply raw inputs for derivation rules, and match the normative
+   items (and reference model, when present)? Did you verify every cited
+   standard section number, secondary clause, character class and casing, and
+   escaping caveat directly against the standard, and trace every `If` /
+   `Otherwise` branch of any step-by-step algorithm?
 5. **Scope check:** Are project history, rejected alternatives, reasons for
    past rulings, internal process notes, references to citing (higher-layer)
    designs, mechanical dependency inventories, and any host-forbidden content
