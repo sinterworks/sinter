@@ -55,11 +55,34 @@ static value alloc_handle(struct custom_operations *operations, void *handle,
   return block;
 }
 
+static int copy_bytes(value bytes, uint8_t **owned, const uint8_t **source,
+                      size_t *length) {
+  size_t len = caml_string_length(bytes);
+  *length = len;
+  if (len == 0) {
+    *owned = NULL;
+    *source = empty_bytes;
+    return 1;
+  }
+  uint8_t *copy = malloc(len);
+  if (copy == NULL) {
+    *owned = NULL;
+    *source = empty_bytes;
+    return 0;
+  }
+  memcpy(copy, String_val(bytes), len);
+  *owned = copy;
+  *source = copy;
+  return 1;
+}
+
 #define HANDLE_OPERATIONS(kind, free_function)                                 \
   static void finalize_##kind(value v) {                                       \
     void *handle = Handle_val(v);                                              \
     Handle_val(v) = NULL;                                                      \
-    free_function(handle);                                                     \
+    if (handle != NULL) {                                                      \
+      free_function(handle);                                                   \
+    }                                                                          \
   }                                                                            \
   static struct custom_operations kind##_operations = {                        \
       "sinter.wasm_engine." #kind, finalize_##kind,                            \
@@ -94,13 +117,14 @@ static value result_error(value contents) {
 CAMLprim value sinter_wasm_engine_create_stub(value stack) {
   CAMLparam1(stack);
   CAMLlocal1(handle);
+  handle = alloc_handle(&engine_operations, NULL, 1 << 20);
   sinter_wasm_bytes message = {NULL, 0};
   sinter_wasm_engine *engine =
       sinter_wasm_engine_new((uint64_t)Long_val(stack), &message);
   if (engine == NULL) {
     CAMLreturn(result_error(take_text(message)));
   }
-  handle = alloc_handle(&engine_operations, engine, 1 << 20);
+  Handle_val(handle) = engine;
   CAMLreturn(result_ok(handle));
 }
 
@@ -109,17 +133,14 @@ CAMLprim value sinter_wasm_module_compile_stub(value engine, value bytes) {
   CAMLlocal1(handle);
   sinter_wasm_engine *engine_ptr = Engine_val(engine);
   size_t length = caml_string_length(bytes);
+  handle = alloc_handle(&module_operations, NULL, length);
   uint8_t *copy = NULL;
-  if (length > 0) {
-    copy = malloc(length);
-    if (copy == NULL) {
-      caml_raise_out_of_memory();
-    }
-    memcpy(copy, String_val(bytes), length);
+  const uint8_t *source = empty_bytes;
+  if (!copy_bytes(bytes, &copy, &source, &length)) {
+    caml_raise_out_of_memory();
   }
-  const uint8_t *source = length > 0 ? copy : empty_bytes;
   sinter_wasm_bytes message = {NULL, 0};
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   sinter_wasm_module *module =
       sinter_wasm_module_new(engine_ptr, source, length, &message);
   caml_leave_blocking_section();
@@ -127,7 +148,7 @@ CAMLprim value sinter_wasm_module_compile_stub(value engine, value bytes) {
   if (module == NULL) {
     CAMLreturn(result_error(take_text(message)));
   }
-  handle = alloc_handle(&module_operations, module, length);
+  Handle_val(handle) = module;
   CAMLreturn(result_ok(handle));
 }
 
@@ -226,14 +247,18 @@ struct box {
   atomic_int state;
 };
 
-#define Box_val(v) ((struct box *)Data_custom_val(v))
+#define Box_val(v) (*((struct box **)Data_custom_val(v)))
 
 static void finalize_box(value v) {
   struct box *box = Box_val(v);
-  if (box->handle != NULL) {
-    box->release(box->handle);
+  Box_val(v) = NULL;
+  if (box != NULL) {
+    if (box->handle != NULL) {
+      box->release(box->handle);
+    }
+    box->handle = NULL;
+    free(box);
   }
-  box->handle = NULL;
 }
 
 static struct custom_operations instance_operations = {
@@ -256,14 +281,21 @@ static void release_store(void *handle) {
   sinter_wasm_store_free((sinter_wasm_store *)handle);
 }
 
-static value alloc_box(struct custom_operations *operations, void *handle,
+static value alloc_box(struct custom_operations *operations,
                        void (*release)(void *)) {
-  value block =
-      caml_alloc_custom_mem(operations, sizeof(struct box), 1 << 20);
-  Box_val(block)->handle = handle;
-  Box_val(block)->release = release;
-  atomic_init(&Box_val(block)->state, 0);
-  return block;
+  CAMLparam0();
+  CAMLlocal1(block);
+  block = caml_alloc_custom_mem(operations, sizeof(struct box *), 1 << 20);
+  Box_val(block) = NULL;
+  struct box *box = malloc(sizeof(struct box));
+  if (box == NULL) {
+    caml_raise_out_of_memory();
+  }
+  box->handle = NULL;
+  box->release = release;
+  atomic_init(&box->state, 0);
+  Box_val(block) = box;
+  CAMLreturn(block);
 }
 
 static const value busy_failure = Val_int(1);
@@ -380,18 +412,19 @@ CAMLprim value sinter_wasm_instance_create_stub(value module, value fuel,
   CAMLparam4(module, fuel, memory, table);
   CAMLlocal1(handle);
   sinter_wasm_module *module_ptr = Module_val(module);
+  handle = alloc_box(&instance_operations, release_instance);
   sinter_wasm_limits limits;
   limits.fuel = (uint64_t)Long_val(fuel);
   limits.memory = (uint64_t)Long_val(memory);
   limits.table = (uint64_t)Long_val(table);
   int32_t code = SINTER_WASM_DONE;
   sinter_wasm_failure failure = {SINTER_WASM_FAILURE_FAULT, {NULL, 0}};
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   sinter_wasm_instance *instance =
       sinter_wasm_instance_new(module_ptr, limits, &code, &failure);
   caml_leave_blocking_section();
   if (instance != NULL) {
-    handle = alloc_box(&instance_operations, instance, release_instance);
+    Box_val(handle)->handle = instance;
     CAMLreturn(result_ok(handle));
   }
   if (code == SINTER_WASM_MISUSE) {
@@ -422,22 +455,18 @@ CAMLprim value sinter_wasm_instance_invoke_stub(value instance, value name,
     give_back(box);
     caml_raise_out_of_memory();
   }
-  size_t name_len = caml_string_length(name);
+  size_t name_len = 0;
   uint8_t *name_copy = NULL;
-  if (name_len > 0) {
-    name_copy = malloc(name_len);
-    if (name_copy == NULL) {
-      free(given);
-      give_back(box);
-      caml_raise_out_of_memory();
-    }
-    memcpy(name_copy, String_val(name), name_len);
+  const uint8_t *name_src = empty_bytes;
+  if (!copy_bytes(name, &name_copy, &name_src, &name_len)) {
+    free(given);
+    give_back(box);
+    caml_raise_out_of_memory();
   }
-  const uint8_t *name_src = name_len > 0 ? name_copy : empty_bytes;
   uint32_t kind = (uint32_t)Int_val(result_type);
   sinter_wasm_value number = {0, 0};
   sinter_wasm_failure failure = {SINTER_WASM_FAILURE_FAULT, {NULL, 0}};
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   int32_t code = sinter_wasm_instance_invoke(
       pointer, name_src, name_len, given, count, kind, &number, &failure);
   caml_leave_blocking_section();
@@ -601,17 +630,20 @@ CAMLprim value sinter_wasm_module_imports_stub(value module) {
 CAMLprim value sinter_wasm_store_create_stub(value engine, value fuel,
                                              value memory, value table) {
   CAMLparam4(engine, fuel, memory, table);
+  CAMLlocal1(handle);
+  sinter_wasm_engine *engine_ptr = Engine_val(engine);
+  handle = alloc_box(&store_operations, release_store);
   sinter_wasm_limits limits;
   limits.fuel = (uint64_t)Long_val(fuel);
   limits.memory = (uint64_t)Long_val(memory);
   limits.table = (uint64_t)Long_val(table);
   sinter_wasm_bytes message = {NULL, 0};
-  sinter_wasm_store *store =
-      sinter_wasm_store_new(Engine_val(engine), limits, &message);
+  sinter_wasm_store *store = sinter_wasm_store_new(engine_ptr, limits, &message);
   if (store == NULL) {
     raise_fault(message);
   }
-  CAMLreturn(alloc_box(&store_operations, store, release_store));
+  Box_val(handle)->handle = store;
+  CAMLreturn(handle);
 }
 
 CAMLprim value sinter_wasm_store_release_stub(value store) {
@@ -694,7 +726,7 @@ CAMLprim value sinter_wasm_store_instantiate_stub(value store, value module,
   }
   uint64_t index = 0;
   sinter_wasm_failure failure = {SINTER_WASM_FAILURE_FAULT, {NULL, 0}};
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   int32_t code = sinter_wasm_store_instantiate(pointer, module_ptr, imports,
                                                count, &index, &failure);
   caml_leave_blocking_section();
@@ -724,22 +756,18 @@ CAMLprim value sinter_wasm_store_invoke_stub(value store, value instance,
     give_back(box);
     caml_raise_out_of_memory();
   }
-  size_t name_len = caml_string_length(name);
+  size_t name_len = 0;
   uint8_t *name_copy = NULL;
-  if (name_len > 0) {
-    name_copy = malloc(name_len);
-    if (name_copy == NULL) {
-      free(given);
-      give_back(box);
-      caml_raise_out_of_memory();
-    }
-    memcpy(name_copy, String_val(name), name_len);
+  const uint8_t *name_src = empty_bytes;
+  if (!copy_bytes(name, &name_copy, &name_src, &name_len)) {
+    free(given);
+    give_back(box);
+    caml_raise_out_of_memory();
   }
-  const uint8_t *name_src = name_len > 0 ? name_copy : empty_bytes;
   uint32_t kind = (uint32_t)Int_val(result_type);
   sinter_wasm_value number = {0, 0};
   sinter_wasm_failure failure = {SINTER_WASM_FAILURE_FAULT, {NULL, 0}};
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   int32_t code = sinter_wasm_store_invoke(
       pointer, instance_index, name_src, name_len, given, count, kind, &number,
       &failure);

@@ -52,14 +52,6 @@ external release : t -> unit = "sinter_wasm_instance_release_stub"
    The runtime reports every fuel, memory, table, and call-stack limit stop as
    [Stopped] or [Stack_exhausted] separately from traps so callers can end the
    run at the limit. *)
-
-(* @satisfies packs#isolate-grammars@r1
-   Each instance runs in its own store with no imports, sharing no memory,
-   table, global, or fuel with any other instance. *)
-
-(* @satisfies packs#end-parses@r1
-   Every instance receives finite fuel, memory, and table limits so every
-   instantiation and invocation terminates. *)
 let create m { fuel; memory; table } = create_stub m fuel memory table
 
 let invoke instance name arguments result_type =

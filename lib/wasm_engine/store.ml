@@ -56,8 +56,8 @@ let create engine (limits : Instance.limits) =
 
 let index store instance =
   if instance.owner != store then
-    invalid_arg "Sinter_wasm_engine.Store: the instance is not of this store";
-  instance.index
+    invalid_arg "Sinter_wasm_engine.Store: the instance is not of this store"
+  else instance.index
 
 let source store = function
   | Export (instance, name) -> Source_export (index store instance, name)
@@ -76,8 +76,8 @@ let invoke store instance name arguments result_type =
 
 let grow part store instance name delta =
   let index = index store instance in
-  if delta < 0 then invalid_arg "Sinter_wasm_engine.Store: a negative growth";
-  grow_stub store index part name delta
+  if delta < 0 then invalid_arg "Sinter_wasm_engine.Store: a negative growth"
+  else grow_stub store index part name delta
 
 let grow_memory = grow 0
 let grow_table = grow 1

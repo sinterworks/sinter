@@ -53,15 +53,16 @@ let back_references ~depth bytes =
 let compile ?(depth = default_depth) ?(memory = default_compile_memory) source =
   check_count "depth" depth;
   if depth > most_depth then
-    invalid_arg "Sinter_ecma_pattern.Pattern: a depth of more than 200";
-  check_count "memory" memory;
-  let bytes = Text.encode source in
-  match back_references ~depth bytes with
-  | None -> Error Too_deep
-  | Some back_references -> (
-      match compile_stub bytes memory with
-      | Ok (code, size) -> Ok { code; size; back_references }
-      | Error _ as error -> error)
+    invalid_arg "Sinter_ecma_pattern.Pattern: a depth of more than 200"
+  else (
+    check_count "memory" memory;
+    let bytes = Text.encode source in
+    match back_references ~depth bytes with
+    | None -> Error Too_deep
+    | Some back_references -> (
+        match compile_stub bytes memory with
+        | Ok (code, size) -> Ok { code; size; back_references }
+        | Error _ as error -> error))
 
 let fold_uchars f bytes first =
   let length = String.length bytes in

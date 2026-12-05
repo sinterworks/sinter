@@ -120,7 +120,7 @@ CAMLprim value sinter_ecma_pattern_compile_stub(value source, value memory) {
   int size = 0;
   char base;
   context c = {(size_t)Long_val(memory), 0, 0, 0, 0, &base, 0};
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   uint8_t *compiled = lre_compile(&size, error, sizeof error, copy, length,
                                   LRE_FLAG_UNICODE, &c);
   caml_leave_blocking_section();
@@ -172,7 +172,7 @@ CAMLprim value sinter_ecma_pattern_test_stub(value code, value subject,
     }
     caml_raise_out_of_memory();
   }
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   int found = lre_exec(captures, compiled, copy, 0, (int)units, 1, &c);
   caml_leave_blocking_section();
   free(captures);
