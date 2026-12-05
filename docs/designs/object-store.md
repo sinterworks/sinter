@@ -226,24 +226,18 @@ holds:
   is a symbolic-link entry (mode `120000`) or a submodule entry (mode
   `160000`).
 
-The object store of `T` is **valid** when both of these conditions hold,
-and **invalid** otherwise:
+For a `commit` `c`, the object store of the `tree` `T` of `c` is
+**valid** when every `store-file` of `T` is a `valid-object-file` and
+the git tree object of `c` holds no disallowed git tree entry, and
+**invalid** otherwise. For any other `tree` `T` (such as the tree of a
+working tree, or a tree given as a map from valid paths to contents),
+the object store of `T` is **valid** when every `store-file` of `T` is a
+`valid-object-file`, and **invalid** otherwise.
 
-- every `store-file` of `T` is a `valid-object-file`; and
-- when the program reads `T` from a `commit` `c`, the git tree object
-  of `c` holds no disallowed git tree entry.
-
-Every requirement, atom, and term that refers to a `tree` `T` whose
-`tree-object-store` is valid (or invalid) evaluates validity together
-with the `commit` from which the program reads `T`. When the program
-does not read `T` from a `commit` (for example, a working tree or a tree
-given as a map from valid paths to contents), the commit condition does
-not apply, so the object store of `T` is valid when every `store-file`
-of `T` is a `valid-object-file`.
-
-When the object store of `T` is valid, the canonical `object`s that the
-object store holds are the canonical objects of its store files, each
-once, and no other object (an empty set when `T` has zero store files).
+When the object store of a `tree` `T` is valid, the canonical `object`s
+that the object store holds are the canonical objects of its store
+files, each once, and no other object (an empty set when `T` has zero
+store files).
 
 ### Validating object paths
 
@@ -299,8 +293,7 @@ When the `tree-object-store` of `T` is invalid, the object store of `T`
 is an invalid input (`reject-invalid-inputs`). The `report` of that
 input identifies at least one failing store path or disallowed git tree
 entry. That report states that a newer release is required when, and
-only when, the identified store file is a newer object file
-(`valid-object-file`).
+only when, it identifies a newer object file (`valid-object-file`).
 
 ### Test vectors
 
@@ -390,7 +383,7 @@ disallowed kind `example`
 
 @schema tree-store-vector@r1
 @cites {
-    conformance#conforming-program@r1,
+    conformance#{conforming-program@r1, report@r1},
     files#path@r1,
     text#{
         byte-sequence@r1, valid-utf-8@r1, utf-8-text@r1,
@@ -423,13 +416,14 @@ follows `vector-meaning`.
 Each `input`, `values`, and `values.failing[]` object holds only the
 members listed for it in this table. Each `{"hex": <hex-text>}` object
 holds only `hex`, used only for a byte sequence that is not
-`valid-utf-8`. The file map `input.files` carries no commit entries, so
-the commit condition of `tree-object-store` does not apply. When
-`result` is `"failed"`, a `conforming-program` under
-`give-store-objects` ends the run, returns no canonical object, writes
-nothing durable, and returns a conformance report naming at least one
-entry in `values.failing`, stating that a newer release is required
-when, and only when, that entry has `newer-form` equal to `true`.
+`valid-utf-8`. The file map `input.files` is not the tree of a commit,
+so its object store is judged by its store files alone
+(`tree-object-store`). When `result` is `"failed"`, a
+`conforming-program` under `give-store-objects` ends the run, returns no
+canonical object, writes nothing durable, and returns a `report` naming
+at least one entry in
+`values.failing`, stating that a newer release is required when, and
+only when, that report names an entry with `newer-form` equal to `true`.
 
 @example Sample lines testing
 [give-store-objects](sinter:#give-store-objects@r1) on an `"approval"`
@@ -446,7 +440,7 @@ carrying `agent` and on a newer-form store file
 
 @schema store-entry-vector@r1
 @cites {
-    conformance#conforming-program@r1,
+    conformance#{conforming-program@r1, report@r1},
     changes#{commit@r1, commit-file@r1, repository-read@r1},
     data-forms#{
         json-value@r1, vector-line@r1, group-schema@r1,
@@ -474,13 +468,11 @@ follows `vector-meaning`.
 Each `json-value` object in `input`, `values`, and `values.failing[]`
 holds only the members listed for it in this table. Every regular-file
 entry inside `.sinter/objects/` in a vector of this group represents a
-valid object file so that only the commit git-tree-entry rule of
-`tree-object-store` decides the outcome. When a `conforming-program`
-reads that commit in a `repository-read` under `give-store-objects`,
-`result` is `"failed"` when the commit holds any disallowed git tree
-entry; the program ends the run, returns no canonical object, writes
-nothing durable, and returns a conformance report identifying at least
-one entry in `values.failing`.
+valid object file. When a `conforming-program` reads that commit in a
+`repository-read` under `give-store-objects`, `result` is `"failed"`
+when the commit holds any disallowed git tree entry; the program ends
+the run, returns no canonical object, writes nothing durable, and
+returns a `report` identifying at least one entry in `values.failing`.
 
 @example Sample lines testing
 [give-store-objects](sinter:#give-store-objects@r1) and
@@ -590,11 +582,10 @@ at `p` and a counting void (`object-withdrawal`) in `H` names the
 its `withdraws` edge.
 
 Each finding has tree `H`, finding class `altered-store-file`, subject
-(`finding-subject`) equal to the `path-finding-subject` of `p`,
-`location` equal to `p` alone (with no span) in `H` when `H` holds a
-file at `p` and none when `H` holds no file at `p`, no `mark`, is not
-ackable (`ackable-finding`), a `message` stating what is wrong, and any
-`related-message` values that the program returns (`finding-part`).
+(`finding-subject`) equal to the `path-finding-subject` of `p`, no
+`location`, no `mark`, is not ackable (`ackable-finding`), a `message`
+stating what is wrong, and any `related-message` values that the program
+returns (`finding-part`).
 
 #### Withdrawn-store-file finding
 
@@ -795,10 +786,11 @@ with no list of persons bound.
 Each `input`, `values`, `values.findings[]`, and
 `values.findings[].location` object holds only the members listed for it
 in this table, and each `{"hex": <hex-text>}` object holds only `hex`.
-The file maps `B` and `H` carry no commit entries, so the commit
-condition of `tree-object-store` does not apply. When `input.base` is present, a `conforming-program` running any of the three
-checks of `give-store-check-findings` on `(B, H)` (with `T` equal to
-`H` for **Void acceptance**) returns each finding of that check in
+The file maps `B` and `H` are not trees of commits, so their object
+stores are judged by their store files alone (`tree-object-store`). When
+`input.base` is present, a `conforming-program` running any of the three
+checks of `give-store-check-findings` on `(B, H)` (with `T` equal to `H`
+for **Void acceptance**) returns each finding of that check in
 `values.findings` once (each with no mark and not ackable under
 `finding-part`), and no other finding of that check. When `input.base`
 is absent, a `conforming-program` running single-tree **Void
@@ -926,12 +918,13 @@ invalid, when a conforming program attempts to write a canonical
 `object` `O` (of an object kind that `ontology#object-kind` marks as
 allowed in `.sinter/objects/`) to the object store of that working tree,
 let `D` be the directory named by path segment 3 of the `object-path` of
-`O` (`path`, `path-resolution`). A report that the program could not
-write `O` can take any form that identifies that fact (such as a text, a
-structured output, an exit status, or an error value); one report can
-cover several objects, and a program that ends the run at the first
-blocked object meets this requirement. The program must satisfy these
-three conditions in the `directory-tree` of that working tree:
+`O` (`path`, `path-resolution`). The program may give a **write-failure
+notice** for `O` in any form that identifies that the program could not
+write `O`, and may identify several objects in one write-failure notice.
+A conforming program may end the run at the first object that it could
+not write. The program must satisfy these three conditions in the
+`directory-tree` of that working
+tree:
 
 1. **Writing a new file:** When none of `.sinter`, `.sinter/objects`,
    and `D` is a regular file, a symbolic link, or a file of another kind
@@ -945,20 +938,20 @@ three conditions in the `directory-tree` of that working tree:
    (`input`) refuses that write or does not complete it (for example,
    for a missing write permission, a read-only file system, a full disk,
    or an I/O error), the program must write no file for `O` and must
-   report that it could not write `O`.
+   return a write-failure notice for `O`.
 2. **Existing equal file:** When `.sinter`, `.sinter/objects`, and `D`
    are directories, and a regular file already stands at the object path
    of `O` whose content `byte-sequence` equals the
    `canonical-byte-sequence` of `O`, the program must leave that regular
-   file unchanged and must not report that it could not write `O`.
+   file unchanged and must return no write-failure notice for `O`.
 3. **Blocking path:** When `.sinter`, `.sinter/objects`, or `D` is a
    regular file, a symbolic link, or a file of another kind, or when
    `.sinter`, `.sinter/objects`, and `D` are directories and either a
    regular file whose content differs from the `canonical-byte-sequence`
    of `O` or a symbolic link, a directory, or a file of another kind
    stands at the object path of `O`, the program must change nothing at
-   that blocking path, must write no file for `O`, and must report that
-   it could not write `O`.
+   that blocking path, must write no file for `O`, and must return a
+   write-failure notice for `O`.
 
 ### Writing only accepted records
 
@@ -987,7 +980,7 @@ all three of these conditions hold:
   narrowing of `rfc/3339`, the `date-time` rule and calendar
   restrictions (`rfc/3339#section-5.6` and `rfc/3339#section-5.7`) with
   uppercase `T`, time offset `Z`, no fraction of a second, and seconds
-  from `00` to `59` (no leap second `60`, such as
+  from `00` to `59`, with no leap second `60` (such as
   `2026-10-31T14:05:09Z`);
 - when that statement is not a `void-statement`, that statement is
   accepted (`accepted-record`) in the tree that results from the write
@@ -996,13 +989,14 @@ all three of these conditions hold:
   content ID `w` (`content-id`), let `p` be the `object-path` formed
   from the 32 hex digits of `w`: before the write, and without following
   any symbolic link (`file-kind`), either a `valid-object-file` whose
-  canonical object `X` has `content-id` equal to `w` stands at `p` in
-  that tree, or no directory entry stands at `p` and no ancestor of `p`
-  is a file other than a directory and the base tree under
-  `base-comparison` holds such a `valid-object-file` at `p`; and when
-  `X` is an `"approval"`, a `"decline"`, or an extension record with `v`
-  equal to `1`, the `"void"` object's set of `revises` edges equals
-  `X`'s set of `revises` edges (`accepted-record`).
+  canonical object has `content-id` equal to `w` stands at `p` in that
+  tree, or no directory entry stands at `p` and no ancestor of `p` is a
+  file other than a directory and the base tree under `base-comparison`
+  holds such a `valid-object-file` at `p`; let `X` be the canonical
+  object of that valid object file, and when `X` is an `"approval"`, a
+  `"decline"`, or an extension record with `v` equal to `1`, the
+  `"void"` object's set of `revises` edges equals `X`'s set of `revises`
+  edges (`accepted-record`).
 
 ### Writing no core statements in agent executions
 

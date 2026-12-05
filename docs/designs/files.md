@@ -29,16 +29,16 @@ tree as a sequence of path segments joined by `/`.
 @term path@r1
 @cites text#{character@r1, text@r1, production@r1}
 
+A **valid path** is a `text` that matches the `production` `path` and
+that neither starts nor ends with a space (U+0020) or a horizontal tab
+(U+0009):
+
 ```
 path          = path-segment *( "/" path-segment )
 path-segment  = *"." non-dot *name-char / 3*"."
 name-char     = %x1-9 / %xB-2E / %x30-D7FF / %xE000-10FFFF
 non-dot       = %x1-9 / %xB-2D / %x30-D7FF / %xE000-10FFFF
 ```
-
-A **valid path** is a `text` that matches the `production` `path` and
-that neither starts nor ends with a space (U+0020) or a horizontal tab
-(U+0009).
 
 A valid path consists of a sequence of **path segments**: the `text`
 values that its `path-segment` elements match, in order. Each path
@@ -599,11 +599,12 @@ In case 1, the directory entries of directory `k` are a part that the
 directory tree lacks for the program (`input`). In case 6, when the
 program lacks read permission for the regular file, the content of that
 regular file is a part that the directory tree lacks for the program
-(`input`). In addition, whenever a part of the directory tree that the
-result needs—such as the directory entries of a directory, the file type
-of a file, or the content of a regular file—is a part that the directory
-tree lacks (`input`), the result is `"cannot read"`. A valid directory
-tree can lack any such part.
+(`input`). In addition, the result is `"cannot read"` whenever one of
+these parts is a part that the directory tree lacks (`input`): for each
+directory `k` that the evaluation reaches, whether directory `k` holds a
+directory entry for path segment `k`; the file type of the file that
+path segment `k` names; and the content of the regular file that the
+last path segment names.
 
 A bound on the length of a whole POSIX.1-2024 pathname or on the size of
 a file is a resource limit, not a missing part. By contrast, a system or
@@ -647,9 +648,9 @@ type, plus the type-specific member listed for that type:
 | `"symbolic link"` | `reference` (byte payload) | Non-empty and holds no `0x00`; resolves as in POSIX.1-2024 pathname resolution relative to the directory that holds the symbolic link. |
 | `"FIFO special file"` | none | Represents a POSIX.1-2024 FIFO special file (a file of another kind). |
 
-A file object can also hold up to three optional JSON boolean members,
-each present only when its value differs from its default (when absent,
-the default applies):
+A file object holds at most three optional JSON boolean members, each
+present only when its value differs from its default (when absent, the
+default applies):
 
 | member | default | allowed `type` values | meaning |
 |---|---|---|---|

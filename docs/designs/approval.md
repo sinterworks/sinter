@@ -269,7 +269,7 @@ a conforming program returns whether `E` is accepted in `T`
     },
     object-store#{tree-object-store@r1, write-object-files@r1},
     dataflow#{
-        node-name@r1, reserved-sink-name@r1, store-write-intent@r1,
+        reserved-sink-name@r1, store-write-intent@r1,
         evaluate-store-write-sink@r1,
     },
     #{persons@r1, judgment-acceptance-rule@r1, latest-judgment@r1},
@@ -300,16 +300,12 @@ of `S` in `T`, all of these rules apply:
 - Before the `person` whose decision `E` records confirms that decision,
   the program must show that person each exact `"approval"` or
   `"decline"` judgment that a `revises` edge of `E` names.
-- When a conforming program writes `E` through the `store-write` sink
-  (`reserved-sink-name`, `evaluate-store-write-sink`), the node whose
-  name is a core node name (`node-name`) that produces the
-  `"object-write"` `store-write-intent` for `E` must emit that intent
-  only when `judgment-acceptance-rule` holds for `E` in `T` under
-  `persons`.
-- When that `"object-write"` intent is for a statement `E` that carries
-  one or more `revises` edges, that intent must carry one `confirm`
-  display item for each judgment that a `revises` edge of `E` names,
-  holding the `canonical-form` of that judgment.
+- When the program writes `E` through the `store-write` sink
+  (`reserved-sink-name`, `evaluate-store-write-sink`) and `E` carries
+  one or more `revises` edges, the program must give the
+  `"object-write"` `store-write-intent` for `E` one `confirm` display
+  item for each judgment that a `revises` edge of `E` names, holding the
+  `canonical-form` of that judgment.
 - The program must write `E` as a store object file in
   `.sinter/objects/` of `T` under `write-object-files`.
 
@@ -381,10 +377,11 @@ uses `needs`, and neither group uses `result`.
 
 `acceptance-vector` is a `group-schema` for group `acceptance` and tests
 `give-judgment-acceptance`. Each line is a `vector-line` whose meaning
-follows `vector-meaning`. Each vector represents a `tree` checked with
-no base tree holding the listed statements as `valid-object-file`s (with
-no duplicate canonical `object` across `input.judgments` and
-`input.voids`), together with the optional `parameter` `persons`.
+follows `vector-meaning`. Each vector represents a `tree`, checked with
+no base tree, whose object store holds the listed statements as
+`valid-object-file`s (with no duplicate canonical `object` across
+`input.judgments` and `input.voids`), together with the optional
+`parameter` `persons`.
 
 | field | type | meaning |
 |---|---|---|

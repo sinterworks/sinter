@@ -348,6 +348,7 @@ member `id` and no final line feed.
 
 @term content-id@r1
 @cites {
+    data-forms#canonical-byte-sequence@r1,
     text#slice@r1,
     identifiers#content-id@r1,
     #{object@r1, object-kind@r1, content-hash@r1},
@@ -1542,7 +1543,8 @@ inputs that meet both of these conditions:
 
 Other than through the `content-id` of the record that holds it, no
 value of any of these `record` members affects a state that a conforming
-program returns or a core finding (`finding-class`):
+program returns, or whether a conforming program returns a core finding
+(`finding-class`) for a condition at a part of a repository:
 
 - `ts` on any record;
 - `subject` on an `"approval"` or `"decline"` `judgment`;

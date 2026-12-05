@@ -79,8 +79,15 @@ attached directly to the header tag block:
 ## Normative tag blocks
 
 Every normative declaration carries an explicit revision label (such as `@r1`).
-Keep `@term`, `@schema`, and `@atom` definitions in declarative present tense,
-and reserve `must` and `may` for `@req` items.
+Write `@term`, `@schema`, and `@atom` definitions in declarative present tense.
+Keep program obligations (`must`) and permission words (`may`, `permitted`,
+`allowed to`) out of `@term`, `@schema`, and `@atom`, placing `must` and `may`
+only in `@req` items. Also avoid capability words (such as `can`) and
+program-action clauses (such as "the program supplies" or "the program
+rejects") inside definitions. When a step-by-step algorithm uses `If` and
+`Otherwise`, keep each `Otherwise` paired strictly with its matching `If`
+branch at the same nesting level rather than flattening nested branches into
+sibling `If` steps followed by one `Otherwise`.
 
 | tag | purpose | naming convention |
 |---|---|---|
@@ -147,8 +154,10 @@ and `estimate-retry-window`) is `min(base-delay * 2^(n - 1), max-delay)`.
 - **External standards:** write `<namespace>/<id>` (such as `rfc/8259`,
   `rfc/9110`, `commonmark/0.31.2`, `iso/8601`) in `@cites` and in inline links
   (`[RFC 8259](sinter:rfc/8259)`). Allowed external namespaces are declared in
-  the project's Sinter configuration. Always verify that every cited section
-  number points to the right section of the standard.
+  the project's Sinter configuration. Verify every cited section number,
+  secondary clause, character class or letter casing (for example, lowercase
+  vs. uppercase hexadecimal digits), and escaping or encoding caveat directly
+  against the standard.
 - **Optional kind prefix:** any target may carry a kind word with `:` (such as
   `req:other#c@r2` in `@cites` or `[label](sinter:req:other#c@r2)`).
 - **Mixed targets:** join mixed targets in one `@cites` tag per item:
@@ -168,8 +177,11 @@ and `estimate-retry-window`) is `min(base-delay * 2^(n - 1), max-delay)`.
 ```
 
 - **Accuracy and acyclicity:** list an item or standard in `@cites` only when
-  the tagged item's own normative text depends on that target. Remove unused
-  pins, form no pin cycles, and never point at prose or section numbers.
+  the tagged item's own normative text depends on that target. Promote any
+  concept, record shape, or shorthand call notation relied on by two or more
+  items to a declared `@term` and pin it. Remove unused pins, form no pin
+  cycles, and never point at prose paragraphs, section numbers, or numbered
+  steps or stages inside another item.
 
 ## Test-vector files and vector-group schemas
 

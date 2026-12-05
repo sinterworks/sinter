@@ -2,67 +2,58 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Write all JSON with one printer of our own and read JSON with yojson
-@decision json-handling v4
+@decision json-handling v5
 @cites related-places
-Sinter writes all its JSON with one printer of its own that enforces the canonical form, the JSON Lines records through a typed layer over it, and reads JSON with the `yojson` library.
+@cites canonical-objects
+@cites layered-designs
+@cites text-as-written
+Sinter writes all JSON through one canonical printer of its own over nested JSON values (strings, integers in the safe range, booleans, arrays, and objects, with no floats and no nulls), and reads JSON with the `yojson` library.
 
 ## Context
 
-`spec/jsonl.md` section 2 fixes the canonical form of every line
-Sinter emits: keys sorted by UTF-16 code units, RFC 8785 escaping, no
-insignificant whitespace, and only five value shapes: a string, an
-integer in a fixed range, a boolean, a flat array of those, and an
-array of flat objects whose values are strings, integers, or
-booleans.
-Conformance fixtures compare output byte for byte, so a single
-deviation is a failed fixture. JSON libraries produce valid JSON, but
-none of the OCaml libraries promises this canonical form. Sinter also
-reads JSON: the serve mode takes requests as JSON lines. SARIF output
-nests objects and arrays six levels deep and more, and the request to
-a runner adapter must be nested JSON in the canonical form of RFC
-8785 (`spec/packs.md`).
+Under `layered-designs` (`docs/designs/data-forms.md`, `ontology.md`,
+`dataflow.md`, and `interchange.md`), canonical objects
+(`canonical-objects`), `.sinter/objects/` records, nested finding
+locations, marks, and related places (`related-places`), Interchange
+JSON Lines streams, and SARIF 2.1.0 logs all use nested canonical JSON
+objects in the canonical form of RFC 8785. Conformance vectors compare
+canonical output byte for byte, and no off-the-shelf OCaml JSON library
+guarantees this canonical form.
 
 ## Decision
 
-- One printer in `sinter.core` writes all of Sinter's JSON. It prints
-  nested objects and arrays, strings, integers, booleans, and null,
-  in the canonical form of RFC 8785: it sorts the keys of each object
-  by UTF-16 code units, escapes as RFC 8785 requires, and refuses a
-  repeated key, an integer outside the allowed range, and a string
-  that is not UTF-8. It prints no float; a float waits for a use that
-  needs one.
-- `lib/jsonl.ml` is a typed layer over the printer. Its types admit
-  only the five value shapes of `spec/jsonl.md`, so a float and a null
-  cannot be expressed in a record, and an object can appear only as
-  an element of an array, with no array or object inside it. Every
-  command that emits facts goes through it.
-- SARIF output and other nested JSON use the printer directly.
+- One printer in `sinter.core` writes all of Sinter's JSON: canonical
+  objects (`canonical-objects`), `.sinter/objects/` files, dataflow
+  records, Interchange JSON Lines streams, and SARIF 2.1.0 logs
+  (`docs/designs/interchange.md`). The printer accepts nested
+  `data-forms#json-value` values (defined in
+  `docs/designs/data-forms.md`, with no float and no `null`), sorts
+  keys by UTF-16 code units, escapes strings as RFC 8785 requires, and
+  refuses any repeated key, out-of-range integer, or non-UTF-8 string.
 - `yojson` (BSD-3-Clause) reads JSON. It never writes Sinter's output.
-- Sinter does not normalize Unicode in the strings it writes. The
-  record `text-as-written` gives the reasons.
+- Sinter writes every string as the source file holds it, with no
+  Unicode normalization (`text-as-written`).
 
 ## Alternatives considered
 
 - **`yojson` for writing as well** — rejected. It does not sort keys
-  or escape as RFC 8785 requires, so the output would need a second
-  pass to become canonical, nothing in its types stops a float or a
-  null from reaching the output, and it writes a string that is not
-  UTF-8 as it is.
-- **`Jsonl` grows nested objects and arrays** — rejected. The records
-  of `spec/jsonl.md` would lose the guarantee that their types give.
-- **A second writer for nested JSON, which shares the escaping and the
-  key sort with `Jsonl`** — rejected. One printer with a typed layer
-  for the records gives the same guarantee with one copy of the
+  or escape as RFC 8785 requires, nothing in its types stops a float or
+  a `null` from reaching the output, and it writes non-UTF-8 strings as
+  they arrive.
+- **Limit Interchange JSON Lines records to flat values** — rejected.
+  Canonical object envelopes, `.sinter/objects/` extension records, and
+  nested `dataflow` finding locations require general nested
+  `json-value` objects while keeping RFC 8785 canonical byte equality.
+- **Separate printers for JSON Lines and SARIF** — rejected. One
+  canonical printer serves every JSON output with one copy of the
   canonical form.
-- **A printer for SARIF only, written by hand** — rejected. Nothing
-  else could use it, and each new SARIF object needs more code.
 
 ## Consequences
 
-One printer owns the canonical form, and its tests cover the cases
-where UTF-16 order and UTF-8 byte order disagree. A record that breaks
-the schema fails at construction, not in a fixture. The output of
-`Jsonl` does not change by a byte when it moves onto the printer. A
-float needs a change of the printer and of this record. Every JSON
-reader in Sinter depends on `yojson`, which `dune-project`, the lock
-file, and `THIRD_PARTY.md` declare.
+One printer owns canonical JSON formatting across canonical objects,
+`.sinter/objects/`, dataflow streams, Interchange JSON Lines, and SARIF
+2.1.0. Tests cover UTF-16 key ordering where UTF-16 order and UTF-8
+byte order disagree. Adding floats or `null` later requires updating
+the printer and this record. Every JSON reader in Sinter depends on
+`yojson`, which `dune-project`, the lock file, and `THIRD_PARTY.md`
+declare.

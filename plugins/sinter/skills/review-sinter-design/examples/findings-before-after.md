@@ -1,9 +1,10 @@
 # Worked critique examples: unreasonable vs. grounded findings
 
 The examples below use two invented domains—a webhook delivery service and a
-structured audit-log envelope—to contrast weak and grounded critique across
-restraint against contrived objections, behavioral defect detection, and quiet
-structural hygiene.
+structured audit-log envelope with a higher-layer export—to contrast weak and
+grounded critique across restraint against contrived objections, behavioral
+defect detection, quiet structural hygiene, higher-layer preconditions, and
+exact algorithm branching.
 
 ---
 
@@ -235,9 +236,9 @@ Vector line 9 in `audit-log-vectors.jsonl`:
 >   `audit-envelope` (supported by vector line 9 and its note), or file Class
 >   `O` if fractional seconds remain unruled.
 >
-> **C-1 (`audit-envelope`, `required keys` row):**
+> **B-1 (`audit-envelope`, `required keys` row):**
 > - **Quoted text:** "Unknown top-level keys are rejected."
-> - **Defect:** Passive operational wording inside a declarative `@schema`.
+> - **Defect:** Program-action wording inside a declarative `@schema`.
 > - **Simplest fix:** Write "No top-level keys other than `ts`, `actor`, and
 >   `action`."
 
@@ -404,3 +405,93 @@ A delivery is in state `retry`, `exhausted`, or `failed`.
 > - **Defect:** The `@example` block merely repeats the obvious one-line
 >   definition and adds noise for human readers.
 > - **Simplest fix:** Delete this `@example` block.
+
+---
+
+## Case 7: Catching flattened algorithm branches, unrealizable `@example` states, and duplicated schema checks
+
+Suppose a higher-layer export design adds an export-input schema and a
+brace-escaping algorithm:
+
+```markdown
+### Export input
+
+@schema export-input@r1
+@cites {audit-log#{audit-envelope@r1}, rfc/3339}
+
+An export input holds `envelopes`, a list of byte sequences that are each a
+valid `audit-envelope` with no leading byte order mark, no duplicate JSON
+keys, and an RFC 3339 UTC timestamp ending in `Z`, and an optional `prefix`
+string. The program is permitted to omit `prefix`.
+
+@example An export input containing one `audit-envelope`
+(`{"action":"login","actor":"ada","ts":"2026-05-01T12:00:00+00:00"}`,
+[audit-envelope](sinter:audit-log#audit-envelope@r1)) is a valid export input.
+
+### Escaped template
+
+@term escaped-template@r1
+
+The escaped template of a text *text* is the value that this algorithm
+returns:
+1. Let *out* be the empty text.
+2. For each scalar value *c* of *text*:
+   a. If *c* is `{`, append `{{` to *out*.
+   b. If *c* is `}`, append `}}` to *out*.
+   c. Otherwise, append *c* to *out*.
+3. Return *out*.
+```
+
+### Weak critique (rubber-stamping — do not write this)
+
+> The polish pass made `escaped-template` shorter and the vector suite still
+> passes. `export-input` spells out the timestamp rule clearly. No Class `A`
+> findings.
+
+**Why this critique fails:**
+
+- It skipped tracing the edited `If` / `Otherwise` steps directly and trusted
+  an earlier vector pass. Step 2c now fires on `{`, corrupting output to `{{{`.
+- It missed a permission word (`is permitted to`) inside `@schema`, an
+  unrealizable `@example` that uses a numeric offset (`+00:00`) forbidden by
+  `audit-envelope`, and duplicated lower-layer checks inside `export-input`.
+
+### Grounded critique (right approach)
+
+> **A-1 (`escaped-template`, steps 2a–2c):**
+> - **Quoted text:**
+>   ``a. If *c* is `{`, append `{{` to *out*.``
+>   ``b. If *c* is `}`, append `}}` to *out*.``
+>   ``c. Otherwise, append *c* to *out*.``
+> - **Defect:** Wrong output on real input `"{"`. Step 2c (`Otherwise`) pairs
+>   only with step 2b (*c* is `}`), so input `"{"` executes step 2a (appending
+>   `{{`) and then executes step 2c (appending `{`), producing `"{{{"` instead
+>   of `"{{"`.
+> - **Simplest fix:** Nest steps 2b and 2c under an explicit `Otherwise:`
+>   branch of step 2a (``a. If *c* is `{`, append `{{` to *out*. b. Otherwise:
+>   i. If *c* is `}`, append `}}` to *out*. ii. Otherwise, append *c* to
+>   *out*.``). If no vector in the vector file holds `{`, also file Class `B`
+>   proposing a vector whose input is `"a{b}c"` and whose expected value is
+>   `"a{{b}}c"`.
+>
+> **A-2 (`export-input`, sentence 2):**
+> - **Quoted text:** ``The program is permitted to omit `prefix`.``
+> - **Defect:** Permission word (`is permitted to`) placed inside a declarative
+>   `@schema` item.
+> - **Simplest fix:** Delete sentence 2 (`"an optional prefix string"` in
+>   sentence 1 already states optionality declaratively).
+>
+> **A-3 (`export-input`, `@example`):**
+> - **Quoted text:** ``(`{"action":"login","actor":"ada","ts":"2026-05-01T12:00:00+00:00"}`,``
+> - **Defect:** Unrealizable `@example` state under `audit-log#audit-envelope@r1`,
+>   which requires a `Z` offset and forbids numeric offsets such as `+00:00`.
+> - **Simplest fix:** Change the example timestamp to `"2026-05-01T12:00:00Z"`.
+>
+> **B-1 (`export-input`, sentence 1 and `@cites`):**
+> - **Quoted text:** ``a valid `audit-envelope` with no leading byte order mark, no duplicate JSON keys, and an RFC 3339 UTC timestamp ending in `Z` ``
+> - **Defect:** Duplicates lower-layer validity rules already owned by
+>   `audit-log#audit-envelope@r1`; the `rfc/3339` pin exists only for the
+>   duplicated timestamp rule, so the pin goes with that rule.
+> - **Simplest fix:** Rely on `audit-log#audit-envelope@r1` as a precondition
+>   (`"a list of byte sequences that are each a valid audit-envelope"`) and
+>   remove `rfc/3339` from `@cites`.
