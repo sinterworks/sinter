@@ -95,12 +95,12 @@ val group :
   group_test
 (** [group set ~name ~form give] is the test of the group [name] of [set]. The
     test fails when a vector of the group has a form other than the form pin
-    [form], when the group holds no vector, or when, for one or more vectors,
-    [give] gives a result other than the member [result] of the vector, values
-    that are not the JSON value of the member [values], or raises. A member that
-    the vector line lacks is left out of the comparison. The message names each
-    such vector by the number of its line, what it holds, and what [give] gave.
-*)
+    [form], when a vector of the group has needs, when the group holds no
+    vector, or when, for one or more vectors, [give] gives a result other than
+    the member [result] of the vector, values that are not the JSON value of the
+    member [values], or raises. A member that the vector line lacks is left out
+    of the comparison. The message names each such vector by the number of its
+    line, what it holds, and what [give] gave. *)
 
 val tests : string -> group_test list -> unit Alcotest.test_case list
 (** [tests design groups] is one test case for each of [groups]. *)

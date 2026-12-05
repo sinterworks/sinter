@@ -598,6 +598,9 @@ let error_precedence_and_edge_cases () =
   check_line_error "unknown member before form"
     (Test_vector_set.Not_vector_object 1)
     "{\"a\":1,\"form\":\"#a@v1\",\"group\":\"a\",\"input\":1,\"result\":\"valid\"}\n";
+  check_line_error "needs that are an integer"
+    (Test_vector_set.Not_vector_object 1)
+    "{\"form\":\"#a@v1\",\"group\":\"a\",\"input\":1,\"needs\":1,\"result\":\"valid\"}\n";
   check_line_error "unknown member between group and input"
     (Test_vector_set.Not_vector_object 1)
     "{\"form\":\"#a@v1\",\"group\":\"a\",\"h\":1,\"input\":1,\"result\":\"valid\"}\n";

@@ -20,7 +20,8 @@ let date_is_valid (date : Types.date) =
 
 (* @satisfies data-forms#read-toml@r1
    An hour above 23 or a minute above 59 is a value error, and the second 60
-   is valid at every hour and minute, by the rule toml-leap-second. *)
+   is valid at every hour and minute, by the leap-second rule of the term
+   toml-reading-rule. *)
 let time_is_valid (time : Types.time) =
   time.hour <= 23 && time.minute <= 59 && time.second <= 60
 

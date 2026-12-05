@@ -286,13 +286,13 @@ let reads_generated_documents =
       | D.No_result -> QCheck2.Test.fail_reportf "gives no result")
 
 (* @verifies data-forms#give-toml-spans@r1
-   The test computes the span pairs of each generated document from the
+   The test computes the TOML spans of each generated document from the
    bytes that the writer wrote for each value and each key, and fails when
-   the adapter gives a span pair that is not one of them, or a line number
+   the adapter gives a TOML span that is not one of them, or a line number
    or a column that is not the one of its start or its end. *)
-let gives_only_span_pairs =
+let gives_only_toml_spans =
   property ~count:1000
-    ~name:"read gives each span pair of a generated document, and no other"
+    ~name:"read gives each TOML span of a generated document, and no other"
     ~print:M.print_document M.document_gen (fun document ->
       match D.read document.bytes with
       | D.Valid got ->
@@ -510,7 +510,7 @@ let tests =
       every_valid_case_of_toml_test_is_valid;
       every_invalid_case_of_toml_test_is_invalid;
       reads_generated_documents;
-      gives_only_span_pairs;
+      gives_only_toml_spans;
       gives_a_result_for_outside_data;
       overflowing_decimal_floats_give_infinity;
       unknown_local_offset_is_distinct_from_zero_offset;

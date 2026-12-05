@@ -638,6 +638,8 @@ module Decode = struct
           | None -> Ok None);
     }
 
+  let empty = { keys = []; take = (fun _ -> Ok ()) }
+
   let ( let+ ) members f =
     { members with take = (fun found -> Result.map f (members.take found)) }
 

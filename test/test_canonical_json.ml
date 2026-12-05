@@ -466,6 +466,37 @@ let read_accepts_exactly_canonical_byte_sequences =
       | None, None -> true
       | _ -> false)
 
+let read_refuses_byte_sequences_that_are_not_canonical () =
+  List.iter
+    (fun bytes ->
+      Alcotest.(check bool)
+        (String.escaped bytes) true
+        (Option.is_none (Json.read bytes)))
+    [
+      "{\"a\":1,\"a\":2}";
+      "{\"a\":1,\"b\":2,\"b\":3}";
+      "{\"b\":1,\"a\":2}";
+      "{\"\xee\x80\x80\":1,\"\xf0\x9f\x98\x80\":2}";
+      " 1";
+      " {}";
+      "-0";
+      "\"\\/\"";
+      "\"\\u001F\"";
+      "\"\\U001f\"";
+    ];
+  List.iter
+    (fun bytes ->
+      Alcotest.(check (option string))
+        (String.escaped bytes) (Some bytes)
+        (Option.map Json.canonical_byte_sequence (Json.read bytes)))
+    [
+      "{\"a\":1,\"b\":2}";
+      "{\"\xf0\x9f\x98\x80\":2,\"\xee\x80\x80\":1}";
+      "0";
+      "\"/\"";
+      "\"\\u001f\"";
+    ]
+
 let any_bytes_gen =
   Gen.oneof
     [
@@ -771,6 +802,8 @@ let hex_bytes_json_has_one_member_hex () =
       ("{\"HEX\":\"00\"}", None);
       ("{}", None);
       ("\"00\"", None);
+      ("1", None);
+      ("true", None);
       ("[\"00\"]", None);
     ]
 
@@ -862,6 +895,97 @@ let decode_scalars_check_their_kinds () =
     (Result.map_error ignore
        (Decode.run Decode.hex_bytes (json_of_text "{\"hex\":\"0aff\"}")))
 
+let kinds = [ "\"s\""; "1"; "true"; "[]"; "{}" ]
+
+let decode_each_kind_checks_the_kind () =
+  let check name decoder wants =
+    List.iter2
+      (fun json_text want ->
+        Alcotest.(check string)
+          (name ^ " of " ^ json_text)
+          want
+          (outcome decoder json_text))
+      kinds wants
+  in
+  let not_ kind = ": not " ^ kind in
+  check "string" Decode.string
+    [ "ok"; not_ "a string"; not_ "a string"; not_ "a string"; not_ "a string" ];
+  check "integer" Decode.integer
+    [
+      not_ "an integer";
+      "ok";
+      not_ "an integer";
+      not_ "an integer";
+      not_ "an integer";
+    ];
+  check "boolean" Decode.boolean
+    [
+      not_ "a boolean";
+      not_ "a boolean";
+      "ok";
+      not_ "a boolean";
+      not_ "a boolean";
+    ];
+  check "array"
+    (Decode.array Decode.value)
+    [ not_ "an array"; not_ "an array"; not_ "an array"; "ok"; not_ "an array" ];
+  check "member"
+    (Decode.member "a" Decode.value)
+    [
+      not_ "an object";
+      not_ "an object";
+      not_ "an object";
+      not_ "an object";
+      ": missing a";
+    ];
+  check "object_ empty"
+    (Decode.object_ Decode.empty)
+    [
+      not_ "an object";
+      not_ "an object";
+      not_ "an object";
+      not_ "an object";
+      "ok";
+    ];
+  check "hex_bytes" Decode.hex_bytes
+    [
+      not_ "an object";
+      not_ "an object";
+      not_ "an object";
+      not_ "an object";
+      ": missing hex";
+    ];
+  List.iter
+    (fun json_text ->
+      Alcotest.(check string)
+        ("hex_bytes of a member hex of " ^ json_text)
+        (if json_text = "\"s\"" then "hex: not a hex text"
+         else "hex: not a string")
+        (outcome Decode.hex_bytes ("{\"hex\":" ^ json_text ^ "}"));
+      Alcotest.(check (option string))
+        ("Hex_bytes.of_json of " ^ json_text)
+        None
+        (Hex_bytes.of_json (json_of_text json_text)))
+    kinds
+
+let decode_empty_takes_only_the_empty_object () =
+  let check json_text want =
+    Alcotest.(check string)
+      json_text want
+      (outcome (Decode.object_ Decode.empty) json_text)
+  in
+  check "{}" "ok";
+  check "{\"a\":1}" ": unexpected a";
+  check "[]" ": not an object";
+  Alcotest.(check string)
+    "empty and a member" "ok"
+    (outcome
+       (Decode.object_
+          Decode.(
+            let+ () = empty and+ _ = required "a" integer in
+            ()))
+       "{\"a\":1}")
+
 let kind_decoder : [ `Point of int | `Flag of bool ] Decode.decoder =
   let open Decode in
   let* kind = member "kind" string in
@@ -898,6 +1022,8 @@ let decode_maps_and_checks_values () =
   Alcotest.(check string) "positive" "ok" (outcome positive "3");
   Alcotest.(check string)
     "not positive" ": invalid: not positive" (outcome positive "0");
+  Alcotest.(check string)
+    "not an integer" ": not an integer" (outcome positive "\"x\"");
   Alcotest.(check (result int reject))
     "doubled" (Ok 6)
     (Result.map_error ignore (Decode.run doubled (json_of_text "3")));
@@ -919,7 +1045,27 @@ let decode_messages_name_the_steps () =
     (message record_decoder "{\"name\":\"a\",\"size\":1,\"x\":2}");
   Alcotest.(check string)
     "missing" "The object has no member \"name\""
-    (message record_decoder "{\"size\":1}")
+    (message record_decoder "{\"size\":1}");
+  List.iter
+    (fun (problem, want) ->
+      Alcotest.(check string)
+        want want
+        (Decode.error_message { at = []; problem }))
+    [
+      (Decode.Not_a_string, "The value is not a string");
+      (Not_an_integer, "The value is not an integer");
+      (Not_a_boolean, "The value is not a boolean");
+      (Not_an_array, "The value is not an array");
+      (Not_an_object, "The value is not an object");
+      (Not_a_hex_text, "The string is not a hex text of lowercase digit pairs");
+      (Missing_key (text_of "k"), "The object has no member \"k\"");
+      ( Unexpected_key (text_of "k"),
+        "The object has the member \"k\", which is not allowed" );
+      (Invalid "the value is too large", "The value is too large");
+    ];
+  Alcotest.(check string)
+    "an element at the root" "In element 1: the value is not a boolean"
+    (message (Decode.array Decode.boolean) "[1]")
 
 let decode_refuses_two_members_with_one_key () =
   Alcotest.check_raises "and+ with one key twice"
@@ -956,10 +1102,7 @@ let decode_object_takes_exactly_the_named_keys =
             Decode.(
               let+ () = members and+ _ = required key boolean in
               ()))
-          Decode.(
-            let+ _ = optional "z" value in
-            ())
-          required
+          Decode.empty required
       and value =
         match
           Json.object_
@@ -1048,6 +1191,12 @@ let tests =
         decode_objects_take_exactly_their_members;
       Alcotest.test_case "the scalar decoders check the kind of the value"
         `Quick decode_scalars_check_their_kinds;
+      Alcotest.test_case "each kind decoder checks each kind of value" `Quick
+        decode_each_kind_checks_the_kind;
+      Alcotest.test_case "the empty members take only the empty object" `Quick
+        decode_empty_takes_only_the_empty_object;
+      Alcotest.test_case "read refuses byte sequences that are not canonical"
+        `Quick read_refuses_byte_sequences_that_are_not_canonical;
       Alcotest.test_case "a decoder can choose a decoder from one member" `Quick
         decode_chooses_a_decoder_from_one_member;
       Alcotest.test_case "map, check, and fail change what a decoder gives"

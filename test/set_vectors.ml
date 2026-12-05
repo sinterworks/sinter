@@ -133,7 +133,13 @@ let group (vectors : t) ~name ~form give =
       (fun (line, (vector : Test_vector_set.vector)) ->
         if vector.form <> form then
           Alcotest.failf "the vector of line %d of %s has the form %s, not %s"
-            line name vector.form form)
+            line name vector.form form;
+        if vector.needs <> [] then
+          Alcotest.failf
+            "the vector of line %d of %s needs %s, and Set_vectors runs no \
+             vector with needs; use Vectors"
+            line name
+            (String.concat ", " vector.needs))
       held;
     match held with
     | [] -> Alcotest.failf "group %s holds no vector" name

@@ -74,10 +74,10 @@ let last_nonzero digits =
 
 (* @satisfies data-forms#read-toml@r1
    The magnitude is the binary64 value nearest to the number, ties to even,
-   by the rule toml-float-value: the significant digits go to the correctly
-   rounded conversion of the C library, cut to 801 digits whose last is a
-   nonzero digit when there are more, which keeps the number between the
-   same two binary64 values and halfway points. *)
+   by the float-value rule of the term toml-reading-rule: the significant
+   digits go to the correctly rounded conversion of the C library, cut to
+   801 digits whose last is a nonzero digit when there are more, which keeps
+   the number between the same two binary64 values and halfway points. *)
 let magnitude ~digits ~fraction_length ~exponent =
   let first = first_nonzero digits in
   if first = String.length digits then 0.0

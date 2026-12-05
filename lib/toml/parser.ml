@@ -102,7 +102,7 @@ let hex_value reader count =
 (* @satisfies data-forms#read-toml@r1
    An escape sequence resolves to its character. In a string and in a quoted
    key, an escape sequence whose digits write a surrogate or a number above
-   0x10FFFF makes the byte sequence invalid, as the third condition of the
+   0x10FFFF makes the byte sequence invalid, as the fifth condition of the
    schema toml-document requires that each escape sequence writes a Unicode
    scalar value. *)
 let escape reader buffer =
@@ -348,7 +348,7 @@ let radix_integer reader start base is_radix_digit =
    @satisfies data-forms#read-toml@r1
    A float of TOML 1.1.0 gives the binary64 value that rounding to nearest,
    with ties to even, gives, and an infinity when the rounding gives one, by
-   the rule toml-float-value. *)
+   the float-value rule of the term toml-reading-rule. *)
 let number reader =
   let start = reader.pos in
   let negative = peek reader = '-' in
@@ -417,8 +417,8 @@ let four_digits reader =
   (high * 100) + two_digits reader
 
 (* @satisfies data-forms#read-toml@r1
-   The fraction of a second keeps its first nine digits, by the rule
-   toml-second-fraction. *)
+   The fraction of a second keeps its first nine digits, by the
+   second-fraction rule of the term toml-reading-rule. *)
 let nanoseconds reader =
   let rec run count total =
     let c = peek reader in
@@ -460,8 +460,8 @@ let partial_time reader : Types.time =
 
 (* @satisfies data-forms#read-toml@r1
    The offset -00:00 gives the unknown local offset, Z and z give the offset 0,
-   and each other offset gives its signed number of minutes, by the rule
-   toml-offset. *)
+   and each other offset gives its signed number of minutes, by the
+   offset date-time rule of the term toml-reading-rule. *)
 let offset reader start =
   match peek reader with
   | 'Z' | 'z' ->
@@ -691,8 +691,8 @@ let end_of_line reader =
 
 (* @satisfies data-forms#read-toml@r1
    When the byte sequence starts with the bytes 0xEF, 0xBB, 0xBF, TOML 1.1.0
-   reads the body of its text, after the byte order mark, by the rule
-   toml-byte-order-mark. *)
+   reads the body of its text, after the byte order mark, by the
+   byte-order-mark rule of the term toml-reading-rule. *)
 let body_start bytes =
   if String.starts_with ~prefix:"\xef\xbb\xbf" bytes then 3 else 0
 

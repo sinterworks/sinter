@@ -29,6 +29,30 @@ let read_reads_no_file () =
         (match run () with exception Sys_error _ -> true | () -> false))
     cases
 
+let set_vectors_read_reads_no_file () =
+  let set = Set_vectors.read "no-such-design" in
+  let raises_sys_error name f =
+    List.iter
+      (fun call ->
+        Alcotest.(check bool)
+          (Printf.sprintf "the %s call of %s raises Sys_error" call name)
+          true
+          (match f () with exception Sys_error _ -> true | _ -> false))
+      [ "first"; "second" ]
+  in
+  raises_sys_error "set" (fun () -> ignore (Set_vectors.set set));
+  raises_sys_error "vectors" (fun () -> ignore (Set_vectors.vectors set "any"));
+  let groups =
+    [
+      Set_vectors.group set ~name:"any" ~form:"#any@r1" (fun _ ->
+          { Set_vectors.result = None; values = Set_vectors.object_ [] });
+    ]
+  in
+  List.iter
+    (fun (name, _, run) -> raises_sys_error name run)
+    (Set_vectors.covers "no-such-design" set groups
+    :: Set_vectors.tests "no-such-design" groups)
+
 let read_gives_the_vectors_of_a_group_in_line_order () =
   let lines =
     List.map
@@ -102,6 +126,8 @@ let tests =
   [
     Alcotest.test_case "read reads no file until a call needs the lines" `Quick
       read_reads_no_file;
+    Alcotest.test_case "Set_vectors.read reads no file until a call needs it"
+      `Quick set_vectors_read_reads_no_file;
     Alcotest.test_case "vectors gives the vectors of a group in line order"
       `Quick read_gives_the_vectors_of_a_group_in_line_order;
     Alcotest.test_case "a form pin gives its part name" `Quick

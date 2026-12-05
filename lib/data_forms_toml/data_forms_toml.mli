@@ -60,12 +60,11 @@ type span = {
 type document = { root_table : table; spans : (subject * location * span) list }
 (** What a conforming program gives with the result "valid": the root table, and
     each span of the document with what it is the span of, at a location.
-    [spans] holds exactly the span pairs of the document, as the term
-    [toml-span-pair] defines them: one element for each TOML value that has a
-    span, for the key of each key/value pair and of each table header, and for
-    each TOML key of these keys, and no other element. No two elements have the
-    same subject and the same location. The order of the elements has no
-    meaning. *)
+    [spans] holds exactly the TOML spans of the document, as the term
+    [toml-span] defines them: one element for each TOML value that has a span,
+    for the key of each key/value pair and of each table header, and for each
+    TOML key of these keys, and no other element. No two elements have the same
+    subject and the same location. The order of the elements has no meaning. *)
 
 type outcome =
   | Valid of document  (** the result "valid", with the document *)
@@ -76,7 +75,7 @@ type outcome =
 
 val read : ?max_depth:int -> ?max_key_parts:int -> string -> outcome
 (** [read bytes] is [Valid document] when [bytes] is a TOML document, with its
-    root table and its span pairs, and [Invalid] when it is not. A TOML document
+    root table and its TOML spans, and [Invalid] when it is not. A TOML document
     can have any depth of nesting and keys of any number of TOML keys.
     [max_depth] and [max_key_parts] are limits of the reader, as
     {!Sinter_toml.read} defines them. When the reader reaches one of them before

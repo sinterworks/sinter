@@ -245,6 +245,10 @@ module Decode : sig
 
       @raise Invalid_argument when [key] is not valid UTF-8. *)
 
+  val empty : unit members
+  (** [empty] reads no member and gives [()]. [object_ empty] takes only the
+      object with no member. A fold over keys can start from [empty]. *)
+
   val ( let+ ) : 'a members -> ('a -> 'b) -> 'b members
   (** [let+ x = members in f x] reads [members] and gives [f x]. *)
 
