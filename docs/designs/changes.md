@@ -178,22 +178,6 @@ object databases of the git repository do not hold (such as in a partial
 or shallow clone), that git object is a part that the valid git
 repository lacks (`input`, `report-missing-parts`).
 
-#### Accessed repository
-
-@term accessed-repository@r1
-@cites {
-    gitdoc/git-config,
-    #{git-directory@r1, working-tree@r1, repository-read@r1},
-}
-
-An **accessed repository** is any git repository that a program
-(directly or through any program it uses) reads during a
-`repository-read`. A configuration value comes from an accessed
-repository (is **configured by an accessed repository**) when it appears
-in the `config` file of that repository's `git-directory`, in a
-`config.worktree` file in the directory of one of its `working-tree`s,
-or recursively in any file included by either under `git-config`.
-
 ### Returning commit parents
 
 @req give-commit-parents@r1
@@ -271,22 +255,26 @@ working tree has uncommitted work (`uncommitted-work`,
     posix/2024, gitdoc/githooks, gitdoc/git-config,
     conformance#{conforming-program@r1, safety-obligation@r1},
     files#file-kind@r1,
-    #{
-        accessed-repository@r1, git-directory@r1, working-tree@r1,
-        repository-read@r1,
-    },
+    #{git-directory@r1, working-tree@r1, repository-read@r1},
 }
 
-During a `repository-read`, a conforming program (directly or through
-any program it uses) must never run any git hook (`githooks`), any
-executable or loadable file inside the `git-directory` or a
-`working-tree` of an accessed repository (`accessed-repository`) (or
-reached through a symbolic link (`file-kind`) in either, other than an
-installed file of the conforming program), or any program or command
-named,
-supplied, or triggered by a configuration value from an accessed
-repository (such as a filter or `core.fsmonitor`) (`git-config`,
-`posix/2024`, `safety-obligation`).
+During a `repository-read`, let an accessed repository be any git
+repository that a conforming program (directly or through any program it
+uses) reads during that operation. During that `repository-read`, the
+conforming program (directly or through any program it uses) must never
+run (`posix/2024`, `safety-obligation`):
+
+- any git hook (`githooks`);
+- any executable or loadable file inside the `git-directory` or a
+  `working-tree` of an accessed repository;
+- any executable or loadable file reached through a symbolic link
+  (`file-kind`) in such a `git-directory` or `working-tree`, other than
+  an installed file of the conforming program; or
+- any program or command (such as a filter or `core.fsmonitor`) named,
+  supplied, or triggered by a configuration value from the `config` file
+  of an accessed repository's `git-directory`, from a `config.worktree`
+  file in the directory of one of its `working-tree`s, or recursively
+  from any file included by either under `git-config`.
 
 Sandboxed code that runs isolated from the host process (such as
 WebAssembly) does not count as running a program under this requirement.
@@ -899,9 +887,8 @@ symbolic link rather than a regular file, and `build/out.md` is
     files#{directory@r1, file-kind@r1},
     text#{byte-sequence@r1, valid-utf-8@r1},
     #{
-        accessed-repository@r1, commit@r1, commit-file@r1,
-        git-configuration@r1, head-commit@r1, ignored-path@r1,
-        working-tree@r1,
+        commit@r1, commit-file@r1, git-configuration@r1,
+        head-commit@r1, ignored-path@r1, working-tree@r1,
     },
 }
 
@@ -921,10 +908,9 @@ settings that hide or filter changes in `git-status` (such as
 `submodule.<name>.ignore`), other than `core.fileMode`, which condition
 2 applies.
 
-The working tree has **uncommitted work** (under `git-status`) relative
-to those excluded untracked directory prefixes when any of these three
-conditions holds for any byte path (whether or not that byte path is
-valid UTF-8):
+The working tree has **uncommitted work** relative to those excluded
+untracked directory prefixes when any of these three conditions holds
+for any byte path (whether or not that byte path is valid UTF-8):
 
 1. **Index differs from `HEAD`:** git's index holds an unmerged entry
    (any stage other than stage 0), or the set of stage-0 entries in
@@ -940,16 +926,18 @@ valid UTF-8):
      owner execute permission bit (`S_IXUSR`, `posix/2024`) of the
      regular file is set (`100755`) or clear (`100644` or `100664`)
      while `core.fileMode` in the working tree's `git-configuration` is
-     true (`git-config`), or has a check-in converted blob (the blob
-     that git would store for that regular file under `gitattributes`
-     check-in conversions: end-of-line conversion, `ident`,
-     `working-tree-encoding`, and clean filters not configured by an
-     accessed repository) differing from the index entry's blob. When
-     computing that converted blob requires running a clean filter
-     configured by an accessed repository (`accessed-repository`),
-     the regular file's byte content counts as matching its index blob
-     in this condition (absence, entry kind, owner execute permission
-     bit, and condition 1 still apply);
+     true (`git-config`), or has normalized bytes differing from the
+     index entry's blob. Here, the normalized bytes of that regular file
+     are the bytes that git produces on check-in under the end-of-line
+     conversion rules of `gitattributes` and `git-configuration`
+     (`text`, `text=auto`, `eol`, `crlf`, `core.autocrlf`, and
+     `core.eol`), without `ident`, `working-tree-encoding`, or filter
+     drivers. When `gitattributes` assigns a `filter` driver to `p` and
+     the working tree's `git-configuration` defines
+     `filter.<driver>.clean` or `filter.<driver>.process` for that
+     driver, the regular file's byte content counts as matching its
+     index blob in this condition (absence, entry kind, owner execute
+     permission bit, and condition 1 still apply);
    - for a symbolic-link entry (`120000`), the entry at `p` in the files
      of the working tree is absent, is not a symbolic link
      (`file-kind`), or has target reference bytes (read without
@@ -1273,9 +1261,9 @@ byte order mark in `.gitignore`:
     files#{directory@r1, file-kind@r1},
     text#{byte-sequence@r1, text@r1, utf-8-encoding@r1, valid-utf-8@r1},
     #{
-        accessed-repository@r1, commit@r1, git-configuration@r1,
-        give-uncommitted-work@r1, head-commit@r1, repository-read@r1,
-        uncommitted-work@r1, working-tree@r1,
+        commit@r1, git-configuration@r1, give-uncommitted-work@r1,
+        head-commit@r1, repository-read@r1, uncommitted-work@r1,
+        working-tree@r1,
     },
 }
 
@@ -1302,7 +1290,7 @@ The `kind` values of `input.working-tree` entries and their members are:
 
 | `kind` | meaning in terms of `file-kind` and `.git` | extra members |
 |---|---|---|
-| `"regular"` | regular file whose POSIX owner execute bit (`S_IXUSR`, `posix/2024`) is clear | `content` (raw bytes); optional `converted-content` (byte payload after `gitattributes` check-in conversion, defaults to `content`); optional `repo-filtered` boolean (`false` when absent; when `true`, content comparison requires a clean filter configured by an accessed repository (`accessed-repository`)) |
+| `"regular"` | regular file whose POSIX owner execute bit (`S_IXUSR`, `posix/2024`) is clear | `content` (raw bytes); optional `converted-content` (the normalized bytes of the file under `uncommitted-work`, defaults to `content`); optional `clean-filtered` boolean (`false` when absent; when `true`, `gitattributes` assigns a `filter` driver to that file and `git-configuration` defines `filter.<driver>.clean` or `filter.<driver>.process`) |
 | `"executable"` | regular file whose POSIX owner execute bit (`S_IXUSR`, `posix/2024`) is set | same as `"regular"` |
 | `"symbolic-link"` | symbolic link (`file-kind`) | `target` (byte payload of the link's target reference) |
 | `"submodule"` | populated `directory` holding a `.git` entry at a tracked gitlink (`160000`) path of `input.index` | `commit` (string naming its `HEAD` commit); optional `dirty` boolean (`true` when that submodule's own working tree has `uncommitted-work`, `false` when absent) |
@@ -1317,7 +1305,7 @@ whose stage-0 index entry has mode `"160000"`, `"submodule"` appears
 only at a path whose stage-0 index entry has mode `"160000"`, and
 `"nested-git"` appears only at a path absent from `input.index`. On a
 `"regular"` or `"executable"` entry, `converted-content` and
-`repo-filtered: true` do not appear together.
+`clean-filtered: true` do not appear together.
 
 Only this need name is valid in `needs` for group `uncommitted-work`:
 
