@@ -1153,19 +1153,16 @@ valid for that tree, and valid bindings of `external-namespaces` and
   (`reject-invalid-inputs`), return no import outcome, no tree outcome,
   no source, no ambiguous-result status, and no other result of that
   run, and write nothing durable.
-- When no `import` of the `tree-evidence` has an invalid narrowing and
-  every `report-file` has a report read result, when returning the
-  outcome of a `test` `T` of the `tree` in an `import` of that tree, a
-  conforming program must return `T`'s `import-outcome` (`"passed"`,
-  `"failed"`, or `"not run"`), and no other outcome.
-- When no `import` of the `tree-evidence` has an invalid narrowing and
-  every `report-file` has a report read result, when returning the
-  outcome of a `test` `T` of the `tree` in the `tree-evidence` for that
-  tree, a conforming program must return `T`'s `tree-outcome`
-  (`"passed"`, `"failed"`, or `"not run"`), and no other outcome,
-  together with each `outcome-source` of that outcome once and no other
-  source, and whether `T` has an ambiguous result (`named-test`) in the
-  `tree-evidence`.
+- Otherwise, when returning the outcome of a `test` `T` of the `tree` in
+  an `import` of that tree, a conforming program must return `T`'s
+  `import-outcome` (`"passed"`, `"failed"`, or `"not run"`), and no
+  other outcome.
+- Otherwise, when returning the outcome of a `test` `T` of the `tree` in
+  the `tree-evidence` for that tree, a conforming program must return
+  `T`'s `tree-outcome` (`"passed"`, `"failed"`, or `"not run"`), and no
+  other outcome, together with each `outcome-source` of that outcome
+  once and no other source, and whether `T` has an ambiguous result
+  (`named-test`) in the `tree-evidence`.
 
 ### Keeping no import after a read error
 
