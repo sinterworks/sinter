@@ -30,6 +30,12 @@ let compare_characters a b =
   then Int.compare b a
   else Int.compare a b
 
+(* @satisfies data-forms#write-canonical-json@r1
+   Key order compares the UTF-16 code units of two texts. Code points below
+   U+10000 other than surrogates are one code unit each, and a supplementary
+   code point starts with a high surrogate from 0xD800 to 0xDBFF, so the
+   order of code points holds except that a supplementary code point comes
+   before every code point from U+E000 to U+FFFF. *)
 let compare_keys a b =
   let a = Text.encode a and b = Text.encode b in
   let length_a = String.length a and length_b = String.length b in
@@ -62,7 +68,7 @@ let object_ members =
 
 let hex_digits = "0123456789abcdef"
 
-(* @satisfies data-forms#write-canonical-json=v1
+(* @satisfies data-forms#write-canonical-json@r1
    Writes each character of a string as its string form: the seven short
    escapes, `\u00` and two hex digits for the other characters from U+0000 to
    U+001F, and every other character as itself. *)
@@ -97,7 +103,7 @@ let separated groups tail =
         (fun rest group -> group @ (Char ',' :: rest))
         (last @ tail) earlier
 
-(* @satisfies data-forms#write-canonical-json=v1
+(* @satisfies data-forms#write-canonical-json@r1
    Writes integers as decimal numerals, booleans as `true` and `false`, and
    arrays and objects with `,` between elements and members in key order,
    with no other byte. *)
@@ -280,13 +286,13 @@ let read bytes =
   in
   value 0 []
 
-(* @satisfies data-forms#read-json-text=v1
+(* @satisfies data-forms#read-json-text@r1
    The white space of a JSON text is the space, the tab, the line feed, and
    the carriage return, and no other character. *)
 let is_white_space byte =
   byte = ' ' || byte = '\t' || byte = '\n' || byte = '\r'
 
-(* @satisfies data-forms#{read-json-text=v1, give-only-json-values=v1}
+(* @satisfies data-forms#read-json-text@r1
    A digit of a `\u` escape writes 0 to 9 with `0` to `9`, and 10 to 15 with
    `a` to `f` or `A` to `F`; no other character is such a digit. *)
 let hex_digit_value byte =
@@ -297,7 +303,7 @@ let hex_digit_value byte =
     Some (Char.code byte - Char.code 'A' + 10)
   else None
 
-(* @satisfies data-forms#{read-json-text=v1, give-only-json-values=v1}
+(* @satisfies data-forms#read-json-text@r1
    A `\u` escape writes the number of exactly four such digits after it. *)
 let four_hex_digits bytes start =
   let rec go i number =
@@ -309,7 +315,7 @@ let four_hex_digits bytes start =
   in
   go start 0
 
-(* @satisfies data-forms#{read-json-text=v1, give-only-json-values=v1}
+(* @satisfies data-forms#read-json-text@r1
    A string stands for the text of its characters and escape sequences; a
    `\u` escape of a surrogate stands for a character only as the first of a
    high and low pair, and every other one makes the string stand for no
@@ -366,7 +372,7 @@ let read_json_string bytes start =
   in
   go (start + 1)
 
-(* @satisfies data-forms#{read-json-text=v1, give-only-json-values=v1}
+(* @satisfies data-forms#read-json-text@r1
    A number gives an integer only when it has no fraction and no exponent
    and writes a whole number from -(2^53 - 1) to 2^53 - 1, and then the
    integer that it writes; `-0` gives 0. *)
@@ -378,11 +384,13 @@ let read_json_number bytes start =
   | '1' .. '9' -> read_digits bytes ~negative digits_start
   | _ -> None
 
-(* @satisfies data-forms#{read-json-text=v1, give-only-json-values=v1}
+(* @satisfies data-forms#read-json-text@r1
    Gives a JSON value, and so the result valid, only when the whole byte
    sequence is one value of RFC 8259 with white space around it and its
    structural characters, with no `null`, and with no object whose names
-   stand for one text twice; the value is the JSON value of the bytes. *)
+   stand for one text twice; the value is the decoded JSON value of the
+   bytes. A byte order mark at the start is no white space and starts no
+   value, so a text that starts with U+FEFF gives no JSON value. *)
 let read_json_text bytes =
   let length = String.length bytes in
   let rec skip i =
@@ -437,3 +445,232 @@ let read_json_text bytes =
         else None
   in
   value (skip 0) []
+
+let compare_canonical a b =
+  String.compare (canonical_byte_sequence a) (canonical_byte_sequence b)
+
+let ascii_text bytes =
+  match Text.decode bytes with
+  | Ok text -> text
+  | Error (Invalid_utf_8 _) ->
+      invalid_arg "Sinter_json: a text that is not ASCII"
+
+module Hex_bytes = struct
+  let encode bytes =
+    ascii_text
+      (String.init
+         (2 * String.length bytes)
+         (fun i ->
+           let byte = Char.code bytes.[i / 2] in
+           hex_digits.[if i mod 2 = 0 then byte / 16 else byte mod 16]))
+
+  let digit_value byte =
+    match byte with
+    | '0' .. '9' -> Some (Char.code byte - Char.code '0')
+    | 'a' .. 'f' -> Some (Char.code byte - Char.code 'a' + 10)
+    | _ -> None
+
+  let decode text =
+    let digits = Text.encode text in
+    let length = String.length digits in
+    if length mod 2 <> 0 then None
+    else
+      let bytes = Bytes.create (length / 2) in
+      let rec go i =
+        if i >= length / 2 then Some (Bytes.to_string bytes)
+        else
+          match
+            (digit_value digits.[2 * i], digit_value digits.[(2 * i) + 1])
+          with
+          | Some high, Some low ->
+              Bytes.set bytes i (Char.chr ((16 * high) + low));
+              go (i + 1)
+          | Some _, None | None, _ -> None
+      in
+      go 0
+
+  let key = ascii_text "hex"
+  let to_json bytes = Object [ (key, String (encode bytes)) ]
+
+  let of_json = function
+    | Object [ (found, String text) ] when Text.equal found key -> decode text
+    | Object _ | String _ | Integer _ | Boolean _ | Array _ -> None
+end
+
+module Decode = struct
+  type step = Key of Text.t | Index of int
+
+  type problem =
+    | Not_a_string
+    | Not_an_integer
+    | Not_a_boolean
+    | Not_an_array
+    | Not_an_object
+    | Not_a_hex_text
+    | Missing_key of Text.t
+    | Unexpected_key of Text.t
+    | Invalid of string
+
+  type error = { at : step list; problem : problem }
+  type nonrec 'a decoder = t -> ('a, error) result
+
+  let run decoder value = decoder value
+  let failure problem = Error { at = []; problem }
+
+  let under step = function
+    | Ok _ as ok -> ok
+    | Error error -> Error { error with at = step :: error.at }
+
+  let quoted key = canonical_byte_sequence (String key)
+
+  let step_text = function
+    | Key key -> "the member " ^ quoted key
+    | Index index -> "element " ^ Int.to_string index
+
+  let problem_text = function
+    | Not_a_string -> "the value is not a string"
+    | Not_an_integer -> "the value is not an integer"
+    | Not_a_boolean -> "the value is not a boolean"
+    | Not_an_array -> "the value is not an array"
+    | Not_an_object -> "the value is not an object"
+    | Not_a_hex_text -> "the string is not a hex text of lowercase digit pairs"
+    | Missing_key key -> "the object has no member " ^ quoted key
+    | Unexpected_key key ->
+        "the object has the member " ^ quoted key ^ ", which is not allowed"
+    | Invalid message -> message
+
+  let error_message { at; problem } =
+    match at with
+    | [] -> String.capitalize_ascii (problem_text problem)
+    | steps ->
+        "In "
+        ^ String.concat ", in " (List.map step_text steps)
+        ^ ": " ^ problem_text problem
+
+  let value value = Ok value
+
+  let string = function
+    | String text -> Ok text
+    | Integer _ | Boolean _ | Array _ | Object _ -> failure Not_a_string
+
+  let integer = function
+    | Integer number -> Ok number
+    | String _ | Boolean _ | Array _ | Object _ -> failure Not_an_integer
+
+  let boolean = function
+    | Boolean b -> Ok b
+    | String _ | Integer _ | Array _ | Object _ -> failure Not_a_boolean
+
+  let array element = function
+    | Array elements ->
+        let rec go index decoded = function
+          | [] -> Ok (List.rev decoded)
+          | first :: rest -> (
+              match under (Index index) (element first) with
+              | Ok x -> go (index + 1) (x :: decoded) rest
+              | Error _ as error -> error)
+        in
+        go 1 [] elements
+    | String _ | Integer _ | Boolean _ | Object _ -> failure Not_an_array
+
+  let map f decoder value = Result.map f (decoder value)
+
+  let check f decoder value =
+    match decoder value with
+    | Ok x -> (
+        match f x with
+        | Ok y -> Ok y
+        | Error message -> failure (Invalid message))
+    | Error _ as error -> error
+
+  let fail message _ = failure (Invalid message)
+
+  let bind decoder f value =
+    match decoder value with Ok x -> f x value | Error _ as error -> error
+
+  let ( let* ) = bind
+
+  let key_text key =
+    match Text.decode key with
+    | Ok text -> text
+    | Error (Invalid_utf_8 _) ->
+        invalid_arg "Sinter_json.Decode: a key that is not valid UTF-8"
+
+  let find key members =
+    List.find_map
+      (fun (found, value) -> if Text.equal found key then Some value else None)
+      members
+
+  let member key decoder =
+    let key = key_text key in
+    function
+    | Object members -> (
+        match find key members with
+        | Some value -> under (Key key) (decoder value)
+        | None -> failure (Missing_key key))
+    | String _ | Integer _ | Boolean _ | Array _ -> failure Not_an_object
+
+  type 'a members = {
+    keys : Text.t list;
+    take : (Text.t * t) list -> ('a, error) result;
+  }
+
+  let required key decoder =
+    let key = key_text key in
+    {
+      keys = [ key ];
+      take =
+        (fun members ->
+          match find key members with
+          | Some value -> under (Key key) (decoder value)
+          | None -> failure (Missing_key key));
+    }
+
+  let optional key decoder =
+    let key = key_text key in
+    {
+      keys = [ key ];
+      take =
+        (fun members ->
+          match find key members with
+          | Some value ->
+              under (Key key) (Result.map Option.some (decoder value))
+          | None -> Ok None);
+    }
+
+  let ( let+ ) members f =
+    { members with take = (fun found -> Result.map f (members.take found)) }
+
+  let ( and+ ) a b =
+    if List.exists (fun key -> List.exists (Text.equal key) b.keys) a.keys then
+      invalid_arg "Sinter_json.Decode: two members with the same key"
+    else
+      {
+        keys = a.keys @ b.keys;
+        take =
+          (fun found ->
+            match a.take found with
+            | Error _ as error -> error
+            | Ok x -> Result.map (fun y -> (x, y)) (b.take found));
+      }
+
+  let object_ members = function
+    | Object found -> (
+        match
+          List.find_opt
+            (fun (key, _) -> not (List.exists (Text.equal key) members.keys))
+            found
+        with
+        | Some (key, _) -> failure (Unexpected_key key)
+        | None -> members.take found)
+    | String _ | Integer _ | Boolean _ | Array _ -> failure Not_an_object
+
+  let hex_text_bytes = function
+    | String text -> (
+        match Hex_bytes.decode text with
+        | Some bytes -> Ok bytes
+        | None -> failure Not_a_hex_text)
+    | Integer _ | Boolean _ | Array _ | Object _ -> failure Not_a_string
+
+  let hex_bytes value = object_ (required "hex" hex_text_bytes) value
+end

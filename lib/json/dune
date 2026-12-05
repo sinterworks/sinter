@@ -2,8 +2,8 @@
 ; Copyright 2026 The Sinter Authors
 
 (library
- (name sinter_json_lines)
- (public_name sinter.json_lines)
+ (name sinter_json)
+ (public_name sinter.json)
  (libraries sinter_text)
  (instrumentation
   (backend bisect_ppx))
