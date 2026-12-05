@@ -219,24 +219,30 @@ array order. Each descriptor grammar has four values from its table:
 
 @term file-grammar@r1
 @cites {
-    files#{path@r1, glob-match@r1},
+    files#{glob@r1, glob-match@r1, path@r1},
     #{valid-descriptor@r1, descriptor-grammar@r1},
 }
 
-For a `valid-descriptor` and a valid `path`, the **file grammar** of
-that valid path is the first `descriptor-grammar`, in the order of the
-descriptor's grammars, that has a file-name glob that the last path
-segment of the valid path, as a one-segment valid `path`, matches under
-`glob-match`. When no grammar of the descriptor has such a file-name
-glob, that valid path has no file grammar.
+For a `valid-descriptor` and a valid `path`, let `s` be the last path
+segment of that valid path. The **file grammar** of that valid path is
+the first `descriptor-grammar`, in the order of the descriptor's
+grammars, that has a file-name glob (`glob`) that the sequence of path
+segments holding only `s` matches under `glob-match`. This match applies
+`glob-match` to that sequence even when `s` starts with U+0020 or
+U+0009. When no grammar of the descriptor has such a file-name glob,
+that valid path has no file grammar.
 
 @example Under [glob-match](sinter:files#glob-match@r1), file-grammar
-lookup matches each file-name glob against only the last path segment of
-a valid [path](sinter:files#path@r1) as a one-segment valid path:
+lookup matches each file-name glob against the sequence of path segments
+holding only the last path segment of a valid
+[path](sinter:files#path@r1):
 
 - For `src/a.x`, the file-name glob `src/*.x` does not match the
-  one-segment valid path `a.x`, whereas `**/a.x` matches `a.x` (a
+  sequence holding only `a.x`, whereas `**/a.x` matches that sequence (a
   non-final `**` matches zero path segments).
+- For `a/ b.x` (whose last path segment ` b.x` starts with U+0020 and
+  is not a valid `path` on its own), the file-name globs `*.x` and
+  ` b.x` match the sequence holding only ` b.x`.
 - When two grammars
   ([descriptor-grammar](sinter:#descriptor-grammar@r1)) list `["*"]`
   first and `["*.x"]` second, the file grammar of `a.x` is the first
