@@ -4,8 +4,13 @@
 (library
  (name sinter_packs)
  (public_name sinter.packs)
- (libraries sinter_file_read sinter_hashes sinter_paths sinter_text)
- (private_modules names)
+ (libraries
+  sinter_file_read
+  sinter_grammars
+  sinter_hashes
+  sinter_pack_descriptor
+  sinter_paths
+  sinter_text)
  (instrumentation
   (backend bisect_ppx))
  (instrumentation

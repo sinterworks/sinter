@@ -7,14 +7,10 @@
  branch_names
  code_tag_texts
  commit_graphs
- ecma_pattern
  file_readers
  git_model
- grammars
  markdown_tag_texts
  origins
- pack_descriptor
- packs
  tag_inputs
  tree_inputs
  tree_items

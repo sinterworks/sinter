@@ -2,236 +2,246 @@
 (* Copyright 2026 The Sinter Authors *)
 
 open Sinter_text
-module Tree = Sinter_file_read.Tree
+module Descriptor = Sinter_pack_descriptor.Descriptor
+module Grammar_name = Sinter_pack_descriptor.Grammar_name
 module Hash = Sinter_hashes.Hash
-module Path = Sinter_paths.Path
-module Strings = Map.Make (String)
+module Core = Sinter_grammars.Core
+module Grammar = Sinter_grammars.Grammar
+module Query = Sinter_grammars.Query
+module File_parse = Sinter_grammars.File_parse
 
-type t = { root : string; entries : unit Tree.entry list }
+type query_file_role = Comment_query | Definition_query | Test_query
 
-type failure =
-  | Unread of string list list
-  | Not_read of Sinter_file_read.failure
-  | Changed
+type invalid =
+  | Missing_descriptor
+  | Descriptor_symlink
+  | Descriptor_not_regular
+  | Invalid_descriptor
+  | Unknown_grammar of Grammar_name.t
+  | Missing_grammar of Grammar_name.t
+  | Grammar_symlink of Grammar_name.t
+  | Grammar_not_regular of Grammar_name.t
+  | Grammar_hash_mismatch of Grammar_name.t
+  | Invalid_grammar of Grammar_name.t * Grammar.invalid
+  | Missing_comment_query of Grammar_name.t
+  | Query_symlink of Grammar_name.t * query_file_role
+  | Query_not_regular of Grammar_name.t * query_file_role
+  | Invalid_query of Grammar_name.t * query_file_role * Query.invalid
 
-type content_failure =
-  | No_file
-  | Unreadable_file of string list
-  | Content_not_read of Sinter_file_read.failure
+type stop =
+  | File_read of Sinter_file_read.failure
+  | Grammar_limit of Grammar.limit_stop
 
-(* @satisfies conformance#report-missing-parts=v1
-   Every use of a pack needs the folder entries of the root, so a root whose
-   entries the walk could not take gives no pack and names the root as the
-   missing part. *)
-(* @satisfies conformance#end-runs-at-limits=v1
-   A walk that stops at a limit of the program's own ends this call with that
-   stop, which names the limit and the file, and with no pack. *)
-let read ~root =
-  match Sinter_file_read.walk ~root with
-  | Ok (Tree.Folder entries) -> Ok { root; entries }
-  | Ok _ -> Error (Unread [ [] ])
-  | Error failure -> Error (Not_read failure)
+type error =
+  | Invalid of invalid
+  | Missing_part of string list
+  | Stopped of stop
+  | Engine_fault of string
 
-type place = File | Off | Unread_at of string list
+type loaded_grammar = { grammar : Grammar.t; queries : File_parse.queries }
+type cached = Cached_ok of loaded_grammar | Cached_invalid of invalid
 
-let entry_file entries name =
-  Option.map
-    (fun (entry : unit Tree.entry) -> entry.file)
-    (List.find_opt (fun (entry : unit Tree.entry) -> entry.name = name) entries)
-
-let rec place entries prefix = function
-  | [] -> Off
-  | name :: rest -> (
-      match (entry_file entries name, rest) with
-      | Some (Tree.Folder entries), _ :: _ ->
-          place entries (name :: prefix) rest
-      | Some Tree.Unread_folder, _ :: _ -> Unread_at (List.rev (name :: prefix))
-      | Some (Tree.Regular_file _), [] -> File
-      | _ -> Off)
-
-(* @satisfies packs#give-pack-file-contents=v1
-   The content of the file with a valid path is the whole content of the
-   regular file that the UTF-8 encodings of its file names name, only when the
-   folder tree has a regular file there. *)
-(* @satisfies conformance#report-missing-parts=v1
-   The content of a file needs only the folders of its path and the file, so
-   an unread folder off the path changes nothing, and an unread folder on the
-   path, or a folder or file that the content read could not take, is the
-   missing part that the failure names. *)
-(* @satisfies conformance#end-runs-at-limits=v1
-   A content read that stops at a limit of the program's own ends this call
-   with that stop, which names the limit and the file, and with no content. *)
-let content pack path =
-  let names = List.map Text.encode (Path.file_names path) in
-  match place pack.entries [] names with
-  | Off -> Error No_file
-  | Unread_at part -> Error (Unreadable_file part)
-  | File -> (
-      match Sinter_file_read.content ~root:pack.root names with
-      | Ok (Ok bytes) -> Ok bytes
-      | Ok (Error (Sinter_file_read.Cannot_take part)) ->
-          Error (Unreadable_file part)
-      | Ok (Error _) -> Error No_file
-      | Error failure -> Error (Content_not_read failure))
-
-type well_named = { pack : t; paths : string list }
-
-exception Not_well_named
-
-(* @satisfies packs#decide-well-named-packs=v1
-   A name on the way to a regular file must be the name of a pack path, which
-   is the UTF-8 encoding of a file name, and the path must keep to 255
-   characters; otherwise the path stops being a pack path. *)
-let extend prefix name =
-  match prefix with
-  | None -> None
-  | Some path ->
-      let candidate = if path = "" then name else path ^ "/" ^ name in
-      if Names.is_name name && String.length candidate <= Names.max_length then
-        Some candidate
-      else None
-
-type 'a found = {
-  all : string list;
-  values : (string * 'a) list;
-  unread : (string list * bool) list;
+type t = {
+  core : Core.t;
+  source : Source.t;
+  descriptor : Descriptor.t;
+  mutex : Mutex.t;
+  cache : (string, cached) Hashtbl.t;
 }
 
-(* @satisfies packs#{give-pack-files=v1, decide-well-named-packs=v1}
-   Each regular file of the folder tree gives the valid path of one file, and no
-   other file gives one; a regular file whose path is not a pack path makes the
-   pack not well named. *)
-(* @satisfies conformance#report-missing-parts=v1
-   Each unread folder and each unread file is one missing part, kept once with
-   its entry names from the root, in the order of the walk; an unread file
-   still gives the path of a file. *)
-let file_paths entries =
-  let rec walk found = function
-    | [] -> { found with unread = List.rev found.unread }
-    | (_, _, []) :: stack -> walk found stack
-    | (prefix, names, (entry : _ Tree.entry) :: rest) :: stack -> (
-        let stack = (prefix, names, rest) :: stack in
-        let path = extend prefix entry.name in
-        let names' = entry.name :: names in
-        let file path =
-          match path with None -> raise Not_well_named | Some path -> path
-        in
-        match entry.file with
-        | Tree.Regular_file value ->
-            let path = file path in
-            walk
-              {
-                found with
-                all = path :: found.all;
-                values = (path, value) :: found.values;
-              }
-              stack
-        | Tree.Unread_file ->
-            let path = file path in
-            walk
-              {
-                found with
-                all = path :: found.all;
-                unread = (List.rev names', false) :: found.unread;
-              }
-              stack
-        | Tree.Folder entries -> walk found ((path, names', entries) :: stack)
-        | Tree.Unread_folder ->
-            walk
-              { found with unread = (List.rev names', true) :: found.unread }
-              stack
-        | Tree.Symbolic_link | Tree.Other_kind -> walk found stack)
-  in
-  walk { all = []; values = []; unread = [] } [ (Some "", [], entries) ]
+type parse_outcome = No_grammar | Parse_failure | Parsed of File_parse.nodes
 
-(* @satisfies packs#decide-well-named-packs=v1
-   Each path of the pack and each part of it before a [/] goes into one map
-   under its ASCII case folding; a different path under the same folding makes
-   the pack not well named. *)
-let check_foldings paths =
-  let rec add seen path =
-    let folded = String.lowercase_ascii path in
-    match Strings.find_opt folded seen with
-    | Some original ->
-        if String.equal original path then seen else raise Not_well_named
-    | None -> (
-        let seen = Strings.add folded path seen in
-        match String.rindex_opt path '/' with
-        | None -> seen
-        | Some last -> add seen (String.sub path 0 last))
-  in
-  ignore (List.fold_left add Strings.empty paths)
+let ( let* ) = Result.bind
 
-(* @satisfies conformance#report-missing-parts=v1
-   More files in a folder only add entry names, paths, and pairs of paths for
-   the rules of a well-named pack, so a pack that is not well named with each
-   unread folder taken as empty is not well named whatever those folders
-   hold; otherwise the result needs each unread folder, and the error names
-   each one. *)
-let decide entries =
-  match file_paths entries with
-  | exception Not_well_named -> Ok None
-  | found -> (
-      match check_foldings found.all with
-      | exception Not_well_named -> Ok None
-      | () -> (
-          match
-            List.filter_map
-              (fun (names, folder) -> if folder then Some names else None)
-              found.unread
-          with
-          | [] -> Ok (Some (List.sort String.compare found.all))
-          | parts -> Error parts))
+let with_lock mutex f =
+  Mutex.lock mutex;
+  Fun.protect ~finally:(fun () -> Mutex.unlock mutex) f
 
-let text_of_ascii bytes =
-  Text.of_uchars
-    (List.init (String.length bytes) (fun i -> Uchar.of_char bytes.[i]))
+let lookup_file source names =
+  match Source.lookup source names with
+  | Error failure -> Error (Stopped (File_read failure))
+  | Ok (Source.Cannot_read parts) -> Error (Missing_part parts)
+  | Ok lookup -> Ok lookup
 
-let valid_paths paths =
-  List.filter_map
-    (fun path -> Result.to_option (Path.of_text (text_of_ascii path)))
-    paths
+(* @satisfies packs#validate-packs@r1
+   Opening a pack reads only [pack.toml], rejects missing, symlinked, or
+   non-regular descriptor entries, and validates the descriptor before exposing
+   a pack handle. *)
+let open_source core source =
+  let* found = lookup_file source [ "pack.toml" ] in
+  match found with
+  | Source.Absent -> Error (Invalid Missing_descriptor)
+  | Source.Symbolic_link -> Error (Invalid Descriptor_symlink)
+  | Source.Not_a_regular_file -> Error (Invalid Descriptor_not_regular)
+  | Source.Cannot_read parts -> Error (Missing_part parts)
+  | Source.Regular_file bytes -> (
+      match Descriptor.read bytes with
+      | None -> Error (Invalid Invalid_descriptor)
+      | Some descriptor ->
+          Ok
+            {
+              core;
+              source;
+              descriptor;
+              mutex = Mutex.create ();
+              cache = Hashtbl.create 4;
+            })
 
-let well_named_files entries =
-  Result.map (Option.map valid_paths) (decide entries)
+let open_directory core ~root = open_source core (Source.of_directory ~root)
+let descriptor pack = pack.descriptor
 
-let well_named pack =
-  Result.map (Option.map (fun paths -> { pack; paths })) (decide pack.entries)
+let compile_query ?limits ?pattern_depth ?pattern_memory grammar name role kind
+    bytes =
+  match
+    Query.compile ?limits ?pattern_depth ?pattern_memory grammar kind bytes
+  with
+  | Ok q -> Ok q
+  | Error (Query.Invalid inv) ->
+      Error (Invalid (Invalid_query (name, role, inv)))
+  | Error (Query.Stopped stop) -> Error (Stopped (Grammar_limit stop))
+  | Error (Query.Engine_fault msg) -> Error (Engine_fault msg)
 
-let pack named = named.pack
-let files named = valid_paths named.paths
+let load_optional_query ?limits ?pattern_depth ?pattern_memory source grammar
+    name role kind filename =
+  let g = (name : Grammar_name.t :> string) in
+  let* found = lookup_file source [ "queries"; g; filename ] in
+  match found with
+  | Source.Absent -> Ok None
+  | Source.Symbolic_link -> Error (Invalid (Query_symlink (name, role)))
+  | Source.Not_a_regular_file ->
+      Error (Invalid (Query_not_regular (name, role)))
+  | Source.Cannot_read parts -> Error (Missing_part parts)
+  | Source.Regular_file bytes ->
+      Result.map Option.some
+        (compile_query ?limits ?pattern_depth ?pattern_memory grammar name role
+           kind bytes)
 
-type listing = { text : string; hash : Hash.t }
-
-let line (path, hash) =
-  String.concat "" [ (hash : Hash.t :> string); "  "; path; "\n" ]
-
-(* @satisfies packs#{give-pack-listings=v1, give-pack-hashes=v1}
-   The listing holds one line for each file, in the order of the bytes of the
-   valid paths, which is their code point order: the hash of the content, two
-   spaces, the valid path, and a line feed; the pack hash is the hash of these
-   bytes. A walk that fails, or that finds other files than the well-named
-   pack has, gives no listing. *)
-(* @satisfies conformance#end-runs-at-limits=v1
-   A walk that stops at a limit of the program's own ends this call with that
-   stop, which names the limit and the file, and with no listing and no hash. *)
-let listing named =
-  match Sinter_file_read.walk_contents ~root:named.pack.root Hash.compute with
-  | Error failure -> Error (Not_read failure)
-  | Ok (Tree.Folder entries) -> (
-      match file_paths entries with
-      | exception Not_well_named -> Error Changed
-      | { unread = _ :: _ as unread; _ } -> Error (Unread (List.map fst unread))
-      | { values; _ } ->
-          let files =
-            List.sort (fun (a, _) (b, _) -> String.compare a b) values
-          in
-          if not (List.equal String.equal (List.map fst files) named.paths) then
-            Error Changed
+let load_grammar_uncached ?limits ?pattern_depth ?pattern_memory pack name =
+  match Descriptor.find_grammar pack.descriptor name with
+  | None -> Error (Invalid (Unknown_grammar name))
+  | Some entry -> (
+      let g = (name : Grammar_name.t :> string) in
+      let* wasm_found = lookup_file pack.source [ "grammars"; g ^ ".wasm" ] in
+      match wasm_found with
+      | Source.Absent -> Error (Invalid (Missing_grammar name))
+      | Source.Symbolic_link -> Error (Invalid (Grammar_symlink name))
+      | Source.Not_a_regular_file -> Error (Invalid (Grammar_not_regular name))
+      | Source.Cannot_read parts -> Error (Missing_part parts)
+      | Source.Regular_file wasm_bytes -> (
+          let actual_hash = Hash.compute wasm_bytes in
+          if not (String.equal (actual_hash :> string) (entry.hash :> string))
+          then Error (Invalid (Grammar_hash_mismatch name))
           else
-            let text = String.concat "" (List.map line files) in
-            Ok { text; hash = Hash.compute text })
-  | Ok _ -> Error (Unread [ [] ])
+            match Grammar.decide ?limits pack.core name wasm_bytes with
+            | Error (Grammar.Invalid inv) ->
+                Error (Invalid (Invalid_grammar (name, inv)))
+            | Error (Grammar.Stopped stop) ->
+                Error (Stopped (Grammar_limit stop))
+            | Error (Grammar.Engine_fault msg) -> Error (Engine_fault msg)
+            | Ok grammar -> (
+                let* tags_found =
+                  lookup_file pack.source [ "queries"; g; "tags.scm" ]
+                in
+                match tags_found with
+                | Source.Absent -> Error (Invalid (Missing_comment_query name))
+                | Source.Symbolic_link ->
+                    Error (Invalid (Query_symlink (name, Comment_query)))
+                | Source.Not_a_regular_file ->
+                    Error (Invalid (Query_not_regular (name, Comment_query)))
+                | Source.Cannot_read parts -> Error (Missing_part parts)
+                | Source.Regular_file tags_bytes ->
+                    let* comment =
+                      compile_query ?limits ?pattern_depth ?pattern_memory
+                        grammar name Comment_query Query.Comment tags_bytes
+                    in
+                    let* definition =
+                      load_optional_query ?limits ?pattern_depth ?pattern_memory
+                        pack.source grammar name Definition_query
+                        Query.Definition "definitions.scm"
+                    in
+                    let* test =
+                      load_optional_query ?limits ?pattern_depth ?pattern_memory
+                        pack.source grammar name Test_query Query.Test
+                        "tests.scm"
+                    in
+                    let queries =
+                      File_parse.make_queries grammar ~comment ?definition ?test
+                        ()
+                    in
+                    Ok { grammar; queries })))
 
-let listing_text listing = listing.text
-let hash listing = listing.hash
+let load_grammar ?limits ?pattern_depth ?pattern_memory pack name =
+  let key = (name : Grammar_name.t :> string) in
+  let cached =
+    with_lock pack.mutex (fun () -> Hashtbl.find_opt pack.cache key)
+  in
+  match cached with
+  | Some (Cached_ok loaded) -> Ok loaded
+  | Some (Cached_invalid inv) -> Error (Invalid inv)
+  | None -> (
+      match
+        load_grammar_uncached ?limits ?pattern_depth ?pattern_memory pack name
+      with
+      | Ok loaded ->
+          with_lock pack.mutex (fun () ->
+              Hashtbl.replace pack.cache key (Cached_ok loaded));
+          Ok loaded
+      | Error (Invalid inv) ->
+          with_lock pack.mutex (fun () ->
+              Hashtbl.replace pack.cache key (Cached_invalid inv));
+          Error (Invalid inv)
+      | Error _ as err -> err)
+
+(* @satisfies packs#validate-packs@r1
+   Grammar validation reads only [grammars/<g>.wasm] and the three query paths
+   under [queries/<g>/] for the requested grammar, verifies the SHA-256 hash,
+   usable grammar, and query files, and caches deterministic outcomes locally. *)
+let validate_grammar ?limits ?pattern_depth ?pattern_memory pack name =
+  Result.map ignore
+    (load_grammar ?limits ?pattern_depth ?pattern_memory pack name)
+
+let validate ?limits ?pattern_depth ?pattern_memory pack grammars =
+  let rec go = function
+    | [] -> Ok ()
+    | name :: rest ->
+        let* () =
+          validate_grammar ?limits ?pattern_depth ?pattern_memory pack name
+        in
+        go rest
+  in
+  go grammars
+
+let validate_source ?limits ?pattern_depth ?pattern_memory core source grammars
+    =
+  let* pack = open_source core source in
+  let* () = validate ?limits ?pattern_depth ?pattern_memory pack grammars in
+  Ok pack
+
+(* @satisfies packs#{parse-files@r1, end-parses@r1}
+   File parsing looks up the file grammar from the descriptor, returns
+   [No_grammar] without reading any grammar or query files when unmatched,
+   lazily validates and caches the matched grammar, and runs bounded parsing
+   and query extraction. *)
+let parse_file_indexed ?limits ?pattern_depth ?pattern_steps ?pattern_memory
+    pack path indexed =
+  match Descriptor.file_grammar pack.descriptor path with
+  | None -> Ok No_grammar
+  | Some entry -> (
+      let* loaded =
+        load_grammar ?limits ?pattern_depth ?pattern_memory pack
+          entry.grammar_name
+      in
+      match
+        File_parse.parse_indexed ?limits ?pattern_steps ?pattern_memory
+          loaded.grammar loaded.queries indexed
+      with
+      | Ok (File_parse.Parsed nodes) -> Ok (Parsed nodes)
+      | Ok File_parse.Parse_failure -> Ok Parse_failure
+      | Error (File_parse.Stopped stop) -> Error (Stopped (Grammar_limit stop))
+      | Error (File_parse.Engine_fault msg) -> Error (Engine_fault msg))
+
+let parse_file ?limits ?pattern_depth ?pattern_steps ?pattern_memory pack path
+    text =
+  parse_file_indexed ?limits ?pattern_depth ?pattern_steps ?pattern_memory pack
+    path
+    (Text.Indexed.of_text text)
