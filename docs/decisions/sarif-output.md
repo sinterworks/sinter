@@ -2,81 +2,89 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Write the findings as SARIF at a gate, for code scanning
-@decision sarif-output v2
+@decision sarif-output v3
 @cites output-forms
 @cites exit-codes-by-gate
 @cites related-places
 @cites defer-auto-fixers
 @cites json-handling
-`sinter check -o sarif` writes the findings of one gate as one SARIF 2.1.0 run, with a rule and a sentence for each finding class, the finding id as a fingerprint of its own, and no SARIF `fixes` array in v0.1.
+@cites layered-designs
+@cites builtin-streaming-plugins
+`sinter check -o sarif` writes the findings of one non-preview gated check as one SARIF 2.1.0 log specified in `docs/designs/interchange.md`, with no SARIF `fixes` array in v0.1.
 
 ## Context
 
-SARIF 2.1.0, the Static Analysis Results Interchange Format, is the
-OASIS standard that GitHub code scanning and other tools read. A
-SARIF result needs a level, `warning` or `error`, and a finding has a
-tier only at a gate. GitHub requires three texts for each rule, and
-Sinter had no text for people for its finding classes. GitHub matches
-the results of two uploads by a hash of about 100 characters from the
-start of the result's line, which its upload action computes. GitHub
-compares each upload with the last one of the same tool and category,
-and on a pull request it shows an alert only when all of its lines
-are in the diff. The design notes mapped a finding to SARIF before the
-structured fixes and the related places existed.
+SARIF 2.1.0 (OASIS Standard incorporating Approved Errata 01) is the
+standard JSON interchange format that code-scanning systems read,
+alongside the text and JSON Lines forms (`output-forms`). A SARIF
+result needs a severity level (`warning` or `error`), and a finding
+carries an effective tier only on a gated check (`review` or `merged`;
+`exit-codes-by-gate`). Under `layered-designs`, Interchange
+(`docs/designs/interchange.md`) specifies the SARIF 2.1.0 mapping
+normatively, including marks and related places (`related-places`).
+Checks (`docs/designs/checks.md`) introduces independent built-in
+plugin toggles (`builtin-streaming-plugins`), hand-back previews,
+acknowledged findings, and historical-suppressed findings.
 
 ## Decision
 
-- `-o sarif` writes one SARIF 2.1.0 run on standard output. It needs
-  `--gate`; without a gate, the command stops with exit code 2.
-- The level of a result is its tier at the gate: `warn` is `warning`,
-  and `block` is `error`. `--strict` changes the exit code and not the
-  level.
-- Each finding class is a rule, in the order of the classes, with one
-  sentence for people in all three texts that GitHub requires. The
-  sentence is in the code, and a test checks that every class has one.
-  The same sentence is what `sinter explain --short <class>` will
-  print.
-- `partialFingerprints["sinterFindingId/v1"]` holds the finding id.
-  Sinter writes no `primaryLocationLineHash`; GitHub's upload action
-  adds it.
-- SARIF is written in tree mode and in diff mode. The help says that
-  an upload to GitHub is a run in tree mode.
-- The mapping lives in the interface of the writer and in the help,
-  not in a specification of its own. The design notes give it in
-  short.
+- SARIF 2.1.0 output accepts only non-preview gated checks (`review`
+  or `merged`, with `preview` equal to `false`). Calling SARIF on a
+  plain check (no gate) or on a preview is an invalid input.
+- Each emitted finding and each non-`off` suppressed finding
+  (acknowledged or historical-suppressed) becomes one SARIF result in
+  location-first order, carrying uniform SARIF `suppressions` arrays.
+  Findings whose effective tier is `off` are omitted uniformly whether
+  post-historical or suppressed.
+- The `level` of a result matches its effective tier at the gate
+  (`warn` to `warning`, `block` to `error`). `strict` changes the check
+  outcome and exit code (`exit-codes-by-gate`), never the SARIF level.
+- `run.tool.driver.rules` lists every rule class (every built-in
+  finding class that no disabled built-in plugin owns under
+  `builtin-streaming-plugins`), sorted in code-point order of `id`,
+  with non-empty plain-text rule descriptions.
+- `partialFingerprints` identifies each finding by its finding ID.
+  Sinter writes no `primaryLocationLineHash`, no `originalUriBaseIds`,
+  no `message.markdown`, and no SARIF `fixes` array in v0.1
+  (`defer-auto-fixers`).
+- Primary spans stay in `physicalLocation.region`, marks map to
+  `location.annotations`, `result.message.text` holds plain text
+  without added embedded links, and `relatedLocations` writes
+  `physicalLocation` only for checked-tree (`head`) locations while
+  placing other-tree coordinates in `properties` (`related-places`).
+- `docs/designs/interchange.md` owns the exact SARIF 2.1.0 schema,
+  escaping, URI encoding, properties, and conformance test vectors.
+  The log is written in canonical JSON (`json-handling`).
 
 ## Alternatives considered
 
-- **Without a gate, every result is `warning`, or the result has no
-  level.** Not chosen: the difference between `warn` and `block` is
-  lost, and nothing shows it.
-- **Under `--strict`, every result is `error`.** Not chosen: the level
-  then no longer shows the tier. The job fails on the exit code in
-  any case.
-- **`primaryLocationLineHash` from the finding id, or computed with
-  GitHub's algorithm.** Not chosen: the first is not how GitHub
-  documents the key, and its upload action warns on every result; the
-  second reads every file and gives the same identity on GitHub.
-- **SARIF in tree mode only, or in diff mode with every finding of the
-  tree and a `baselineState`.** Not chosen: the first drops a form
-  that other readers can use; GitHub documents no use of
-  `baselineState`.
-- **The sentence of each class in `spec/algebra.md`, or a generated
-  text with a link.** Not chosen: the first needs a change of the
-  specifications for this step; the second tells the reader of an
-  alert nothing, and no stable URL exists yet.
-- **A specification of its own for the SARIF mapping, as for the
-  porcelain form.** Not chosen: the rules of the format belong to
-  OASIS and GitHub.
+- **Allow plain checks or previews in SARIF.** Not chosen: plain checks
+  lack `warn`/`block` tiers, and previews check the head commit against
+  a dirty working tree with five non-blocking classes.
+- **Under `--strict`, map every result to `error`.** Not chosen: the
+  level then stops showing the class's effective tier while the exit
+  code already fails the run.
+- **Omit suppressed findings from SARIF, or write suppressed findings
+  of `"off"` classes.** Not chosen: suppressions keep the audit trail
+  visible across tools, and omitting `"off"` findings uniformly means
+  that an acknowledgment never makes a class visible when the gate
+  turned that class off.
+- **Put the mark in `physicalLocation.region` with `contextRegion`, and
+  append embedded `[label](id)` links to `result.message.text`.** Not
+  chosen: `location.annotations` keeps the same primary span in JSON
+  Lines and SARIF, and omitting added embedded links removes
+  link-escaping rules and avoids broken links to `"base"`-tree files.
+- **Keep the SARIF mapping outside the specifications.** Not chosen:
+  SARIF output is a machine-readable contract, and clean-room
+  conformance vectors in `docs/designs/interchange.md` test it
+  (`layered-designs`).
 
 ## Consequences
 
-CI uploads one file and gets an alert for each finding, with its
-place and its related places. Under record `defer-auto-fixers`, v0.1
-omits SARIF `fixes` until `sinter patch` returns structured edit sets
-additively. An edit of the text after a
-tag line can close an alert and open a new one, because GitHub
-matches by its own hash. Each branch that adds a finding class adds
-its sentence. A renamed class closes its alerts and opens new ones.
-The mapping has no version of its own; only the fingerprint key
-carries one.
+CI uploads one deterministic canonical SARIF 2.1.0 file per non-preview
+gated check, carrying emitted and suppressed findings, marks, related
+locations, and rule classes for enabled plugins only. Under
+`defer-auto-fixers`, optional SARIF `fixes` return additively when
+`sinter patch` is designed. When `sinter explain --short` is designed
+from the roadmap, `sinter` can share each built-in class's summary
+sentence with SARIF rules.

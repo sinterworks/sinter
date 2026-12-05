@@ -5,11 +5,12 @@
 
 - **Scanner** — the language-pack interface, design notes section 5.2.
 - **`sinter scan`**
-  - Conformance fixtures.
-  - Print the `setting` records and the `gate` records of
-    `spec/jsonl.md` section 7. `config-changed` already uses their ids.
-  - `sinter scan --diff`: print the `hunk` records and the `tombstone`
-    records. Not designed.
+  - Conformance fixtures for fetched language packs.
+  - Optional scan records: `setting` and `gate` records (for future
+    `config-changed`), `hunk` and `tombstone` records (for future
+    `sinter scan --diff`), and derived plugin-state records
+    (`subject-state`, `successor`, and JUnit `tree-outcome`). Not
+    designed.
 - **`sinter check`**
   - The built-in finding classes, `spec/algebra.md` section 9.
 - **The query algebra and `sinter query`** — a design of queries over
@@ -193,8 +194,9 @@
 - **Proofs of properties over well-formed graphs of objects** — proofs
   of properties of Sinter's algorithms over graphs of objects that obey
   the rules of the Ontology.
-- **More detail in the JSON form of a claim from code** — such as a
-  `verifies` edge from a test, added only by adding to the form.
+- **More detail in the JSON form of a claim from code** — richer detail
+  on non-object citation edges, such as a `cone` code span, added only
+  by extending the form.
 - **A text form for task and plan definitions** — task and plan
   tracking moves out of v0.1 to the future `sinter-work` extension
   (`two-tree-checks`), which can consider both `.sinter/` and text
@@ -240,12 +242,14 @@
   every result equals the result of a fresh read of the checked trees.
   It adds `sinter tracker fetch`, the tracker keys, and `--no-cache`,
   which v0.1 defers.
-- **Readable views of changes to `.sinter/`** — tools, views, and
-  automated comments on pull requests that show each new object of
-  `.sinter/` with the keys of its identity objects (names, external ids,
-  pins) in place of their content ids. In v0.1, Interchange gives the
-  records of each object that a change adds to `.sinter/` and of the
-  identity objects that they name; the views themselves wait.
+- **Store-change export and readable views of changes to `.sinter/`** —
+  two-tree export of the objects that a change adds to `.sinter/` and
+  of the identity objects that those objects name. Tools, views, and
+  automated comments on pull requests then show each new object with
+  the keys of its identity objects (names, external ids, pins) in place
+  of their content ids. Both the store-change export and the readable
+  views wait for a later design; in v0.1, Interchange exports the
+  objects of one tree and writes check findings without store objects.
 - **The Command line specification, Views, and Reports' forms for
   persons** — designs that v0.1 defers.
 - **Ideas from OpenSpec** — OpenSpec (openspec.dev) is a framework in
