@@ -48,6 +48,9 @@ external write_stub :
 
 external release : t -> unit = "sinter_wasm_store_release_stub"
 
+(* @satisfies packs#{isolate-grammars@r1, end-parses@r1}
+   Each store isolates its instances' memory, tables, globals, and fuel from
+   every other store and bounds execution by finite limits. *)
 let create engine (limits : Instance.limits) =
   create_stub engine limits.fuel limits.memory limits.table
 

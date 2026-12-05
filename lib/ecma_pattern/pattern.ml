@@ -47,6 +47,9 @@ let back_references ~depth bytes =
   in
   go 0 Plain 0 0
 
+(* @satisfies conformance#end-runs-at-limits@r1
+   The compiler bounds group nesting depth and memory allocation, returning
+   [Too_deep] or [Too_large] when a pattern exceeds a limit. *)
 let compile ?(depth = default_depth) ?(memory = default_compile_memory) source =
   check_count "depth" depth;
   if depth > most_depth then
@@ -92,6 +95,9 @@ let utf_16 bytes count =
 let too_long count = count > 2_147_483_647
 let size pattern = pattern.size
 
+(* @satisfies packs#end-parses@r1
+   The matcher bounds execution steps and memory allocation so every pattern
+   test ends cleanly. *)
 let test ?(steps = default_steps) ?(memory = default_test_memory) pattern
     subject =
   check_count "number of steps" steps;

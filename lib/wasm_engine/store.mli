@@ -20,8 +20,8 @@
     A store holds its memories until {!release}. The caller releases each store
     that it makes, on every path, with [Fun.protect]. When no value reaches a
     store that the caller did not release, the garbage collector releases the
-    store. When a domain uses a store while another domain uses it, the second
-    use gives [Error Busy] and changes nothing. *)
+    store. When a domain or thread uses a store while another domain or thread
+    uses it, the second use gives [Error Busy] and changes nothing. *)
 
 type t
 (** A store. *)
@@ -62,7 +62,7 @@ val instantiate :
     is [Error] when the instantiation fails. It is [Error (Fault _)] when the
     value of an import does not have the type of that import: here [Fault] also
     means that the engine could not instantiate [m] with those values. It is
-    [Error Busy] when another domain uses [store] at the same time.
+    [Error Busy] when another domain or thread uses [store] at the same time.
 
     @raise Invalid_argument
       when [store] was released, when [m] is not a module of the engine of
@@ -79,9 +79,9 @@ val invoke :
   ('a, Instance.failure) result
 (** [invoke store i name arguments result_type] invokes the function export
     [name] of [i] with [arguments], and gives its result. It is [Error] when the
-    invocation fails, and [Error Busy] when another domain uses [store] at the
-    same time. Each invocation in [store] takes its fuel from what is left of
-    the fuel of [store].
+    invocation fails, and [Error Busy] when another domain or thread uses
+    [store] at the same time. Each invocation in [store] takes its fuel from
+    what is left of the fuel of [store].
 
     @raise Invalid_argument
       when [store] was released, when [i] is not an instance of [store], when
@@ -95,7 +95,7 @@ val grow_memory :
     byte 0, to the memory export [name] of [i], and gives the number of pages
     that it had before. It runs no code. It is [Error (Stopped Memory)] when the
     growth stops, as {!create} says, and then the memory does not change; and
-    [Error Busy] when another domain uses [store] at the same time.
+    [Error Busy] when another domain or thread uses [store] at the same time.
 
     @raise Invalid_argument
       when [store] was released, when [i] is not an instance of [store], when
@@ -107,7 +107,7 @@ val grow_table :
     table export [name] of [i], and gives the number of elements that it had
     before. It runs no code. It is [Error (Stopped Table)] when the growth
     stops, as {!create} says, and then the table does not change; and
-    [Error Busy] when another domain uses [store] at the same time.
+    [Error Busy] when another domain or thread uses [store] at the same time.
 
     @raise Invalid_argument
       when [store] was released, when [i] is not an instance of [store], when
@@ -116,8 +116,8 @@ val grow_table :
 
 val memory_size : t -> instance -> string -> (int, Instance.failure) result
 (** [memory_size store i name] is the number of bytes of the memory export
-    [name] of [i] now. It is [Error Busy] when another domain uses [store] at
-    the same time.
+    [name] of [i] now. It is [Error Busy] when another domain or thread uses
+    [store] at the same time.
 
     @raise Invalid_argument
       when [store] was released, when [i] is not an instance of [store], or when
@@ -133,7 +133,7 @@ val read :
   (string, Instance.failure) result
 (** [read store i ~memory ~address ~length] is the [length] bytes of the memory
     export [memory] of [i] from [address] on, in their order. It is [Error Busy]
-    when another domain uses [store] at the same time.
+    when another domain or thread uses [store] at the same time.
 
     @raise Invalid_argument
       when [store] was released, when [i] is not an instance of [store], when
@@ -151,7 +151,7 @@ val write :
 (** [write store i ~memory ~address bytes] puts [bytes] into the memory export
     [memory] of [i], in their order, from [address] on. It changes no other byte
     of the memories of [store], and runs no code. It is [Error Busy], and writes
-    nothing, when another domain uses [store] at the same time.
+    nothing, when another domain or thread uses [store] at the same time.
 
     @raise Invalid_argument
       when [store] was released, when [i] is not an instance of [store], when
@@ -161,6 +161,6 @@ val write :
 
 val release : t -> unit
 (** [release store] frees [store], with its instances, memories, and tables. A
-    release of a store that was released does nothing. When another domain uses
-    [store] at the same time, that domain frees the store at the end of its use.
-*)
+    release of a store that was released does nothing. When another domain or
+    thread uses [store] at the same time, that domain or thread frees the store
+    at the end of its use. *)

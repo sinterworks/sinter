@@ -17,8 +17,9 @@
     An instance holds its memories until {!release}. The caller releases each
     instance that it makes, on every path, with [Fun.protect]. A value that
     reaches an instance that the caller did not release also releases it when
-    the garbage collector frees it. When a domain uses an instance while another
-    domain uses it, the second use gives [Error Busy] and changes nothing.
+    the garbage collector frees it. When a domain or thread uses an instance
+    while another domain or thread uses it, the second use gives [Error Busy]
+    and changes nothing.
 
     A function of this module raises [Failure] only when the engine stops on an
     internal fault. *)
@@ -69,30 +70,14 @@ type failure =
           [table.grow] asked for a size within the maximum of the memory or of
           the table that would pass the limit of memory or of table elements *)
   | Busy
-      (** another domain used the instance at the same time; the use did nothing
-      *)
+      (** another domain or thread used the instance at the same time; the use
+          did nothing *)
   | Fault of string
       (** the engine could not run the code, such as when the system gave no
           memory, with its message for a person *)
 
 type t
 (** An instance. *)
-
-(* @satisfies packs#isolate-adapters=v1
-   Each instance is a new instance of its module, made with no import in a new
-   store, and its code runs as the WebAssembly Core Specification 2.0 defines,
-   with the program as its embedder and these limits as its only choices. *)
-
-(* @satisfies conformance#report-stops-at-limits=v1
-   A stop of the code at a limit of the program gives [Stack_exhausted] or
-   [Stopped] with the limit, apart from a trap, so the caller can report the
-   limit at which the program stopped. *)
-
-(* @satisfies packs#end-adapter-code=v1
-   Every instance has limits, and its fuel bounds all of its code: the
-   instantiation and each invocation stop when the fuel is used, and the limit
-   of memory bounds the work of one instruction. So the code of an instance
-   always ends. *)
 
 val create : Wasm_module.t -> limits -> (t, failure) result
 (** [create m limits] is a new instance of [m], with no import, in a new store,
@@ -122,9 +107,9 @@ val invoke :
   t -> string -> Value.t list -> 'a Result_type.t -> ('a, failure) result
 (** [invoke i name arguments result_type] invokes the function export [name] of
     [i] with [arguments], and gives its result. It is [Error] when the
-    invocation fails, and [Error Busy] when another domain uses [i] at the same
-    time. Each invocation of [i] takes its fuel from what is left of the fuel of
-    [i].
+    invocation fails, and [Error Busy] when another domain or thread uses [i] at
+    the same time. Each invocation of [i] takes its fuel from what is left of
+    the fuel of [i].
 
     @raise Invalid_argument
       when [i] was released, when [i] exports no function named [name], when the
@@ -133,7 +118,8 @@ val invoke :
 
 val memory_size : t -> string -> (int, failure) result
 (** [memory_size i name] is the number of bytes of the memory export [name] of
-    [i] now. It is [Error Busy] when another domain uses [i] at the same time.
+    [i] now. It is [Error Busy] when another domain or thread uses [i] at the
+    same time.
 
     @raise Invalid_argument
       when [i] was released, or when [i] exports no memory named [name]. *)
@@ -142,7 +128,7 @@ val read :
   t -> memory:string -> address:int -> length:int -> (string, failure) result
 (** [read i ~memory ~address ~length] is the [length] bytes of the memory export
     [memory] of [i] from [address] on, in their order. It is [Error Busy] when
-    another domain uses [i] at the same time.
+    another domain or thread uses [i] at the same time.
 
     @raise Invalid_argument
       when [i] was released, when [i] exports no memory named [memory], or when
@@ -154,7 +140,7 @@ val write :
 (** [write i ~memory ~address bytes] puts [bytes] into the memory export
     [memory] of [i], in their order, from [address] on. It changes no other byte
     of the memories of [i], and runs no code. It is [Error Busy], and writes
-    nothing, when another domain uses [i] at the same time.
+    nothing, when another domain or thread uses [i] at the same time.
 
     @raise Invalid_argument
       when [i] was released, when [i] exports no memory named [memory], or when
@@ -164,5 +150,5 @@ val write :
 val release : t -> unit
 (** [release i] frees the store of [i], with its memories and its tables. A
     release of an instance that was released does nothing. When another domain
-    uses [i] at the same time, that domain frees the store at the end of its
-    use. *)
+    or thread uses [i] at the same time, that domain or thread frees the store
+    at the end of its use. *)

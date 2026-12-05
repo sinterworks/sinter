@@ -10,8 +10,11 @@
 #include <caml/fail.h>
 #include <caml/memory.h>
 #include <caml/mlvalues.h>
+#include <caml/signals.h>
 
 #include "sinter_wasm_engine.h"
+
+static const uint8_t empty_bytes[1] = {0};
 
 #define Handle_val(v) (*((void **)Data_custom_val(v)))
 
@@ -104,15 +107,27 @@ CAMLprim value sinter_wasm_engine_create_stub(value stack) {
 CAMLprim value sinter_wasm_module_compile_stub(value engine, value bytes) {
   CAMLparam2(engine, bytes);
   CAMLlocal1(handle);
+  sinter_wasm_engine *engine_ptr = Engine_val(engine);
+  size_t length = caml_string_length(bytes);
+  uint8_t *copy = NULL;
+  if (length > 0) {
+    copy = malloc(length);
+    if (copy == NULL) {
+      caml_raise_out_of_memory();
+    }
+    memcpy(copy, String_val(bytes), length);
+  }
+  const uint8_t *source = length > 0 ? copy : empty_bytes;
   sinter_wasm_bytes message = {NULL, 0};
-  sinter_wasm_module *module = sinter_wasm_module_new(
-      Engine_val(engine), (const uint8_t *)String_val(bytes),
-      caml_string_length(bytes), &message);
+  caml_enter_blocking_section();
+  sinter_wasm_module *module =
+      sinter_wasm_module_new(engine_ptr, source, length, &message);
+  caml_leave_blocking_section();
+  free(copy);
   if (module == NULL) {
     CAMLreturn(result_error(take_text(message)));
   }
-  handle =
-      alloc_handle(&module_operations, module, caml_string_length(bytes));
+  handle = alloc_handle(&module_operations, module, length);
   CAMLreturn(result_ok(handle));
 }
 
@@ -364,14 +379,17 @@ CAMLprim value sinter_wasm_instance_create_stub(value module, value fuel,
                                                 value memory, value table) {
   CAMLparam4(module, fuel, memory, table);
   CAMLlocal1(handle);
+  sinter_wasm_module *module_ptr = Module_val(module);
   sinter_wasm_limits limits;
   limits.fuel = (uint64_t)Long_val(fuel);
   limits.memory = (uint64_t)Long_val(memory);
   limits.table = (uint64_t)Long_val(table);
   int32_t code = SINTER_WASM_DONE;
   sinter_wasm_failure failure = {SINTER_WASM_FAILURE_FAULT, {NULL, 0}};
+  caml_enter_blocking_section();
   sinter_wasm_instance *instance =
-      sinter_wasm_instance_new(Module_val(module), limits, &code, &failure);
+      sinter_wasm_instance_new(module_ptr, limits, &code, &failure);
+  caml_leave_blocking_section();
   if (instance != NULL) {
     handle = alloc_box(&instance_operations, instance, release_instance);
     CAMLreturn(result_ok(handle));
@@ -404,12 +422,26 @@ CAMLprim value sinter_wasm_instance_invoke_stub(value instance, value name,
     give_back(box);
     caml_raise_out_of_memory();
   }
+  size_t name_len = caml_string_length(name);
+  uint8_t *name_copy = NULL;
+  if (name_len > 0) {
+    name_copy = malloc(name_len);
+    if (name_copy == NULL) {
+      free(given);
+      give_back(box);
+      caml_raise_out_of_memory();
+    }
+    memcpy(name_copy, String_val(name), name_len);
+  }
+  const uint8_t *name_src = name_len > 0 ? name_copy : empty_bytes;
   uint32_t kind = (uint32_t)Int_val(result_type);
   sinter_wasm_value number = {0, 0};
   sinter_wasm_failure failure = {SINTER_WASM_FAILURE_FAULT, {NULL, 0}};
+  caml_enter_blocking_section();
   int32_t code = sinter_wasm_instance_invoke(
-      pointer, (const uint8_t *)String_val(name), caml_string_length(name),
-      given, count, kind, &number, &failure);
+      pointer, name_src, name_len, given, count, kind, &number, &failure);
+  caml_leave_blocking_section();
+  free(name_copy);
   free(given);
   if (code == SINTER_WASM_MISUSE) {
     raise_misuse_after(box, failure.message);
@@ -600,6 +632,7 @@ static value failed_after(struct box *box, int32_t code,
 CAMLprim value sinter_wasm_store_instantiate_stub(value store, value module,
                                                   value sources) {
   CAMLparam3(store, module, sources);
+  sinter_wasm_module *module_ptr = Module_val(module);
   struct box *box = Box_val(store);
   if (!take(box)) {
     CAMLreturn(result_error(busy_failure));
@@ -607,33 +640,65 @@ CAMLprim value sinter_wasm_store_instantiate_stub(value store, value module,
   sinter_wasm_store *pointer = live_store(box);
   mlsize_t count = Wosize_val(sources);
   sinter_wasm_import *imports = NULL;
+  uint8_t *names_buf = NULL;
   if (count > 0) {
     imports = calloc(count, sizeof(sinter_wasm_import));
     if (imports == NULL) {
       give_back(box);
       caml_raise_out_of_memory();
     }
-  }
-  for (mlsize_t i = 0; i < count; i++) {
-    value source = Field(sources, i);
-    if (Is_long(source)) {
-      imports[i].kind = 2;
-    } else if (Tag_val(source) == 0) {
-      imports[i].kind = 0;
-      imports[i].instance = (uint64_t)Long_val(Field(source, 0));
-      imports[i].name = (const uint8_t *)String_val(Field(source, 1));
-      imports[i].name_len = caml_string_length(Field(source, 1));
-    } else {
-      imports[i].kind = 1;
-      imports[i].mutable_ = Bool_val(Field(source, 0));
-      imports[i].value = Int32_val(Field(source, 1));
+    size_t names_total = 0;
+    for (mlsize_t i = 0; i < count; i++) {
+      value source = Field(sources, i);
+      if (!Is_long(source) && Tag_val(source) == 0) {
+        size_t len = caml_string_length(Field(source, 1));
+        if (len > SIZE_MAX - names_total) {
+          free(imports);
+          give_back(box);
+          caml_raise_out_of_memory();
+        }
+        names_total += len;
+      }
+    }
+    if (names_total > 0) {
+      names_buf = malloc(names_total);
+      if (names_buf == NULL) {
+        free(imports);
+        give_back(box);
+        caml_raise_out_of_memory();
+      }
+    }
+    size_t offset = 0;
+    for (mlsize_t i = 0; i < count; i++) {
+      value source = Field(sources, i);
+      if (Is_long(source)) {
+        imports[i].kind = 2;
+      } else if (Tag_val(source) == 0) {
+        imports[i].kind = 0;
+        imports[i].instance = (uint64_t)Long_val(Field(source, 0));
+        size_t len = caml_string_length(Field(source, 1));
+        imports[i].name_len = len;
+        if (len > 0) {
+          memcpy(names_buf + offset, String_val(Field(source, 1)), len);
+          imports[i].name = names_buf + offset;
+          offset += len;
+        } else {
+          imports[i].name = empty_bytes;
+        }
+      } else {
+        imports[i].kind = 1;
+        imports[i].mutable_ = Bool_val(Field(source, 0));
+        imports[i].value = Int32_val(Field(source, 1));
+      }
     }
   }
   uint64_t index = 0;
   sinter_wasm_failure failure = {SINTER_WASM_FAILURE_FAULT, {NULL, 0}};
-  int32_t code = sinter_wasm_store_instantiate(pointer, Module_val(module),
-                                               imports, count, &index,
-                                               &failure);
+  caml_enter_blocking_section();
+  int32_t code = sinter_wasm_store_instantiate(pointer, module_ptr, imports,
+                                               count, &index, &failure);
+  caml_leave_blocking_section();
+  free(names_buf);
   free(imports);
   if (code == SINTER_WASM_DONE) {
     give_back(box);
@@ -652,18 +717,34 @@ CAMLprim value sinter_wasm_store_invoke_stub(value store, value instance,
     CAMLreturn(result_error(busy_failure));
   }
   sinter_wasm_store *pointer = live_store(box);
+  uint64_t instance_index = (uint64_t)Long_val(instance);
   mlsize_t count = Wosize_val(arguments);
   sinter_wasm_value *given = values_of(arguments, count);
   if (count > 0 && given == NULL) {
     give_back(box);
     caml_raise_out_of_memory();
   }
+  size_t name_len = caml_string_length(name);
+  uint8_t *name_copy = NULL;
+  if (name_len > 0) {
+    name_copy = malloc(name_len);
+    if (name_copy == NULL) {
+      free(given);
+      give_back(box);
+      caml_raise_out_of_memory();
+    }
+    memcpy(name_copy, String_val(name), name_len);
+  }
+  const uint8_t *name_src = name_len > 0 ? name_copy : empty_bytes;
   uint32_t kind = (uint32_t)Int_val(result_type);
   sinter_wasm_value number = {0, 0};
   sinter_wasm_failure failure = {SINTER_WASM_FAILURE_FAULT, {NULL, 0}};
+  caml_enter_blocking_section();
   int32_t code = sinter_wasm_store_invoke(
-      pointer, (uint64_t)Long_val(instance), (const uint8_t *)String_val(name),
-      caml_string_length(name), given, count, kind, &number, &failure);
+      pointer, instance_index, name_src, name_len, given, count, kind, &number,
+      &failure);
+  caml_leave_blocking_section();
+  free(name_copy);
   free(given);
   if (code == SINTER_WASM_DONE) {
     give_back(box);
