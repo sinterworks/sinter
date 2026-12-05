@@ -18,26 +18,21 @@
   gen_diff_vectors
   items_json
   items_reference
-  set_vectors
   test_branch_names
   test_code_tag_texts
   test_commit_graphs
-  test_data_forms_toml
   test_documents
   test_dylink
   test_ecma_pattern
   test_finding_parts
   test_git_model
   test_grammars
-  test_json_lines
   test_markdown_tag_texts
   test_origins
   test_pack_descriptor
   test_packs
   test_parse_tree
   test_tag_inputs
-  test_test_vector_file_name
-  test_test_vectors
   test_tree_inputs
   test_tree_items
   test_wildmatch
@@ -64,7 +59,10 @@
   sinter_markdown_limits
   sinter_inline_citations
   sinter_hashes
+  sinter_json
   sinter_toml
+  sinter_data_forms_toml
+  sinter_test_vectors
   sinter_xml
   sinter_wasm_engine
   digestif.c
@@ -87,7 +85,13 @@
   sinter_identifiers
   sinter_markdown_limits
   sinter_inline_citations
+  sinter_json
   sinter_xml
+  sinter_toml
+  sinter_data_forms_toml
+  sinter_test_vectors
+  sinter_hashes
+  digestif.c
   unix
   yojson))
 

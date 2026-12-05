@@ -2,15 +2,15 @@
 (* Copyright 2026 The Sinter Authors *)
 
 open Sinter_text
-open Sinter_json_lines
 open Sinter_test_vectors
+module Json = Sinter_json
 
-type t = Test_vector_set.t
+type t = Test_vector_set.t Lazy.t
 
 let path design =
   Filename.concat "../docs/designs" (design ^ ".test-vectors.jsonl")
 
-let read design =
+let load design =
   let content = In_channel.with_open_bin (path design) In_channel.input_all in
   let fail line problem =
     failwith (Printf.sprintf "%s line %d: %s" (path design) line problem)
@@ -25,10 +25,13 @@ let read design =
   | Error (Other_schema line) ->
       fail line "the form has another schema than an earlier line of the group"
 
-let vectors (set : t) name =
+let read design : t = lazy (load design)
+let set (vectors : t) = Lazy.force vectors
+
+let vectors (vectors : t) name =
   List.filter
     (fun (vector : Test_vector_set.vector) -> vector.group = name)
-    set.vectors
+    (set vectors).vectors
 
 let text t = Json.string t
 
@@ -118,14 +121,14 @@ let check_vector give (line, (vector : Test_vector_set.vector)) =
                 (Option.value answer.result ~default:"-")
                 (print answer.values)))
 
-let lines (set : t) name =
+let lines (vectors : t) name =
   List.filter
     (fun (_, (vector : Test_vector_set.vector)) -> vector.group = name)
-    (List.mapi (fun index vector -> (index + 1, vector)) set.vectors)
+    (List.mapi (fun index vector -> (index + 1, vector)) (set vectors).vectors)
 
-let group (set : t) ~name ~form give =
+let group (vectors : t) ~name ~form give =
   let run () =
-    let held = lines set name in
+    let held = lines vectors name in
     List.iter
       (fun (line, (vector : Test_vector_set.vector)) ->
         if vector.form <> form then
@@ -149,7 +152,7 @@ let tests design groups =
         `Quick group.run)
     groups
 
-let covers design (set : t) groups =
+let covers design (vectors : t) groups =
   Alcotest.test_case
     (Printf.sprintf "each vector group of %s has one test" design) `Quick
     (fun () ->
@@ -158,5 +161,5 @@ let covers design (set : t) groups =
         (List.sort_uniq String.compare
            (List.map
               (fun (vector : Test_vector_set.vector) -> vector.group)
-              set.vectors))
+              (set vectors).vectors))
         (List.sort String.compare (List.map (fun group -> group.name) groups)))

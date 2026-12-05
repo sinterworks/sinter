@@ -96,60 +96,92 @@ let give_root_table (vector : Vectors.vector) =
         (`Assoc
            [ ("root-table", M.table_form (model_table document.root_table)) ])
 
-(* @verifies data-forms#toml[give-root-table]
-   The test gives the bytes of each vector to the adapter and fails unless it
-   gives "valid" and a root table whose form is the form of the vector. *)
+(* @verifies data-forms#{toml-document-vector@r1, read-toml@r1}
+   The test gives the bytes of each vector of the group give-root-table to
+   the adapter and fails unless it gives "valid" and a root table whose form
+   is the form of the vector. *)
 let give_root_table_vectors =
   Vectors.group toml_set ~name:"give-root-table"
-    ~form:"#toml-document-vector=v1" give_root_table
+    ~form:"#toml-document-vector@r1" give_root_table
 
-(* @verifies data-forms#toml[reject-byte-sequence]
+(* @verifies data-forms#{toml-document-vector@r1, read-toml@r1}
    The test fails when the adapter gives "valid" and a table for a byte
-   sequence that the vector calls invalid. *)
+   sequence of the group reject-byte-sequence, which the vector calls
+   invalid. *)
 let reject_byte_sequence_vectors =
   Vectors.group toml_set ~name:"reject-byte-sequence"
-    ~form:"#toml-document-vector=v1" give_root_table
+    ~form:"#toml-document-vector@r1" give_root_table
+
+let input_member name (vector : Vectors.vector) =
+  match member name vector.input with
+  | Some value -> value
+  | None ->
+      Alcotest.failf "the input of line %d has no member %s" vector.line name
+
+let document_bytes vector =
+  match input_member "document" vector with
+  | `String hex -> V.of_hex hex
+  | other ->
+      Alcotest.failf "not a JSON string: %s" (Yojson.Basic.to_string other)
+
+let spans_at wanted (document : D.document) =
+  List.filter (same_subject wanted) (span_forms document)
 
 let give_span (vector : Vectors.vector) =
-  match (D.read (input_bytes vector), vector.values) with
-  | D.No_result, _ -> no_result
-  | D.Invalid, _ -> invalid
-  | D.Valid document, Some wanted -> (
-      match List.filter (same_subject wanted) (span_forms document) with
-      | [ span ] -> valid span
-      | spans -> valid (`List spans))
-  | D.Valid _, None -> Alcotest.fail "a vector of give-span has no values"
-
-(* @verifies data-forms#toml[give-span]
-   The test fails when the adapter gives, for the subject and the location
-   of the vector, a span whose start or end differs from the vector, or a
-   result other than "valid". *)
-let give_span_vectors =
-  Vectors.group toml_set ~name:"give-span" ~form:"#toml-span-vector=v1"
-    give_span
-
-let give_omit_span (vector : Vectors.vector) =
-  match D.read (input_bytes vector) with
+  let wanted =
+    `Assoc
+      (List.filter_map
+         (fun name ->
+           Option.map (fun value -> (name, value)) (member name vector.input))
+         [ "of"; "location"; "index" ])
+  in
+  match D.read (document_bytes vector) with
   | D.No_result -> no_result
   | D.Invalid -> invalid
   | D.Valid document -> (
-      let location =
-        match Option.bind vector.values (member "no-span-at") with
-        | Some location -> location
-        | None -> Alcotest.fail "a vector of omit-span has no no-span-at"
-      in
-      let wanted =
-        `Assoc [ ("location", location); ("of", `String "toml-value") ]
-      in
-      match List.filter (same_subject wanted) (span_forms document) with
-      | [] -> valid (`Assoc [ ("no-span-at", location) ])
+      match spans_at wanted document with
+      | [] -> valid (`Assoc [])
+      | [ span ] ->
+          valid
+            (`Assoc
+               (List.filter_map
+                  (fun name ->
+                    Option.map (fun value -> (name, value)) (member name span))
+                  [ "end"; "start" ]))
       | spans -> valid (`Assoc [ ("spans", `List spans) ]))
 
-(* @verifies data-forms#toml[omit-span]
-   The test fails when the adapter gives a span of a TOML value at the
-   location of the vector, which has no span. *)
+(* @verifies data-forms#{toml-span-vector@r1, read-toml@r1, give-toml-spans@r1}
+   The test reads the document of each vector of the group give-span and
+   fails when the result differs from the vector, when the reader gives a
+   span for the target of the vector whose start or end differs from the
+   vector, or when it gives a span where the vector has none, or none where
+   the vector has one. *)
+let give_span_vectors =
+  Vectors.group toml_set ~name:"give-span" ~form:"#toml-span-vector@r1"
+    give_span
+
+let give_omit_span (vector : Vectors.vector) =
+  let wanted =
+    `Assoc
+      [
+        ("location", input_member "location" vector);
+        ("of", `String "toml-value");
+      ]
+  in
+  match D.read (document_bytes vector) with
+  | D.No_result -> no_result
+  | D.Invalid -> invalid
+  | D.Valid document -> (
+      match spans_at wanted document with
+      | [] -> valid (`Assoc [])
+      | spans -> valid (`Assoc [ ("spans", `List spans) ]))
+
+(* @verifies data-forms#{toml-span-vector@r1, give-toml-spans@r1}
+   The test fails when the reader gives a span of a TOML value at the
+   location of a vector of the group omit-span, which has no value span, or
+   a result other than the result of the vector. *)
 let omit_span_vectors =
-  Vectors.group toml_set ~name:"omit-span" ~form:"#toml-span-vector=v1"
+  Vectors.group toml_set ~name:"omit-span" ~form:"#toml-span-vector@r1"
     give_omit_span
 
 let adapter bytes =
@@ -157,7 +189,7 @@ let adapter bytes =
   | D.Valid document -> Some (M.Table (model_table document.root_table))
   | D.Invalid | D.No_result -> None
 
-(* @verifies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @verifies data-forms#read-toml@r1
    The test gives byte sequences at the edges of the reading rules and of
    the syntax of TOML 1.1.0 that no vector holds, and fails when the adapter
    gives "invalid" for a TOML document or "valid" for another byte sequence,
@@ -180,7 +212,7 @@ let toml_test_reader bytes =
   | D.Invalid -> Error "invalid"
   | D.No_result -> Ok (M.String "<no result>")
 
-(* @verifies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @verifies data-forms#read-toml@r1
    The test fails when the adapter gives "invalid" for a valid case of the
    official TOML test suite, or a root table other than the value of its
    JSON file. *)
@@ -193,7 +225,7 @@ let every_valid_case_of_toml_test_is_valid =
         (Test_toml_reader.valid_case_fault toml_test_reader)
         ())
 
-(* @verifies data-forms#read-toml=v1
+(* @verifies data-forms#read-toml@r1
    The test fails when the adapter gives "valid" for an invalid case of the
    official TOML test suite. *)
 let every_invalid_case_of_toml_test_is_invalid =
@@ -237,7 +269,7 @@ let expected_spans (document : M.document) =
 
 let canonical json = Yojson.Basic.to_string (Yojson.Basic.sort json)
 
-(* @verifies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @verifies data-forms#read-toml@r1
    The test writes generated root tables as TOML documents in many syntaxes
    and fails when the adapter gives "invalid" for one, or a root table that
    is not equal to the root table that was written. *)
@@ -253,7 +285,7 @@ let reads_generated_documents =
       | D.Invalid -> QCheck2.Test.fail_reportf "gives invalid"
       | D.No_result -> QCheck2.Test.fail_reportf "gives no result")
 
-(* @verifies data-forms#give-only-toml-spans=v1
+(* @verifies data-forms#give-toml-spans@r1
    The test computes the span pairs of each generated document from the
    bytes that the writer wrote for each value and each key, and fails when
    the adapter gives a span pair that is not one of them, or a line number
@@ -286,7 +318,7 @@ let gives_a_result_for_outside_data =
       | D.Valid _ | D.Invalid -> true
       | D.No_result -> false)
 
-(* @verifies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @verifies data-forms#read-toml@r1
    The test fails when the adapter gives "invalid", or a root table of
    another depth, for documents nested far deeper than any vector. *)
 let reads_deep_nesting_with_a_small_stack () =
@@ -340,7 +372,7 @@ let gives_tables_in_the_order_of_their_texts =
 let limits_gen =
   QCheck2.Gen.(pair M.document_gen (pair (int_range 0 5) (int_range 0 5)))
 
-(* @verifies data-forms#read-toml=v1
+(* @verifies data-forms#read-toml@r1
    The test reads generated TOML documents with the limits of the reader and
    fails when the adapter gives "invalid" for one, or gives a result other
    than the result without limits. *)
@@ -388,7 +420,7 @@ let gives_no_result_only_at_a_limit () =
       outcome ~max_depth:1 "a = [[1]]\na = 1\n";
     ]
 
-(* @verifies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @verifies data-forms#read-toml@r1
    The test gives decimal floats that round to positive or negative infinity in
    IEEE 754-2019 binary64 and fails when the adapter gives "invalid" or a float
    other than that signed infinity. *)
@@ -407,7 +439,7 @@ let overflowing_decimal_floats_give_infinity =
           Float.equal x expected && String.equal (M.float_form x) expected_form
       | _ -> false)
 
-(* @verifies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @verifies data-forms#read-toml@r1
    The test gives offset date-times with -00:00, +00:00, Z, and z and fails
    when -00:00 does not give the unknown local offset, when +00:00, Z, or z does
    not give the offset 0, or when -00:00 equals the offset 0. *)
@@ -438,6 +470,30 @@ let unknown_local_offset_is_distinct_from_zero_offset =
           && not (M.equal unknown lower_z)
       | _ -> false)
 
+let document_of_size size =
+  String.concat ""
+    (List.init size (fun index ->
+         Printf.sprintf
+           "[t%d]\n\
+            \"k\u{e9}\" = \"v\\u00e9%d\" # c\n\
+            n = [ %d, 0x1f, 1.5, 1979-05-27T07:32:00Z, { a.b = 'x' } ]\n"
+           index index index))
+
+let valid_document_of_size size =
+  let bytes = document_of_size size in
+  match D.read bytes with
+  | D.Valid _ -> bytes
+  | D.Invalid | D.No_result -> Alcotest.failf "no TOML document of size %d" size
+
+(* @verifies data-forms#{read-toml@r1, give-toml-spans@r1}
+   The test reads documents of n and 4n tables and fails when the words that
+   the reader allocates, or its time, grow faster than the size times a
+   margin. *)
+let the_work_grows_linearly () =
+  Counted_work.check_growth ~margin:1.5 ~sizes:(500, 2_000)
+    ~input:valid_document_of_size D.read;
+  Time_growth.check ~bound:10. ~size:500 ~input:valid_document_of_size D.read
+
 let vector_groups =
   [
     give_root_table_vectors;
@@ -465,4 +521,6 @@ let tests =
       Alcotest.test_case
         "read gives valid for deep nesting and long keys, with a small stack"
         `Quick reads_deep_nesting_with_a_small_stack;
+      Alcotest.test_case "the work of read grows linearly with the document"
+        `Quick the_work_grows_linearly;
     ]

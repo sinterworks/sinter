@@ -38,6 +38,12 @@ let add_canonical_string buffer text =
     text;
   Buffer.add_char buffer '"'
 
+let compare_key_bytes a b =
+  match (Text.decode a, Text.decode b) with
+  | Ok a, Ok b -> Sinter_json.compare_keys a b
+  | Error _, _ | _, Error _ ->
+      invalid_arg "a key of a canonical vector line is not valid UTF-8"
+
 let rec add_canonical_json buffer (json : Yojson.Basic.t) =
   match json with
   | `Bool true -> Buffer.add_string buffer "true"
@@ -55,7 +61,7 @@ let rec add_canonical_json buffer (json : Yojson.Basic.t) =
   | `Assoc members ->
       Buffer.add_char buffer '{';
       let sorted =
-        List.sort (fun (a, _) (b, _) -> String.compare a b) members
+        List.sort (fun (a, _) (b, _) -> compare_key_bytes a b) members
       in
       List.iteri
         (fun index (key, value) ->
@@ -1625,12 +1631,768 @@ let generate_identifiers ~count state =
       | 8 -> id_gen_inline_vector state
       | _ -> id_gen_canonical_vector state)
 
+module Json = Sinter_json
+module Toml_doc = Sinter_data_forms_toml.Data_forms_toml
+module Hash = Sinter_hashes.Hash
+module Vector_set = Sinter_test_vectors.Test_vector_set
+
+let rec yojson_of_json : Json.t -> Yojson.Basic.t = function
+  | Json.String text -> `String (Text.encode text)
+  | Json.Integer number -> `Int number
+  | Json.Boolean value -> `Bool value
+  | Json.Array elements -> `List (List.map yojson_of_json elements)
+  | Json.Object members ->
+      `Assoc
+        (List.map
+           (fun (key, value) -> (Text.encode key, yojson_of_json value))
+           members)
+
+let df_line ~form ~group ~input ?result ?values () : Yojson.Basic.t =
+  `Assoc
+    (List.filter_map Fun.id
+       [
+         Some ("form", `String form);
+         Some ("group", `String group);
+         Some ("input", input);
+         Option.map (fun result -> ("result", `String result)) result;
+         Option.map (fun values -> ("values", values)) values;
+       ])
+
+let json_edge_points =
+  [|
+    0x00;
+    0x08;
+    0x09;
+    0x0A;
+    0x0B;
+    0x0C;
+    0x0D;
+    0x1F;
+    0x20;
+    0x22;
+    0x2F;
+    0x41;
+    0x5C;
+    0x61;
+    0x7F;
+    0xE9;
+    0x301;
+    0x2028;
+    0xD7FF;
+    0xE000;
+    0xFEFF;
+    0xFFFF;
+    0x10000;
+    0x1F600;
+    0x10FFFF;
+  |]
+
+let json_text_bytes state =
+  utf8_of_uchars
+    (List.init (Random.State.int state 4) (fun _ ->
+         Uchar.of_int
+           (if Random.State.int state 3 = 0 then random_scalar state
+            else pick state json_edge_points)))
+
+let json_integers =
+  [|
+    0;
+    1;
+    -1;
+    7;
+    -42;
+    1000;
+    Json.max_integer;
+    Json.min_integer;
+    Json.max_integer - 1;
+    4294967296;
+  |]
+
+let rec random_json state depth =
+  match Random.State.int state (if depth >= 3 then 3 else 5) with
+  | 0 -> Json.string (decode_valid_text (json_text_bytes state))
+  | 1 -> (
+      match
+        Json.integer
+          (if Random.State.bool state then pick state json_integers
+           else Random.State.int state 2000 - 1000)
+      with
+      | Some value -> value
+      | None -> Json.boolean true)
+  | 2 -> Json.boolean (Random.State.bool state)
+  | 3 ->
+      Json.array
+        (List.init (Random.State.int state 4) (fun _ ->
+             random_json state (depth + 1)))
+  | _ -> (
+      let members =
+        List.init (Random.State.int state 4) (fun _ ->
+            ( decode_valid_text
+                (if Random.State.bool state then
+                   pick state [| "a"; "b"; "ab"; "" |]
+                 else json_text_bytes state),
+              random_json state (depth + 1) ))
+      in
+      match Json.object_ members with
+      | Some value -> value
+      | None -> Json.array [])
+
+let json_space state =
+  match Random.State.int state 8 with
+  | 0 -> " "
+  | 1 -> "\t"
+  | 2 -> "\n"
+  | 3 -> "\r\n "
+  | _ -> ""
+
+let hex_case state digits =
+  if Random.State.bool state then String.uppercase_ascii digits else digits
+
+let spell_string state text =
+  let buffer = Buffer.create 16 in
+  Buffer.add_char buffer '"';
+  let escape_unit unit =
+    Buffer.add_string buffer
+      ("\\u" ^ hex_case state (Printf.sprintf "%04x" unit))
+  in
+  let rec go i =
+    if i < String.length text then (
+      let decoded = String.get_utf_8_uchar text i in
+      let point = Uchar.to_int (Uchar.utf_decode_uchar decoded) in
+      let length = Uchar.utf_decode_length decoded in
+      let as_escape = Random.State.int state 4 = 0 in
+      (match point with
+      | 0x22 -> Buffer.add_string buffer "\\\""
+      | 0x5C -> Buffer.add_string buffer "\\\\"
+      | 0x08 ->
+          Buffer.add_string buffer (if as_escape then "\\u0008" else "\\b")
+      | 0x09 ->
+          Buffer.add_string buffer (if as_escape then "\\u0009" else "\\t")
+      | 0x0A ->
+          Buffer.add_string buffer (if as_escape then "\\u000A" else "\\n")
+      | 0x0C ->
+          Buffer.add_string buffer (if as_escape then "\\u000c" else "\\f")
+      | 0x0D ->
+          Buffer.add_string buffer (if as_escape then "\\u000d" else "\\r")
+      | 0x2F when as_escape -> Buffer.add_string buffer "\\/"
+      | point when point < 0x20 -> escape_unit point
+      | point when as_escape && point >= 0x10000 ->
+          let offset = point - 0x10000 in
+          escape_unit (0xD800 + (offset lsr 10));
+          escape_unit (0xDC00 + (offset land 0x3FF))
+      | point when as_escape -> escape_unit point
+      | _ -> Buffer.add_string buffer (String.sub text i length));
+      go (i + length))
+  in
+  go 0;
+  Buffer.add_char buffer '"';
+  Buffer.contents buffer
+
+let shuffle state list =
+  List.map snd
+    (List.sort compare (List.map (fun x -> (Random.State.bits state, x)) list))
+
+let rec spell_json state (value : Json.t) =
+  let around text = json_space state ^ text ^ json_space state in
+  match value with
+  | Json.String text -> spell_string state (Text.encode text)
+  | Json.Integer 0 when Random.State.int state 4 = 0 -> "-0"
+  | Json.Integer number -> Int.to_string number
+  | Json.Boolean b -> if b then "true" else "false"
+  | Json.Array elements ->
+      "["
+      ^ String.concat ","
+          (List.map (fun element -> around (spell_json state element)) elements)
+      ^ json_space state ^ "]"
+  | Json.Object members ->
+      "{"
+      ^ String.concat ","
+          (List.map
+             (fun (key, value) ->
+               around (spell_string state (Text.encode key))
+               ^ ":"
+               ^ around (spell_json state value))
+             (shuffle state members))
+      ^ json_space state ^ "}"
+
+let spelled_json state =
+  json_space state ^ spell_json state (random_json state 0) ^ json_space state
+
+let write_json_line state =
+  let text = spelled_json state in
+  match Json.read_json_text text with
+  | Some value ->
+      Some
+        (df_line ~form:"#write-json-vector@r1" ~group:"write-json"
+           ~input:(`String text)
+           ~values:
+             (`Assoc
+                [
+                  ( "canonical-byte-sequence",
+                    `String (hex_of_bytes (Json.canonical_byte_sequence value))
+                  );
+                ])
+           ())
+  | None -> None
+
+let json_samples =
+  [|
+    "null";
+    "[null]";
+    "1.0";
+    "1e2";
+    "-0";
+    "01";
+    "-";
+    "9007199254740992";
+    "-9007199254740991";
+    "\"\\ud800\"";
+    "\"\\udc00\\ud800\"";
+    "\"\\ud83d\\ude00\"";
+    "\"\\uD83D\\uDE00\"";
+    "[1,]";
+    "{\"a\":1,\"a\":2}";
+    "{\"a\":1,\"\\u0061\":2}";
+    " ";
+    "";
+    "\"\xff\"";
+    "\"\xed\xa0\x80\"";
+    "true false";
+    "tru";
+    "\"a\nb\"";
+    "\"\x7f\"";
+    "\xef\xbb\xbf{}";
+    "{}\n";
+    "{\"\xc3\xa9\":1,\"e\xcc\x81\":2}";
+    "\"\\u00e9\"";
+    "\"\\/\"";
+    "\"\\x41\"";
+    "\"\\u12\"";
+    "\"\\u123G\"";
+    "[[[]]]";
+    "{\"a\":{\"b\":[true,false]}}";
+  |]
+
+let corrupt state bytes =
+  let length = String.length bytes in
+  let at = if length = 0 then 0 else Random.State.int state (length + 1) in
+  let byte () =
+    if Random.State.bool state then
+      pick state
+        [|
+          '"'; '\\'; '{'; '}'; '['; ']'; ','; ':'; '='; '\n'; '#'; '.'; 'u'; '0';
+        |]
+    else Char.chr (Random.State.int state 256)
+  in
+  match Random.State.int state 3 with
+  | 0 ->
+      String.sub bytes 0 at
+      ^ String.make 1 (byte ())
+      ^ String.sub bytes at (length - at)
+  | 1 when at < length ->
+      String.sub bytes 0 at ^ String.sub bytes (at + 1) (length - at - 1)
+  | _ when at < length ->
+      String.sub bytes 0 at
+      ^ String.make 1 (byte ())
+      ^ String.sub bytes (at + 1) (length - at - 1)
+  | _ -> bytes ^ String.make 1 (byte ())
+
+let read_json_line state =
+  let bytes =
+    match Random.State.int state 4 with
+    | 0 -> pick state json_samples
+    | 1 -> corrupt state (spelled_json state)
+    | _ -> spelled_json state
+  in
+  let result, values =
+    match Json.read_json_text bytes with
+    | Some value -> ("valid", `Assoc [ ("json-value", yojson_of_json value) ])
+    | None -> ("invalid", `Assoc [])
+  in
+  df_line ~form:"#read-json-vector@r1" ~group:"read-json"
+    ~input:(`String (hex_of_bytes bytes))
+    ~result ~values ()
+
+let toml_keys =
+  [|
+    "a"; "b"; "c-d"; "e_1"; "\"b c\""; "'lit'"; "\"\xc3\xa9\""; "\"\""; "1"; "x";
+  |]
+
+let toml_values =
+  [|
+    "1";
+    "-17";
+    "+5";
+    "0";
+    "-0";
+    "1_000";
+    "0x1f";
+    "0o17";
+    "0b101";
+    "9223372036854775807";
+    "-9223372036854775808";
+    "9223372036854775808";
+    "0x7fffffffffffffff";
+    "0x8000000000000000";
+    "1.5";
+    "-0.0";
+    "0.1";
+    "6.02e23";
+    "1e-3";
+    "inf";
+    "-inf";
+    "nan";
+    "+nan";
+    "3.14159";
+    "1e300";
+    "99999999999999999999.0";
+    "true";
+    "false";
+    "\"s\"";
+    "\"tab\\tq\\\"\"";
+    "\"\\u00e9\\U0001F600\"";
+    "\"\\e\\x41\"";
+    "'lit\\n'";
+    "\"\"\"\nml\r\nx\"\"\"";
+    "'''\nraw'''";
+    "1979-05-27T07:32:00Z";
+    "1979-05-27T07:32:00-00:00";
+    "1979-05-27T00:32:00.999999999123-07:00";
+    "1979-05-27T07:32:00";
+    "1979-05-27";
+    "07:32:00";
+    "23:59:60";
+    "00:00:00.5";
+    "2000-02-29";
+    "1900-02-29";
+    "2026-04-31";
+    "0000-01-01";
+    "[]";
+    "[1, 2]";
+    "[1, \"a\", [true]]";
+    "[\n  1,\n  2,\n]";
+    "{}";
+    "{ x = 1, y.z = \"s\" }";
+    "{ a = { b = [ 1 ] } }";
+    "1__0";
+    "01";
+    "1.";
+    ".5";
+    "\"\\uD800\"";
+    "\"a";
+    "\"\x7f\"";
+  |]
+
+let toml_space state = pick state [| ""; " "; " "; "\t"; "  " |]
+let toml_newline state = if Random.State.int state 5 = 0 then "\r\n" else "\n"
+
+let toml_key state =
+  let parts =
+    1 + Random.State.int state (if Random.State.bool state then 1 else 3)
+  in
+  String.concat
+    (pick state [| "."; "."; " . "; ".\t" |])
+    (List.init parts (fun _ -> pick state toml_keys))
+
+let toml_line state =
+  match Random.State.int state 10 with
+  | 0 -> "[" ^ toml_space state ^ toml_key state ^ toml_space state ^ "]"
+  | 1 -> "[[" ^ pick state [| "arr"; "list"; "\"q r\"" |] ^ "]]"
+  | 2 -> "# comment \xc3\xa9"
+  | 3 -> ""
+  | _ ->
+      toml_key state ^ toml_space state ^ "=" ^ toml_space state
+      ^ pick state toml_values
+      ^ if Random.State.int state 4 = 0 then " # c" else ""
+
+let random_toml state =
+  let lines = List.init (Random.State.int state 6) (fun _ -> toml_line state) in
+  (if Random.State.int state 8 = 0 then "\xef\xbb\xbf" else "")
+  ^ String.concat "" (List.map (fun line -> line ^ toml_newline state) lines)
+  ^ if Random.State.int state 6 = 0 then pick state toml_values else ""
+
+let toml_defects =
+  [
+    "[[a.b]]\n[a]\nb.c.y = 2\n";
+    "x = { a\n= 1 }\n";
+    "a = 1e309\n";
+    "a = -1e309\n";
+  ]
+
+let toml_bytes state =
+  let bytes = random_toml state in
+  let bytes =
+    if Random.State.int state 4 = 0 then corrupt state bytes else bytes
+  in
+  if List.mem bytes toml_defects then "a = 1\n" else bytes
+
+let trim_fraction digits =
+  let rec last i = if i > 0 && digits.[i - 1] = '0' then last (i - 1) else i in
+  match String.index_opt digits '.' with
+  | None -> digits
+  | Some point ->
+      let stop = last (String.length digits) in
+      if stop = point + 1 then String.sub digits 0 point
+      else String.sub digits 0 stop
+
+let float_form number =
+  if Float.is_nan number then "nan"
+  else if Float.is_integer number && Float.abs number = 0. then
+    if Float.sign_bit number then "-0" else "0"
+  else if number = Float.infinity then "inf"
+  else if number = Float.neg_infinity then "-inf"
+  else trim_fraction (Printf.sprintf "%.1100f" number)
+
+let two = Printf.sprintf "%02d"
+
+let date_form (date : Sinter_toml.date) =
+  Printf.sprintf "%04d-%s-%s" date.year (two date.month) (two date.day)
+
+let time_form (time : Sinter_toml.time) =
+  Printf.sprintf "%s:%s:%s%s" (two time.hour) (two time.minute)
+    (two time.second)
+    (if time.nanosecond = 0 then ""
+     else
+       let digits = Printf.sprintf "%09d" time.nanosecond in
+       let rec last i = if digits.[i - 1] = '0' then last (i - 1) else i in
+       "." ^ String.sub digits 0 (last 9))
+
+let offset_form = function
+  | Sinter_toml.Unknown_local -> "-00:00"
+  | Sinter_toml.Minutes minutes ->
+      Printf.sprintf "%s%s:%s"
+        (if minutes < 0 then "-" else "+")
+        (two (abs minutes / 60))
+        (two (abs minutes mod 60))
+
+let rec toml_value_form (value : Toml_doc.value) : Yojson.Basic.t =
+  let kind name form = `Assoc [ (name, form) ] in
+  match value with
+  | Toml_doc.String text -> kind "string" (`String text)
+  | Toml_doc.Integer number -> kind "integer" (`String (Int64.to_string number))
+  | Toml_doc.Float number -> kind "float" (`String (float_form number))
+  | Toml_doc.Boolean b -> kind "boolean" (`Bool b)
+  | Toml_doc.Local_date date -> kind "local-date" (`String (date_form date))
+  | Toml_doc.Local_time time -> kind "local-time" (`String (time_form time))
+  | Toml_doc.Local_date_time (date, time) ->
+      kind "local-date-time" (`String (date_form date ^ "T" ^ time_form time))
+  | Toml_doc.Offset_date_time (date, time, offset) ->
+      kind "offset-date-time"
+        (`String (date_form date ^ "T" ^ time_form time ^ offset_form offset))
+  | Toml_doc.Array values ->
+      kind "array" (`List (List.map toml_value_form values))
+  | Toml_doc.Table table -> kind "table" (toml_table_form table)
+
+and toml_table_form table : Yojson.Basic.t =
+  `Assoc (List.map (fun (key, value) -> (key, toml_value_form value)) table)
+
+let toml_document_line state =
+  let bytes = toml_bytes state in
+  let group, result, values =
+    match Toml_doc.read bytes with
+    | Toml_doc.Valid document ->
+        ( "give-root-table",
+          "valid",
+          `Assoc [ ("root-table", toml_table_form document.root_table) ] )
+    | Toml_doc.Invalid | Toml_doc.No_result ->
+        ("reject-byte-sequence", "invalid", `Assoc [])
+  in
+  df_line ~form:"#toml-document-vector@r1" ~group
+    ~input:(`String (hex_of_bytes bytes))
+    ~result ~values ()
+
+let location_form location : Yojson.Basic.t =
+  `List
+    (List.map
+       (function
+         | Toml_doc.Text text -> `String text
+         | Toml_doc.Index index -> `Int index)
+       (Toml_doc.steps location))
+
+let subject_members = function
+  | Toml_doc.Toml_value -> [ ("of", `String "toml-value") ]
+  | Toml_doc.Key -> [ ("of", `String "key") ]
+  | Toml_doc.Toml_key index ->
+      [ ("index", `Int index); ("of", `String "toml-key") ]
+
+let rec table_locations prefix table =
+  List.concat_map
+    (fun (key, value) ->
+      let here = prefix @ [ `String key ] in
+      match value with
+      | Toml_doc.Table inner -> here :: table_locations here inner
+      | Toml_doc.Array values ->
+          here
+          :: List.concat
+               (List.mapi
+                  (fun index value ->
+                    let at = here @ [ `Int (index + 1) ] in
+                    match value with
+                    | Toml_doc.Table inner -> at :: table_locations at inner
+                    | _ -> [ at ])
+                  values)
+      | _ -> [ here ])
+    table
+
+let has_value_span (document : Toml_doc.document) location =
+  List.exists
+    (fun (subject, at, _) ->
+      subject = Toml_doc.Toml_value && location_form at = `List location)
+    document.spans
+
+let toml_span_line state =
+  let bytes = random_toml state in
+  let bytes = if List.mem bytes toml_defects then "a = 1\n" else bytes in
+  let document_input members =
+    `Assoc (("document", `String (hex_of_bytes bytes)) :: members)
+  in
+  match Toml_doc.read bytes with
+  | Toml_doc.Invalid | Toml_doc.No_result ->
+      if Random.State.bool state then
+        df_line ~form:"#toml-span-vector@r1" ~group:"give-span"
+          ~input:
+            (document_input
+               [ ("location", `List [ `String "a" ]); ("of", `String "key") ])
+          ~result:"invalid" ~values:(`Assoc []) ()
+      else
+        df_line ~form:"#toml-span-vector@r1" ~group:"omit-span"
+          ~input:(document_input [ ("location", `List [ `String "a" ]) ])
+          ~result:"invalid" ~values:(`Assoc []) ()
+  | Toml_doc.Valid document -> (
+      let locations = [] :: table_locations [] document.root_table in
+      let without_span =
+        List.filter
+          (fun location -> not (has_value_span document location))
+          locations
+      in
+      match (document.spans, Random.State.int state 3) with
+      | _ :: _, (0 | 1) ->
+          let subject, location, (span : Toml_doc.span) =
+            List.nth document.spans
+              (Random.State.int state (List.length document.spans))
+          in
+          df_line ~form:"#toml-span-vector@r1" ~group:"give-span"
+            ~input:
+              (document_input
+                 (("location", location_form location)
+                 :: subject_members subject))
+            ~result:"valid"
+            ~values:
+              (`Assoc
+                 [
+                   ("end", position_json span.end_);
+                   ("start", position_json span.start);
+                 ])
+            ()
+      | _ ->
+          let location = pick state (Array.of_list without_span) in
+          if Random.State.bool state then
+            df_line ~form:"#toml-span-vector@r1" ~group:"omit-span"
+              ~input:(document_input [ ("location", `List location) ])
+              ~result:"valid" ~values:(`Assoc []) ()
+          else
+            df_line ~form:"#toml-span-vector@r1" ~group:"give-span"
+              ~input:
+                (document_input
+                   [
+                     ("location", `List location); ("of", `String "toml-value");
+                   ])
+              ~result:"valid" ~values:(`Assoc []) ())
+
+let hash_lengths = [| 0; 1; 3; 55; 56; 57; 63; 64; 65; 119; 120; 128; 200 |]
+
+let compute_line state =
+  let bytes =
+    String.init (pick state hash_lengths) (fun _ ->
+        Char.chr (Random.State.int state 256))
+  in
+  df_line ~form:"#compute-hash-vector@r1" ~group:"compute"
+    ~input:(`String (hex_of_bytes bytes))
+    ~values:(`Assoc [ ("hash", `String (Hash.compute bytes :> string)) ])
+    ()
+
+let validate_line state =
+  let hash =
+    (Hash.compute (String.make (Random.State.int state 9) 'x') :> string)
+  in
+  let text =
+    match Random.State.int state 6 with
+    | 0 -> hash
+    | 1 -> String.uppercase_ascii hash
+    | 2 -> String.sub hash 0 63
+    | 3 -> hash ^ pick state [| "0"; "\n"; " "; "\xc3\xa9" |]
+    | 4 ->
+        let at = Random.State.int state 64 in
+        String.mapi
+          (fun index char ->
+            if index = at then
+              pick state [| 'g'; 'G'; 'A'; 'F'; '/'; ':'; '`'; '@'; ' ' |]
+            else char)
+          hash
+    | _ -> pick state [| ""; "abc"; "\xc3\xa9" |]
+  in
+  df_line ~form:"#validate-hash-vector@r1" ~group:"validate"
+    ~input:(`String text)
+    ~result:
+      (match Hash.validate text with Some _ -> "valid" | None -> "invalid")
+    ()
+
+let set_segments =
+  [| "a"; "read-set-vector"; "A1_b.c-2"; "09Zz"; "a--b"; ""; "a{" |]
+
+let set_labels =
+  [|
+    "r1";
+    "v1";
+    "2026-11_rc+1";
+    "!$)+-.0<>?AZ^z|~";
+    "a\"b";
+    "a\\b";
+    "v1=v2";
+    "v1@v2";
+    "";
+    " ";
+  |]
+
+let set_groups = [| "a"; "b"; "a-1"; "ab"; "z09"; "A"; "a--b"; "1a"; "" |]
+
+let set_object state =
+  let text bytes = Json.string (decode_valid_text bytes) in
+  let form =
+    "#" ^ pick state set_segments
+    ^ (if Random.State.int state 10 = 0 then "=" else "@")
+    ^ pick state set_labels
+  in
+  let needs =
+    List.sort_uniq compare
+      (List.init (Random.State.int state 3) (fun _ -> pick state set_groups))
+  in
+  let members =
+    List.filter_map Fun.id
+      [
+        Some ("form", text form);
+        Some ("group", text (pick state set_groups));
+        (if Random.State.int state 10 = 0 then None
+         else Some ("input", random_json state 1));
+        (if Random.State.int state 3 = 0 then None
+         else Some ("result", text (pick state [| "valid"; "invalid"; "" |])));
+        (if Random.State.int state 3 = 0 then None
+         else Some ("values", random_json state 1));
+        (if Random.State.int state 3 = 0 then
+           Some ("needs", Json.array (List.map text (shuffle state needs)))
+         else None);
+        (if Random.State.int state 4 = 0 then Some ("note", text "n") else None);
+        (if Random.State.int state 15 = 0 then Some ("rev", text "v1") else None);
+      ]
+  in
+  match
+    Json.object_
+      (List.map (fun (key, value) -> (decode_valid_text key, value)) members)
+  with
+  | Some value -> value
+  | None -> Json.array []
+
+let read_set_line state =
+  let lines =
+    List.init (Random.State.int state 4) (fun _ ->
+        Json.canonical_byte_sequence (set_object state) ^ "\n")
+  in
+  let bytes = String.concat "" lines in
+  let bytes =
+    match Random.State.int state 5 with
+    | 0 -> corrupt state bytes
+    | 1 ->
+        pick state [| ""; "\n"; "{}\n"; "1\n"; "\xef\xbb\xbf"; bytes ^ "\n" |]
+    | _ -> bytes
+  in
+  let result, values =
+    match Vector_set.read bytes with
+    | Ok set ->
+        ( "valid",
+          `Assoc [ ("objects", `List (List.map yojson_of_json set.objects)) ] )
+    | Error _ -> ("invalid", `Assoc [])
+  in
+  df_line ~form:"#read-set-vector@r1" ~group:"read-set"
+    ~input:(`String (hex_of_bytes bytes))
+    ~result ~values ()
+
+let rec retry state make =
+  match make state with Some line -> line | None -> retry state make
+
+let data_forms_groups =
+  [|
+    (fun state -> retry state write_json_line);
+    read_json_line;
+    toml_document_line;
+    toml_document_line;
+    toml_span_line;
+    compute_line;
+    validate_line;
+    read_set_line;
+  |]
+
+let toml_fixed_groups state =
+  [
+    toml_document_line state;
+    df_line ~form:"#toml-document-vector@r1" ~group:"reject-byte-sequence"
+      ~input:(`String (hex_of_bytes "a = \n"))
+      ~result:"invalid" ~values:(`Assoc []) ();
+    df_line ~form:"#toml-document-vector@r1" ~group:"give-root-table"
+      ~input:(`String (hex_of_bytes "a = 1\n"))
+      ~result:"valid"
+      ~values:
+        (`Assoc
+           [
+             ( "root-table",
+               `Assoc [ ("a", `Assoc [ ("integer", `String "1") ]) ] );
+           ])
+      ();
+    df_line ~form:"#toml-span-vector@r1" ~group:"give-span"
+      ~input:
+        (`Assoc
+           [
+             ("document", `String (hex_of_bytes "a = 1\n"));
+             ("location", `List [ `String "a" ]);
+             ("of", `String "toml-value");
+           ])
+      ~result:"valid"
+      ~values:
+        (`Assoc
+           [
+             ("end", `Assoc [ ("column", `Int 6); ("line", `Int 1) ]);
+             ("start", `Assoc [ ("column", `Int 5); ("line", `Int 1) ]);
+           ])
+      ();
+    df_line ~form:"#toml-span-vector@r1" ~group:"omit-span"
+      ~input:
+        (`Assoc
+           [
+             ("document", `String (hex_of_bytes "[a]\n"));
+             ("location", `List [ `String "a" ]);
+           ])
+      ~result:"valid" ~values:(`Assoc []) ();
+  ]
+
+let generate_data_forms ~count state =
+  let fixed = toml_fixed_groups state in
+  let others =
+    List.init
+      (max 0 (count - List.length fixed))
+      (fun index ->
+        let make =
+          data_forms_groups.(index mod Array.length data_forms_groups)
+        in
+        make state)
+  in
+  List.filteri (fun index _ -> index < count) (fixed @ others)
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
     { name = "xml"; generate = generate_xml };
     { name = "files"; generate = generate_files };
     { name = "identifiers"; generate = generate_identifiers };
+    { name = "data-forms"; generate = generate_data_forms };
   ]
 
 let usage =

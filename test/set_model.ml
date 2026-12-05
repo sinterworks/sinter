@@ -9,14 +9,13 @@ let is_upper char = char >= 'A' && char <= 'Z'
 let is_alnum char = is_lower char || is_upper char || is_digit char
 
 let is_label_char = function
-  | '\x21' .. '\x22'
+  | '\x21'
   | '\x24' .. '\x29'
   | '\x2b'
   | '\x2d' .. '\x2e'
   | '\x30' .. '\x3c'
   | '\x3e' .. '\x3f'
   | '\x41' .. '\x5a'
-  | '\x5c'
   | '\x5e' .. '\x7a'
   | '\x7c' | '\x7e' ->
       true
@@ -43,11 +42,11 @@ let parse_form_pin text =
   let length = String.length text in
   if length < 4 || text.[0] <> '#' then None
   else
-    match String.index_opt text '=' with
+    match String.index_opt text '@' with
     | None -> None
-    | Some eq ->
-        let segment = String.sub text 1 (eq - 1) in
-        let label = String.sub text (eq + 1) (length - eq - 1) in
+    | Some at ->
+        let segment = String.sub text 1 (at - 1) in
+        let label = String.sub text (at + 1) (length - at - 1) in
         if is_segment segment && is_label label then Some (segment, label)
         else None
 

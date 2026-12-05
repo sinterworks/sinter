@@ -28,7 +28,7 @@ let give_compute (vector : Vectors.vector) =
           ] );
     ]
 
-(* @verifies data-forms#hashes[compute]
+(* @verifies data-forms#{compute-hash-vector@r1, compute-hash@r1}
    The test gives the bytes of each vector to compute and fails when the
    text that compute gives is not the hash of the vector. *)
 let compute_vectors =
@@ -40,7 +40,7 @@ let give_validate (vector : Vectors.vector) =
   | Some _ -> `Assoc [ ("result", `String "valid") ]
   | None -> `Assoc [ ("result", `String "invalid") ]
 
-(* @verifies data-forms#hashes[validate]
+(* @verifies data-forms#{validate-hash-vector@r1, validate-hash@r1}
    The test fails when validate gives a hash for a text that the vector
    calls invalid, or no hash for a text that the vector calls valid. *)
 let validate_vectors =
@@ -55,7 +55,7 @@ let bytes_gen =
         (Gen.oneof_list [ 55; 56; 57; 63; 64; 65; 119; 120; 128 ]);
     ]
 
-(* @verifies data-forms#compute-hash=v1
+(* @verifies data-forms#compute-hash@r1
    The test compares compute with the SHA-256 of the crate sha2 on generated
    byte sequences, so a text other than the hex text of the digest fails it. *)
 let compute_gives_the_sha_256_hash =
@@ -63,7 +63,7 @@ let compute_gives_the_sha_256_hash =
     ~print:V.hex bytes_gen (fun bytes ->
       String.equal (Hash.compute bytes :> string) (Sinter_core.Sha256.hex bytes))
 
-(* @verifies data-forms#compute-hash=v1
+(* @verifies data-forms#compute-hash@r1
    The test fails when compute gives a text other than the published hash
    of one million `a`, a byte sequence of many blocks. *)
 let compute_gives_the_published_hash_of_one_million_a () =
@@ -106,7 +106,7 @@ let near_hash_gen =
       Gen.string_size ~gen:Gen.char (Gen.int_range 0 70);
     ]
 
-(* @verifies data-forms#validate-hash=v1
+(* @verifies data-forms#validate-hash@r1
    The test fails when validate gives a hash for a generated text that does
    not fit the hash form, or no hash for one that fits it. *)
 let validate_takes_exactly_the_hash_form =

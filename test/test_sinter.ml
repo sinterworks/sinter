@@ -54,6 +54,9 @@ let () =
       ("markdown limits", Test_markdown_limits.tests);
       ("slug form", Test_slug_form.tests);
       ("hashes", Test_hashes.tests);
+      ("canonical json", Test_canonical_json.tests);
+      ("data forms toml", Test_data_forms_toml.tests);
+      ("test vector sets", Test_test_vectors.tests);
       ("vector reader", Test_vector_reader.tests);
       ("architecture", Test_architecture.tests);
       ("toml reader", Test_toml_reader.tests);
