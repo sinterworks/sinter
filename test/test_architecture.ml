@@ -527,6 +527,117 @@ let c_ambient source =
       else None)
     (words text)
 
+let c_blocking_calls =
+  [
+    "open";
+    "openat";
+    "read";
+    "pread";
+    "write";
+    "pwrite";
+    "close";
+    "fsync";
+    "fdatasync";
+    "stat";
+    "lstat";
+    "fstat";
+    "fstatat";
+    "access";
+    "faccessat";
+    "mkdir";
+    "mkdirat";
+    "rename";
+    "renameat";
+    "unlink";
+    "unlinkat";
+    "rmdir";
+    "link";
+    "linkat";
+    "opendir";
+    "fdopendir";
+    "readdir";
+    "rewinddir";
+    "closedir";
+    "fcntl";
+    "readlink";
+    "readlinkat";
+    "lre_compile";
+    "lre_exec";
+  ]
+
+let c_forbidden_in_blocking word =
+  String.starts_with ~prefix:"caml_" word
+  || String.starts_with ~prefix:"CAML" word
+  || String.starts_with ~prefix:"Val_" word
+  || String.ends_with ~suffix:"_val" word
+  || String.ends_with ~suffix:"_field" word
+  || String.equal word "Field" || String.equal word "return"
+  || String.equal word "goto"
+  || String.equal word "longjmp"
+
+let c_is_ocaml_stub tokens =
+  List.exists
+    (fun (_, word, _) ->
+      String.equal word "caml"
+      || String.starts_with ~prefix:"caml_" word
+      || String.starts_with ~prefix:"CAML" word)
+    tokens
+
+let c_blocking_sections source =
+  let text = strip_c source in
+  let n = String.length text in
+  let tokens = words text in
+  if not (c_is_ocaml_stub tokens) then []
+  else
+    let is_call stop =
+      let rec next j = if j < n && is_space text.[j] then next (j + 1) else j in
+      let j = next stop in
+      j < n && text.[j] = '('
+    in
+    let rec go depth enter_line acc = function
+      | [] ->
+          let acc =
+            if depth > 0 then
+              (enter_line, "unclosed caml_enter_blocking_section") :: acc
+            else acc
+          in
+          List.rev acc
+      | (start, word, stop) :: rest ->
+          if String.equal word "caml_enter_blocking_section" && is_call stop
+          then
+            let line = line_of text start in
+            let acc =
+              if depth > 0 then
+                (line, "nested caml_enter_blocking_section") :: acc
+              else acc
+            in
+            go (depth + 1) (if depth = 0 then line else enter_line) acc rest
+          else if
+            String.equal word "caml_leave_blocking_section" && is_call stop
+          then
+            if depth = 0 then
+              go 0 enter_line
+                ((line_of text start, "unmatched caml_leave_blocking_section")
+                :: acc)
+                rest
+            else go (depth - 1) enter_line acc rest
+          else if depth > 0 then
+            let acc =
+              if c_forbidden_in_blocking word then
+                (line_of text start, word ^ " inside blocking section") :: acc
+              else acc
+            in
+            go depth enter_line acc rest
+          else
+            let acc =
+              if is_call stop && List.mem word c_blocking_calls then
+                (line_of text start, word ^ " outside blocking section") :: acc
+              else acc
+            in
+            go depth enter_line acc rest
+    in
+    go 0 0 [] tokens
+
 let read path = In_channel.with_open_bin path In_channel.input_all
 let is_dir path = Sys.file_exists path && Sys.is_directory path
 
@@ -622,6 +733,9 @@ let repository_cases =
     Alcotest.test_case "no layered C file calls an ambient process function"
       `Quick (fun () ->
         no_violation (scan ~suffixes:[ ".c"; ".h" ] c_ambient) ());
+    Alcotest.test_case
+      "layered C stubs release the runtime lock around blocking calls" `Quick
+      (fun () -> no_violation (scan ~suffixes:[ ".c" ] c_blocking_sections) ());
   ]
 
 let library ?public_name dir dependencies =
@@ -781,6 +895,75 @@ let checker_cases =
               p = getenv (\"HOME\");\n\
               system\r\n\
              \  (\"ls\");\n"));
+    Alcotest.test_case "the C blocking scan accepts well-formed stubs" `Quick
+      (fun () ->
+        Alcotest.(check (list (pair int string)))
+          "clean stub" []
+          (c_blocking_sections
+             "/* openat(x) */\n\
+              CAMLprim value f(value d, value p) {\n\
+             \  int fd = Int_val(d);\n\
+             \  const char *msg = \"openat(\";\n\
+             \  caml_enter_blocking_section();\n\
+             \  /* caml_alloc_small(1, 0); return Val_unit; */\n\
+             \  int r = openat(fd, msg, 0);\n\
+             \  caml_leave_blocking_section();\n\
+             \  return Val_int(r);\n\
+              }\n");
+        Alcotest.(check (list (pair int string)))
+          "non-stub C file" []
+          (c_blocking_sections
+             "int helper(int fd) { return openat(fd, \"a\", 0); }\n"));
+    Alcotest.test_case "the C blocking scan catches lock and heap defects"
+      `Quick (fun () ->
+        Alcotest.(check (list (pair int string)))
+          "outside and inside violations"
+          [
+            (3, "openat outside blocking section");
+            (4, "write outside blocking section");
+            (6, "Int_val inside blocking section");
+            (7, "caml_alloc_small inside blocking section");
+            (8, "Field inside blocking section");
+            (9, "Store_field inside blocking section");
+            (10, "Double_field inside blocking section");
+            (11, "Val_int inside blocking section");
+            (12, "CAMLreturn inside blocking section");
+            (13, "goto inside blocking section");
+            (14, "longjmp inside blocking section");
+            (15, "return inside blocking section");
+          ]
+          (c_blocking_sections
+             "#include <caml/mlvalues.h>\n\
+              value f(value d, value x) {\n\
+             \  int a = openat(0, \"x\", 0);\n\
+             \  write(a, \"y\", 1);\n\
+             \  caml_enter_blocking_section();\n\
+             \  int fd = Int_val(d);\n\
+             \  caml_alloc_small(1, 0);\n\
+             \  Field(d, 0);\n\
+             \  Store_field(d, 0, x);\n\
+             \  Double_field(d, 0);\n\
+             \  Val_int(fd);\n\
+             \  CAMLreturn(d);\n\
+             \  goto out;\n\
+             \  longjmp(env, 1);\n\
+             \  return d;\n\
+             \  caml_leave_blocking_section();\n\
+              }\n");
+        Alcotest.(check (list (pair int string)))
+          "unbalanced blocking sections"
+          [
+            (2, "unmatched caml_leave_blocking_section");
+            (4, "nested caml_enter_blocking_section");
+            (3, "unclosed caml_enter_blocking_section");
+          ]
+          (c_blocking_sections
+             "CAMLprim value g(value d) {\n\
+             \  caml_leave_blocking_section();\n\
+             \  caml_enter_blocking_section();\n\
+             \  caml_enter_blocking_section();\n\
+             \  caml_leave_blocking_section();\n\
+              }\n"));
   ]
 
 let tests = checker_cases @ repository_cases
