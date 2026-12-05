@@ -158,7 +158,7 @@ let citation binding word s k =
   in
   let scoped i =
     let j = element_end s i in
-    if peek s j = Some '{' && j > i && s.[j - 1] = '#' then
+    if peek s j = Some '{' && s.[j - 1] = '#' then
       match Grammar.scope binding (sub s i (j - 1)) with
       | Some scope ->
           let part p =
@@ -223,7 +223,7 @@ let ack s k =
     let rec hash_start j =
       if Lexical.is_wsp s.[j - 1] then j else hash_start (j - 1)
     in
-    let* h = if class_end < e then Some (hash_start e) else None in
+    let h = hash_start e in
     let subject_start = Lexical.skip_wsp s class_end in
     if subject_start >= h then None
     else
@@ -263,16 +263,25 @@ let tag_start s =
 
 let is_blank s = Lexical.skip_wsp s 0 = length s
 
-let read binding text =
-  let indexed = Text.Indexed.of_text text in
-  let lines =
-    Array.of_list
-      (List.map
-         (fun slice ->
-           Text.encode
-             (Option.value ~default:Text.empty (Text.Indexed.sub indexed slice)))
-         (Lines.all (Lines.of_text text)))
+let split_lines text =
+  let bytes = Text.encode text in
+  let n = String.length bytes in
+  let body_start = if Text.has_byte_order_mark text then 3 else 0 in
+  let rec go acc line_start i =
+    if i >= n then
+      let acc = if line_start < n then sub bytes line_start n :: acc else acc in
+      Array.of_list (List.rev acc)
+    else if bytes.[i] = '\n' then
+      let line_end =
+        if i > line_start && bytes.[i - 1] = '\r' then i - 1 else i
+      in
+      go (sub bytes line_start line_end :: acc) (i + 1) (i + 1)
+    else go acc line_start (i + 1)
   in
+  go [] body_start body_start
+
+let read binding text =
+  let lines = split_lines text in
   let count = Array.length lines in
   (* @satisfies identifiers#give-line-results@r1
      The continuation lines of a citation join the text of the citation, so

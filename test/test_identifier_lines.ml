@@ -282,6 +282,9 @@ let line_cases =
     ("@req a@r1 b  c ", [ decl "@req" [ slug "a"; rev "r1"; desc "b  c " ] ]);
     ("   ", [ not_tag ]);
     ("", []);
+    ("\xef\xbb\xbf", []);
+    ("\n@req a@r1", [ not_tag; decl "@req" [ slug "a"; rev "r1"; desc "" ] ]);
+    ("\r\n@req a@r1", [ not_tag; decl "@req" [ slug "a"; rev "r1"; desc "" ] ]);
     ("x@req a@r1", [ not_tag ]);
     ("@req a.b_c-d@r1", [ decl "@req" [ slug "a.b_c-d"; rev "r1"; desc "" ] ]);
     ("@req a#b@r1", [ decl "@req" [ slug "a"; part "b"; rev "r1"; desc "" ] ]);
@@ -348,6 +351,9 @@ let line_cases =
     ("@cites req:gh/42", [ cites [ kind "req" :: ext "gh" "42" ] ]);
     ("@cites req:gh@r1", [ line_invalid "@cites" ]);
     ("@cites gh/42@r1", [ line_invalid "@cites" ]);
+    ("@cites gh@r1/x", [ line_invalid "@cites" ]);
+    ("@cites gh#x/y", [ line_invalid "@cites" ]);
+    ("@cites catalog{size@r1}", [ line_invalid "@cites" ]);
     ("@cites gh/x", [ cites [ ext "gh" "x" ] ]);
     ("@cites gh/a\"b", [ line_invalid "@cites" ]);
     ("@cites gh/a\\b", [ line_invalid "@cites" ]);
@@ -508,9 +514,9 @@ let continuation_examples =
     continuation_cases
 
 (* @verifies identifiers#validate-bindings@r1
-   `Binding.make` accepts finite sets of valid namespace names in any order
-   (including `sinter`), rejects malformed names and duplicates, and exposes
-   membership and sorted names. *)
+   `Binding.make` accepts valid `namespace-name` elements in any order
+   (including `sinter`) and rejects malformed names. The test also checks the
+   `Binding.mli` promises on repeated names, membership, and sorted names. *)
 let binding_operations () =
   Alcotest.(check (list string))
     "empty binding has no names" []
@@ -666,6 +672,18 @@ let large_texts_are_read () =
   Alcotest.(check int)
     "one input for each line that opens a list" 50000
     (List.length (Tag_line.read standard_binding (text_of lines)))
+
+let non_ascii_lines_grow_linearly () =
+  let make n =
+    text_of
+      ("\xef\xbb\xbf"
+      ^ String.concat "\n"
+          (List.init n (fun _ -> "@req a@r1 \xc3\xa9\xf0\x9f\x98\x80")))
+  in
+  Counted_work.check_growth ~margin:1.5 ~sizes:(1_000, 4_000) ~input:make
+    (fun text -> Tag_line.read standard_binding text);
+  Time_growth.check ~bound:10. ~size:2_000 ~input:make (fun text ->
+      Tag_line.read standard_binding text)
 
 let word_gen alphabet size =
   Gen.map concat (Gen.list_size size (one_of (chars alphabet)))
@@ -1151,8 +1169,9 @@ let binding_name_gen =
     ]
 
 (* @verifies identifiers#validate-bindings@r1
-   `Binding.make` succeeds if and only if every name matches `namespace-name`
-   and no name appears twice. *)
+   `Binding.make` rejects every list that holds a name failing
+   `namespace-name`, and accepts every distinct list of valid namespace names;
+   for repeated names it enforces the `Binding.mli` promise. *)
 let binding_validation_property =
   property ~count:1000
     ~name:"Binding.make agrees with namespace-name and uniqueness"
@@ -1201,6 +1220,8 @@ let tests =
       Alcotest.test_case "the custom namespace of a slug" `Quick
         custom_namespaces;
       Alcotest.test_case "large texts are read" `Quick large_texts_are_read;
+      Alcotest.test_case "reading non-ASCII multi-line text grows linearly"
+        `Quick non_ascii_lines_grow_linearly;
       declarations_give_their_values;
       citations_give_their_values;
       lines_make_one_input_each;

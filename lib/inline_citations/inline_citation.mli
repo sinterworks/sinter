@@ -9,10 +9,10 @@
     replaced by U+FFFD. Its links and images are those of CommonMark 0.31.2, and
     an autolink in the link text of a link is a link too.
 
-    Every entry point enforces {!Sinter_markdown_limits.Markdown_limits.check}
-    before invoking [cmarkit] so deeply nested inputs stop before parsing.
-    Callers that want the standard [commonmark-reader] bounds can pass
-    {!Sinter_markdown_limits.Markdown_limits.default}. *)
+    Every entry point checks {!Sinter_markdown_limits.Markdown_limits.check}
+    before [cmarkit] reads the text.
+    {!Sinter_markdown_limits.Markdown_limits.default} provides the standard
+    [commonmark-reader] bounds. *)
 
 (** The result of a link or an image, with the values that go with it. *)
 type link_result =
@@ -31,8 +31,9 @@ type link = { slice : Sinter_text.Text.slice; result : link_result }
     its last character. *)
 
 (* @satisfies identifiers#give-link-results@r1
-   Every link and image of the checked markdown document is read under the
-   binding in start order, and only valid inline citations hold values. *)
+   `read_within_limits` reads every link and image of the checked markdown
+   document under the binding in start order and returns extracted values only
+   for valid inline citations. *)
 val read_within_limits :
   Binding.t -> Sinter_markdown_limits.Markdown_limits.text -> link list
 (** [read_within_limits binding checked] is the links and the images of the
@@ -42,8 +43,9 @@ val read_within_limits :
 
 (* @satisfies identifiers#give-link-results@r1
    @satisfies conformance#end-runs-at-limits@r1
-   Checks the markdown limits before invoking cmarkit; returns [Error limit]
-   when a limit stops the text, and [Ok links] otherwise. *)
+   `read` checks the markdown limits before `cmarkit` reads the text. It
+   returns [Error limit] when a limit stops the text, and [Ok links]
+   otherwise. *)
 val read :
   limits:Sinter_markdown_limits.Markdown_limits.t ->
   Binding.t ->

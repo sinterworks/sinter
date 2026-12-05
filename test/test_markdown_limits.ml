@@ -666,6 +666,13 @@ let check_limit_boundaries () =
     (Markdown_limits.check { no_limits with size = 5 } plain);
   check_result "one byte over size stops with Size" (Error Markdown_limits.Size)
     (Markdown_limits.check { no_limits with size = 4 } plain);
+  check_result "default size limit accepts 524,288 bytes" (Ok ())
+    (Markdown_limits.check Markdown_limits.default
+       (lines_of (String.make 524_288 'a')));
+  check_result "default size limit stops 524,289 bytes with Size"
+    (Error Markdown_limits.Size)
+    (Markdown_limits.check Markdown_limits.default
+       (lines_of (String.make 524_289 'a')));
   let utf8 = lines_of "\xc3\xa9" in
   check_result "UTF-8 byte size counts bytes, not characters (exact)" (Ok ())
     (Markdown_limits.check { no_limits with size = 2 } utf8);

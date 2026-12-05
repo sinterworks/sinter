@@ -1266,14 +1266,16 @@ let id_gen_single_target state ~allow_star =
     if allow_star && Random.State.int state 3 = 0 then "*"
     else pick state id_labels
   in
-  match Random.State.int state 8 with
+  match Random.State.int state 10 with
   | 0 -> kw ^ pick state id_slugs ^ "@" ^ rev
   | 1 -> kw ^ pick state id_slugs ^ "#" ^ pick state id_segments ^ "@" ^ rev
   | 2 -> kw ^ "#" ^ pick state id_segments ^ "@" ^ rev
   | 3 -> kw ^ "gh/" ^ string_of_int (1 + Random.State.int state 99)
   | 4 -> kw ^ "rfc/8259#" ^ pick state id_segments
   | 5 -> kw ^ "gh/42@r1"
-  | 6 -> "req:0123456789abcdef0123456789abcdef"
+  | 6 -> kw ^ "gh@r1/x"
+  | 7 -> kw ^ "gh#x/y"
+  | 8 -> "req:0123456789abcdef0123456789abcdef"
   | _ -> pick state id_slugs ^ "[offsets]"
 
 let id_gen_citation_vector state =
@@ -1286,7 +1288,7 @@ let id_gen_citation_vector state =
   let indent = id_indent state in
   let gap = id_gap state in
   let target =
-    match Random.State.int state 4 with
+    match Random.State.int state 5 with
     | 0 -> id_gen_single_target state ~allow_star
     | 1 ->
         let a = id_gen_single_target state ~allow_star in
@@ -1300,6 +1302,7 @@ let id_gen_citation_vector state =
         let rev = if allow_star then "*" else pick state id_labels in
         prefix ^ "#{" ^ pick state id_segments ^ "@" ^ rev ^ ", "
         ^ pick state id_segments ^ "@r2}"
+    | 3 -> pick state id_slugs ^ "{" ^ pick state id_segments ^ "@r1}"
     | _ -> "{#dup@r1, req:#dup@r2}"
   in
   let desc = id_desc state in
@@ -1402,26 +1405,108 @@ let id_gen_continuation_vector state =
       ("values", `Assoc [ ("inputs", `List inputs) ]);
     ]
 
+let id_gen_inline_target state =
+  match Random.State.int state 5 with
+  | 0 -> "sinter:" ^ id_gen_single_target state ~allow_star:true
+  | 1 ->
+      pick state
+        [|
+          "sinter:docs@r1";
+          "sinter:req:catalog#size@r2";
+          "sinter:gh/42";
+          "sinter:rfc/8259#section-6";
+          "sinter:billing/auth@*";
+        |]
+  | 2 ->
+      pick state
+        [|
+          "sinter:gh@r1/x";
+          "sinter:gh#x/y";
+          "sinter:gh/42@r1";
+          "sinter:docs=r1";
+          "sinter:req:0123456789abcdef0123456789abcdef";
+          "sinter:acme/review:0123456789abcdef0123456789abcdef";
+        |]
+  | 3 -> "https://example.com"
+  | _ -> ""
+
+let id_gen_inline_link_text state =
+  pick state
+    [|
+      "the limit";
+      "*the* limit";
+      "`code`";
+      "&nbsp;";
+      "caf\xc3\xa9 \xf0\x9f\x98\x80";
+      "b\x00";
+      "\x00";
+      "a\rb";
+      "a\r\nb";
+      "a\n    > b";
+      "a\r\n    > b";
+      "<https://example.com>";
+    |]
+
 let id_gen_inline_vector state =
   let names, binding = id_valid_binding state in
-  let text_str =
+  let bom = if Random.State.int state 4 = 0 then "\xef\xbb\xbf" else "" in
+  let lead =
     pick state
       [|
-        "[the limit](sinter:req:catalog#size@r2)";
-        "[&nbsp;](sinter:catalog#size@r2)";
-        "[*the* limit](sinter:docs@r1) and [ext](sinter:gh/42)";
-        "![img](sinter:docs@r1) [ref][r]\n\n[r]: sinter:billing/auth@*";
-        "<sinter:rfc/8259#section-6>";
-        "[x](sinter:gh/42@r1)";
-        "[x](sinter:docs=r1)";
-        "[x](sinter:req:0123456789abcdef0123456789abcdef)";
-        "[x](sinter:acme/review:0123456789abcdef0123456789abcdef)";
-        "> [the\n> limit](sinter:docs@r1)";
-        "[<https://example.com>](sinter:docs@r1)";
-        "[x](https://example.com)";
-        "```\n[x](sinter:docs@r1)\n```";
+        "";
+        "";
+        "\x00\x00\x00 ";
+        "\xf0\x9f\x98\x80\x00\xc3\xa9\x00";
+        "See \xc3\xa9 ";
       |]
   in
+  let dest1 = id_gen_inline_target state in
+  let dest2 = id_gen_inline_target state in
+  let body =
+    match Random.State.int state 11 with
+    | 0 ->
+        lead ^ Printf.sprintf "[%s](%s)" (id_gen_inline_link_text state) dest1
+    | 1 ->
+        lead
+        ^ Printf.sprintf "[%s](%s) \x00[%s](%s)"
+            (id_gen_inline_link_text state)
+            dest1
+            (id_gen_inline_link_text state)
+            dest2
+    | 2 ->
+        let alt = pick state [| "a"; " "; "\xc3\xa9"; "\x00" |] in
+        lead ^ Printf.sprintf "[![%s](i.png)](%s)" alt dest1
+    | 3 -> lead ^ Printf.sprintf "[a ![i](y\n) b](%s)" dest1
+    | 4 ->
+        let br = pick state [| "\n"; "\r\n"; "\r" |] in
+        lead ^ Printf.sprintf "[a ![b][c%s    > d]](%s)\n\n[c > d]: i" br dest1
+    | 5 ->
+        let empty_dest = pick state [| "[x]()"; "[x](<>)" |] in
+        lead
+        ^ Printf.sprintf "%s [%s](%s)" empty_dest
+            (id_gen_inline_link_text state)
+            dest1
+    | 6 ->
+        let item = pick state [| "- "; "1. " |] in
+        let br = pick state [| "\n  "; "\r\n  "; "\n      > " |] in
+        Printf.sprintf "%s%s[the%slimit](%s)" item lead br dest1
+    | 7 ->
+        let inner =
+          pick state [| "> [a\n> b]"; "> [a\n>     > b]"; "> [a\r> b]" |]
+        in
+        Printf.sprintf "%s(%s)" inner dest1
+    | 8 ->
+        let target = id_gen_single_target state ~allow_star:true in
+        lead ^ Printf.sprintf "<sinter:%s>" target
+    | 9 ->
+        let ref_dest = if dest2 = "" then "<>" else dest2 in
+        lead
+        ^ Printf.sprintf "![img](%s) [%s][r]\n\n[r]: %s" dest1
+            (id_gen_inline_link_text state)
+            ref_dest
+    | _ -> "```\n[x](sinter:docs@r1)\n```"
+  in
+  let text_str = bom ^ body in
   let links =
     match
       Inline_citation.read ~limits:id_unlimited binding

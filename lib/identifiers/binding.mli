@@ -16,9 +16,9 @@ type error =
       (** the namespace name appears more than once in the list *)
 
 (* @satisfies identifiers#validate-bindings@r1
-   A binding gets "valid" as [Ok] when every element matches `namespace-name`
-   and no two elements are equal, and "invalid" as [Error] otherwise; only [Ok]
-   produces a value of type [t]. *)
+   `make` returns [Ok] only when every element matches `namespace-name`, and
+   returns [Error] for any malformed name; only [Ok] produces a value of type
+   [t]. `make` also rejects repeated names as its interface promises below. *)
 val make : string list -> (t, error) result
 (** [make names] is the binding of [names] when every element matches the
     production [namespace-name] and no two elements are equal. The order of

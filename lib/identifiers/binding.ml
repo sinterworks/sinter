@@ -10,9 +10,10 @@ type error =
   | Repeated_namespace_name of string
 
 (* @satisfies identifiers#validate-bindings@r1
-   A binding meets `external-namespaces` when every element matches
-   `namespace-name` and no two elements are equal; otherwise `make` returns
-   [Error]. *)
+   `make` returns [Ok] only when every element matches `namespace-name`, and
+   returns [Error (Malformed_namespace_name _)] when any element does not. As
+   `Binding.mli` promises, `make` also returns
+   [Error (Repeated_namespace_name _)] when a name appears more than once. *)
 let make names =
   let add acc name =
     match acc with

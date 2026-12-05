@@ -74,13 +74,13 @@ let rec starts acc (inline : Inline.t) =
         match Inline.Link.reference l with
         | `Inline (definition, _) ->
             let acc =
-              match C.Link_definition.dest definition with
-              | Some (_, dest) -> first_byte dest :: acc
-              | None -> acc
+              Option.fold ~none:acc
+                ~some:(fun (_, dest) -> first_byte dest :: acc)
+                (C.Link_definition.dest definition)
             in
             tight_starts acc
               (Option.value ~default:[] (C.Link_definition.title definition))
-        | `Ref _ -> acc
+        | `Ref (_, label, _) -> tight_starts acc (C.Label.text label)
       in
       starts acc (Inline.Link.text l)
   | Inline.Inlines (inlines, _) -> List.fold_left starts acc inlines
@@ -89,7 +89,9 @@ let rec starts acc (inline : Inline.t) =
 (* @satisfies identifiers#give-link-results@r1
    The link text is the text of the raw content, with each line without the
    markers of block quotes and list items and without the spaces and tabs at
-   its start, and with a line feed between two lines. *)
+   its start, and with a line feed between two lines. The byte at `stop` is the
+   closing `]` of the link text, so `prefix` stops at or before `stop` and
+   `md.[i + 1]` stays in bounds for every `i < stop`. *)
 let raw_content md line_starts first stop =
   let next_start q =
     let rec search low high =
@@ -105,25 +107,19 @@ let raw_content md line_starts first stop =
         then search low middle
         else search (middle + 1) high
     in
-    let k = search 0 (Array.length line_starts) in
-    if k < Array.length line_starts then Some line_starts.(k) else None
+    line_starts.(search 0 (Array.length line_starts))
   in
   let rec prefix j =
-    if j < stop then
-      match md.[j] with ' ' | '\t' | '>' -> prefix (j + 1) | _ -> j
-    else j
+    match md.[j] with ' ' | '\t' | '>' -> prefix (j + 1) | _ -> j
   in
   let rec segments a i acc =
     if i >= stop then List.rev (String.sub md a (i - a) :: acc)
     else
       match md.[i] with
       | '\r' | '\n' ->
-          let q =
-            if md.[i] = '\r' && i + 1 < stop && md.[i + 1] = '\n' then i + 2
-            else i + 1
-          in
+          let q = if md.[i] = '\r' && md.[i + 1] = '\n' then i + 2 else i + 1 in
           let p = prefix q in
-          let next = match next_start q with Some c -> min p c | None -> p in
+          let next = min p (next_start q) in
           segments next next (String.sub md a (i - a) :: acc)
       | _ -> segments a (i + 1) acc
   in
@@ -145,10 +141,27 @@ let citation binding destination link_text ~blank =
     | Some target when not blank -> Valid { target; link_text }
     | _ -> Invalid
 
-let boundary_of_byte indexed offset =
-  match Text.Indexed.boundary_of_byte indexed offset with
-  | Some b -> b
-  | None -> invalid_arg "Inline_citation: byte offset is not a UTF-8 boundary"
+let replace_nul body_bytes =
+  let n = String.length body_bytes in
+  let buf = Buffer.create n in
+  let nuls = ref [] in
+  for i = 0 to n - 1 do
+    if body_bytes.[i] = '\000' then (
+      nuls := Buffer.length buf :: !nuls;
+      Buffer.add_string buf "\xEF\xBF\xBD")
+    else Buffer.add_char buf body_bytes.[i]
+  done;
+  (Buffer.contents buf, Array.of_list (List.rev !nuls))
+
+let count_lt sorted x =
+  let rec search low high =
+    if low >= high then low
+    else
+      let middle = (low + high) / 2 in
+      if sorted.(middle) < x then search (middle + 1) high
+      else search low middle
+  in
+  search 0 (Array.length sorted)
 
 (* @satisfies identifiers#give-link-results@r1
    The links and the images are those of the markdown document of the text:
@@ -158,41 +171,26 @@ let read_within_limits binding checked =
   let text = Lines.text (Markdown_limits.lines checked) in
   let indexed = Text.Indexed.of_text text in
   let has_bom = Text.has_byte_order_mark text in
-  let body_from = if has_bom then 1 else 0 in
   let body_byte_offset = if has_bom then 3 else 0 in
   let encoded = Text.encode text in
   let body_bytes =
     if has_bom then String.sub encoded 3 (String.length encoded - 3)
     else encoded
   in
-  let md, slice_of_meta =
-    if not (Text.Indexed.has_nul indexed) then
-      let slice_of_meta meta =
-        {
-          Text.from =
-            boundary_of_byte indexed (body_byte_offset + first_byte meta);
-          to_ = boundary_of_byte indexed (body_byte_offset + last_byte meta + 1);
-        }
-      in
-      (body_bytes, slice_of_meta)
-    else
-      let md =
-        String.concat "\xEF\xBF\xBD" (String.split_on_char '\000' body_bytes)
-      in
-      let md_indexed =
-        match Text.decode md with
-        | Ok md_text -> Text.Indexed.of_text md_text
-        | Error _ ->
-            invalid_arg
-              "Inline_citation: invalid UTF-8 after U+0000 replacement"
-      in
-      let slice_of_meta meta =
-        {
-          Text.from = body_from + boundary_of_byte md_indexed (first_byte meta);
-          to_ = body_from + boundary_of_byte md_indexed (last_byte meta + 1);
-        }
-      in
-      (md, slice_of_meta)
+  let md, nuls =
+    if Text.Indexed.has_nul indexed then replace_nul body_bytes
+    else (body_bytes, [||])
+  in
+  let boundary offset =
+    let body_byte = offset - (2 * count_lt nuls offset) in
+    Option.value ~default:body_byte
+      (Text.Indexed.boundary_of_byte indexed (body_byte_offset + body_byte))
+  in
+  let slice_of_meta meta =
+    {
+      Text.from = boundary (first_byte meta);
+      to_ = boundary (last_byte meta + 1);
+    }
   in
   let doc = C.Doc.of_string ~strict:true ~locs:true md in
   let link_text line_starts l meta =
@@ -204,12 +202,13 @@ let read_within_limits binding checked =
     raw_content md line_starts (first_byte meta + 1) closer
   in
   let destination l =
-    match Inline.Link.reference_definition (C.Doc.defs doc) l with
-    | Some (C.Link_definition.Def (definition, _)) -> (
-        match C.Link_definition.dest definition with
-        | Some (d, _) -> d
-        | None -> "")
-    | _ -> ""
+    let dest =
+      match Inline.Link.reference_definition (C.Doc.defs doc) l with
+      | Some (C.Link_definition.Def (definition, _)) ->
+          C.Link_definition.dest definition
+      | _ -> None
+    in
+    Option.fold ~none:"" ~some:fst dest
   in
   let rec visit line_starts acc (inline : Inline.t) =
     match inline with
@@ -241,7 +240,7 @@ let read_within_limits binding checked =
     | _ -> acc
   in
   let root acc inline =
-    let line_starts = Array.of_list (starts [] inline) in
+    let line_starts = Array.of_list (starts [ max_int ] inline) in
     Array.sort compare line_starts;
     visit line_starts acc inline
   in
@@ -260,8 +259,8 @@ let read_within_limits binding checked =
   List.rev (blocks [] (C.Doc.block doc))
 
 (* @satisfies conformance#end-runs-at-limits@r1
-   Enforce Markdown_limits.check before invoking cmarkit so hostile inputs
-   stop with the exceeded limit without entering the Markdown parser. *)
+   `read` runs `Markdown_limits.check` before `cmarkit` reads the text and
+   returns the limit that stops the text. *)
 let read ~limits binding text =
   match Markdown_limits.check limits (Lines.of_text text) with
   | Error limit -> Error limit

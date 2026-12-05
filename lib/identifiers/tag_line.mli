@@ -67,9 +67,11 @@ val tag_word : tag -> Tag_word.t
 (** [tag_word tag] is the tag word of [tag]. *)
 
 (* @satisfies identifiers#give-line-results@r1
-   Every line input of the text is read under the binding in first-line order,
-   with no separate result for any continuation line. *)
+   `read` returns the line inputs of the text under the binding in first-line
+   order, with no separate result for any continuation line. *)
 val read : Binding.t -> Sinter_text.Text.t -> input list
 (** [read binding text] is the line inputs of [text] under [binding], in the
     order of their first lines. Each line of [text] belongs to exactly one line
-    input. *)
+    input. Line splitting runs in one linear pass over the UTF-8 bytes of
+    [text], and [read] runs in time linear in the byte length of [text] when
+    each citation holds a bounded number of entries. *)

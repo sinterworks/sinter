@@ -78,12 +78,37 @@ let markdown_cases =
     ("> [x][r]\n\n[r]: sinter:docs@r1", [ docs "x" ]);
     ("[x](  sinter:docs@r1  )", [ docs "x" ]);
     ("[x]()", [ not_citation ]);
+    ("[x](<>)", [ not_citation ]);
     ("[x](https://example.com)", [ not_citation ]);
     ("[x](sinter)", [ not_citation ]);
     ("[a](sinter:docs@r1) [b](https://example.com)", [ docs "a"; not_citation ]);
     ("![y](https://example.com) [a](sinter:docs@r1)", [ not_citation; docs "a" ]);
     ("[![ ](x)](sinter:docs@r1)", [ invalid_link; not_citation ]);
     ("[![a](x)](sinter:docs@r1)", [ docs "![a](x)"; not_citation ]);
+    ( "[![a](i.png)](sinter:x@r1)",
+      [
+        markdown_valid "![a](i.png)" ~target:[ slug "x"; rev "r1" ];
+        not_citation;
+      ] );
+    ("[![ ](i.png)](sinter:y@r1)", [ invalid_link; not_citation ]);
+    ( "[![[a](u)](i)](sinter:docs@r1)",
+      [ docs "![[a](u)](i)"; not_citation; not_citation ] );
+    ( "[a ![b][c\n    > d]](sinter:x@r1)\n\n[c > d]: i",
+      [
+        markdown_valid "a ![b][c\n> d]" ~target:[ slug "x"; rev "r1" ];
+        not_citation;
+      ] );
+    ("[a\rb](sinter:docs@r1)", [ docs "a\nb" ]);
+    ("[a\r](sinter:docs@r1)", [ docs "a\n" ]);
+    ("[a\n](sinter:docs@r1)", [ docs "a\n" ]);
+    ("[a  \n](sinter:docs@r1)", [ docs "a  \n" ]);
+    ( "\x00\x00\x00 [a](sinter:x@r1) \x00[b\x00](sinter:y@r1)",
+      [
+        markdown_valid "a" ~target:[ slug "x"; rev "r1" ];
+        markdown_valid "b\xef\xbf\xbd" ~target:[ slug "y"; rev "r1" ];
+      ] );
+    ("<sinter:x@r\x00>", [ invalid_link ]);
+    ("[a](sinter:x@r\x00)", [ invalid_link ]);
     ("[`x`](sinter:docs@r1)", [ docs "`x`" ]);
     ("[&amp;](sinter:docs@r1)", [ docs "&amp;" ]);
     ("[\\ ](sinter:docs@r1)", [ docs "\\ " ]);
@@ -155,6 +180,8 @@ let markdown_cases =
     ( "[x](sinter:atom:gh/42)",
       [ markdown_valid "x" ~target:(kind "atom" :: ext "gh" "42") ] );
     ("[x](sinter:atom:gh@r1)", [ invalid_link ]);
+    ("[x](sinter:gh@r1/x)", [ invalid_link ]);
+    ("[x](sinter:gh#x/y)", [ invalid_link ]);
     ("[x](sinter:finding-class:gh/42)", [ invalid_link ]);
     ("[x](sinter:docs@r1 'title')", [ docs "x" ]);
     ( "[x](sinter:a/b#c@*)",
@@ -321,6 +348,18 @@ let link_slices_cover_the_link_in_the_text () =
     [ (1, 21) ]
     (slices "\x00[\x00x](sinter:docs@r1)");
   Alcotest.(check (list (pair int int)))
+    "multiple U+0000 characters before, between, and inside links"
+    [ (4, 20); (22, 39) ]
+    (slices "\x00\x00\x00 [a](sinter:x@r1) \x00[b\x00](sinter:y@r1)");
+  Alcotest.(check (list (pair int int)))
+    "a link immediately followed by U+0000"
+    [ (0, 16) ]
+    (slices "[a](sinter:x@r1)\x00");
+  Alcotest.(check (list (pair int int)))
+    "links surrounded by U+0000"
+    [ (1, 17); (18, 34) ]
+    (slices "\x00[a](sinter:x@r1)\x00[b](sinter:y@r1)\x00");
+  Alcotest.(check (list (pair int int)))
     "after a BOM and a U+0000"
     [ (2, 22) ]
     (slices "\xef\xbb\xbf\x00[\x00x](sinter:docs@r1)");
@@ -370,6 +409,8 @@ let inline_targets_read_their_values () =
         "spec:rfc/8259#s",
         `Assoc ((kind "spec" :: ext "rfc" "8259") @ [ part "s" ]) );
       (standard_binding, "gh/42@r1", `Null);
+      (standard_binding, "gh@r1/x", `Null);
+      (standard_binding, "gh#x/y", `Null);
       (standard_binding, "gh/0", `Assoc (ext "gh" "0"));
       (Binding.empty, "gh/42@r1", `Assoc [ slug "gh/42"; ns "gh"; rev "r1" ]);
       (standard_binding, "docs=r1", `Null);
@@ -404,6 +445,15 @@ let one_binding_reads_each_link () =
   check_json "an inline citation under the empty binding"
     (`List [ markdown_valid "x" ~target:[ slug "gh/42"; ns "gh"; rev "r2" ] ])
     (`List (link_results Binding.empty "[x](sinter:gh/42@r2)"));
+  check_json "a reference image label with indented > under the empty binding"
+    (`List
+       [
+         markdown_valid "a ![b][c\n> d]" ~target:[ slug "x"; rev "r1" ];
+         not_citation;
+       ])
+    (`List
+       (link_results Binding.empty
+          "[a ![b][c\n    > d]](sinter:x@r1)\n\n[c > d]: i"));
   check_json "an inline citation under the jira binding"
     (`List [ markdown_valid "x" ~target:(ext "jira" "A-1") ])
     (`List (link_results jira "[x](sinter:jira/A-1)"));
