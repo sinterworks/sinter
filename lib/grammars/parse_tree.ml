@@ -27,6 +27,8 @@ type error =
   | Wrong_depth of int
   | Unknown_symbol of int
 
+let line_feed = Result.to_option (Text.decode "\n")
+
 let ends_with_line_feed bytes =
   let length = String.length bytes in
   length > 0 && bytes.[length - 1] = '\n'
@@ -51,14 +53,18 @@ let decode ~node_types indexed record =
     let count = word record 0 and flags = word record 1 in
     if flags > 1 then Error (Wrong_flags flags)
     else
-      let text = Text.Indexed.text indexed in
       let text_bytes = Text.Indexed.byte_length indexed in
       let text_chars = Text.Indexed.length indexed in
       let body_from = (Text.Indexed.body indexed).from in
-      let has_lf = ends_with_line_feed (Text.encode text) in
+      let has_lf =
+        Option.equal Text.equal
+          (Text.Indexed.sub indexed
+             { Text.from = text_chars - 1; to_ = text_chars })
+          line_feed
+      in
       let boundary_of_byte byte =
         if byte <= text_bytes then Text.Indexed.boundary_of_byte indexed byte
-        else if (not has_lf) && byte = text_bytes + 1 then Some (text_chars + 1)
+        else if (not has_lf) && byte = text_bytes + 1 then Some text_chars
         else None
       in
       let clamp b = max body_from (min b text_chars) in
@@ -115,10 +121,15 @@ let start_byte tree n = tree.nodes.(n).start
 let end_byte tree n = tree.nodes.(n).finish
 let slice tree n = tree.nodes.(n).slice
 
+let encloses_slice ~node_order ~slice ~other_order ~other_slice =
+  node_order < other_order
+  && slice.Text.from <= other_slice.Text.from
+  && slice.Text.to_ >= other_slice.Text.to_
+
 let encloses tree a b =
-  let sa = tree.nodes.(a).slice and sb = tree.nodes.(b).slice in
-  match (sa, sb) with
-  | Some sa, Some sb -> a < b && sa.from <= sb.from && sa.to_ >= sb.to_
+  match (tree.nodes.(a).slice, tree.nodes.(b).slice) with
+  | Some sa, Some sb ->
+      encloses_slice ~node_order:a ~slice:sa ~other_order:b ~other_slice:sb
   | _ -> false
 
 let root_has_error tree = tree.root_has_error

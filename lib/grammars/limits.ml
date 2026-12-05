@@ -32,8 +32,7 @@ let load_default =
   unchecked ~fuel:10_000_000_000 ~memory:268_435_456 ~table:default_table
 
 let clamped_linear ~base ~factor count =
-  if count < 0 then invalid_arg "Sinter_grammars.Limits: negative byte length";
-  if count = 0 then base
+  if count < 0 then invalid_arg "Sinter_grammars.Limits: negative byte length"
   else if count > (max_int - base) / factor then max_int
   else base + (factor * count)
 

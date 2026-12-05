@@ -29,6 +29,8 @@ type invalid =
   | Not_utf_8 of Text.decode_error  (** the byte sequence is not valid UTF-8 *)
   | Tree_sitter of { kind : ts_error_kind; byte_offset : int }
       (** tree-sitter rejected the query for the grammar's language *)
+  | Trap of string
+      (** WebAssembly execution trapped while inspecting the query *)
   | Unknown_predicate of string
       (** a pattern contains a predicate or directive outside the ten text
           predicates *)
@@ -109,14 +111,35 @@ val pattern_role : t -> int -> role * int
 (** [pattern_role query pattern_index] is [(role, role_capture_id)] for
     [pattern_index]. *)
 
+(** Decoded binary query-inspection record produced by [core.wasm]. *)
+type inspected =
+  | Inspect_error of ts_error_kind * int
+      (** tree-sitter query error kind and byte offset *)
+  | Inspect_too_many_patterns
+      (** query pattern count exceeded 65,535 patterns *)
+  | Inspect_ok of {
+      pattern_count : int;  (** number of patterns, at most 65,535 *)
+      capture_names : string array;  (** capture names indexed by capture ID *)
+      string_values : Text.t array;
+          (** UTF-8 predicate string values indexed by string ID *)
+      quantifiers : string;
+          (** flat [pattern_count * capture_count] quantifier byte table *)
+      raw_steps : (int * int) list array;
+          (** validated predicate step pairs per pattern *)
+    }
+
+val decode_inspect : string -> inspected option
+(** [decode_inspect record] decodes a binary query-inspection record from
+    [core.wasm], returning [None] when the record is malformed or holds an
+    out-of-bounds index or non-UTF-8 predicate string. *)
+
 val eval_predicates :
   ?pattern_steps:int ->
   ?pattern_memory:int ->
   t ->
   pattern_index:int ->
-  captures:(int * int) list ->
-  node_text:(int -> Text.t) ->
+  captures:(int * int * Text.t) list ->
   (bool, Grammar.limit_stop) result
 (** [eval_predicates ?pattern_steps ?pattern_memory query ~pattern_index
-     ~captures ~node_text] evaluates all text predicates of [pattern_index]
-    against [captures] (pairs of [(capture_id, node_order)]). *)
+     ~captures] evaluates all text predicates of [pattern_index] against
+    [captures] (triples of [(capture_id, node_order, node_text)]). *)

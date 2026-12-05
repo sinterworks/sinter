@@ -3,7 +3,10 @@
 
 (** Usable tree-sitter WebAssembly grammars and isolated parse-tree execution,
     as the terms [usable-grammar] and [parse-tree] of the design [packs@r1]
-    define them. *)
+    define them.
+
+    Each grammar runs against the core module's fixed 1 MiB guest shadow stack;
+    an overflow of that shadow stack surfaces as a WebAssembly trap. *)
 
 open Sinter_text
 open Sinter_wasm_engine
@@ -35,6 +38,9 @@ type invalid =
       (** the byte sequence is not a valid WebAssembly Core 2.0 module *)
   | No_memory_information of Dylink.error
       (** the module lacks usable [dylink.0] memory information *)
+  | Unsatisfiable_memory_information of string
+      (** the [dylink.0] alignment or size requirements exceed [wasm32] bounds
+      *)
   | Import_not_given of { module_name : string; name : string }
       (** the module declares an import not supplied by the core runtime *)
   | No_language_export

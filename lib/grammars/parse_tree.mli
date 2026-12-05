@@ -94,6 +94,15 @@ val slice : t -> node -> Text.slice option
     @raise Invalid_argument
       when the index of [n] is not below [node_count tree]. *)
 
+val encloses_slice :
+  node_order:int ->
+  slice:Text.slice ->
+  other_order:int ->
+  other_slice:Text.slice ->
+  bool
+(** [encloses_slice ~node_order ~slice ~other_order ~other_slice] is [true] when
+    the first node encloses the second under [packs#enclosed-node@r1]. *)
+
 val encloses : t -> node -> node -> bool
 (** [encloses tree a b] is [true] when [a] encloses distinct node [b] under
     [packs#enclosed-node@r1]: [a] precedes [b] in parse-tree order, both nodes

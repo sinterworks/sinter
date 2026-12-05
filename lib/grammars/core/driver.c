@@ -26,22 +26,6 @@ typedef struct {
   uint32_t count;
 } SinterTreeIndex;
 
-static void *checked_malloc(size_t bytes) {
-  void *ptr = malloc(bytes);
-  if (ptr == NULL) {
-    abort();
-  }
-  return ptr;
-}
-
-static void *checked_calloc(size_t count, size_t size) {
-  void *ptr = calloc(count, size);
-  if (ptr == NULL) {
-    abort();
-  }
-  return ptr;
-}
-
 static uint32_t hash_ptr(const void *p) {
   uint32_t x = (uint32_t)(uintptr_t)p;
   x ^= x >> 16;
@@ -99,11 +83,7 @@ static void push_word(uint32_t **buf, uint32_t *len, uint32_t *cap,
       abort();
     }
     uint32_t next_cap = (*cap) * 2u;
-    uint32_t *grown = realloc(*buf, (size_t)next_cap * sizeof(uint32_t));
-    if (grown == NULL) {
-      abort();
-    }
-    *buf = grown;
+    *buf = realloc(*buf, (size_t)next_cap * sizeof(uint32_t));
     *cap = next_cap;
   }
   (*buf)[*len] = word;
@@ -118,9 +98,6 @@ uint32_t sinter_language_abi(const TSLanguage *language) {
 EXPORT("sinter_parser")
 TSParser *sinter_parser(const TSLanguage *language) {
   TSParser *parser = ts_parser_new();
-  if (parser == NULL) {
-    abort();
-  }
   if (!ts_parser_set_language(parser, language)) {
     ts_parser_delete(parser);
     return NULL;
@@ -138,7 +115,7 @@ uint8_t *sinter_symbols(const TSLanguage *language) {
   if (bytes > 0xFFFFFFFFu) {
     abort();
   }
-  uint8_t *record = checked_malloc((size_t)bytes);
+  uint8_t *record = malloc((size_t)bytes);
   uint32_t at = 0;
   put_u32(record, &at, (uint32_t)bytes);
   put_u32(record, &at, count);
@@ -162,8 +139,15 @@ uint32_t sinter_word(const uint8_t *at) {
 }
 
 EXPORT("sinter_parse_tree")
-TSTree *sinter_parse_tree(TSParser *parser, const char *text, uint32_t length) {
-  return ts_parser_parse_string(parser, NULL, text, length);
+TSTree *sinter_parse_tree(const TSLanguage *language, const char *text,
+                          uint32_t length) {
+  TSParser *parser = sinter_parser(language);
+  if (parser == NULL) {
+    return NULL;
+  }
+  TSTree *tree = ts_parser_parse_string(parser, NULL, text, length);
+  ts_parser_delete(parser);
+  return tree;
 }
 
 EXPORT("sinter_tree_index")
@@ -188,22 +172,16 @@ SinterTreeIndex *sinter_tree_index(const TSLanguage *language,
     }
   }
 counted:
-  if (count > 0x20000000u) {
-    abort();
-  }
   uint32_t cap = 4u;
   while (cap < count * 2u) {
-    if (cap > 0x40000000u) {
-      abort();
-    }
     cap <<= 1u;
   }
   if ((uint64_t)cap * sizeof(SinterNodeSlot) > 0xFFFFFFFFu) {
     abort();
   }
-  SinterTreeIndex *idx = checked_malloc(sizeof(SinterTreeIndex));
-  uint8_t *record = checked_malloc(8u + 16u * (size_t)count);
-  SinterNodeSlot *table = checked_calloc(cap, sizeof(SinterNodeSlot));
+  SinterTreeIndex *idx = malloc(sizeof(SinterTreeIndex));
+  uint8_t *record = malloc(8u + 16u * (size_t)count);
+  SinterNodeSlot *table = calloc(cap, sizeof(SinterNodeSlot));
   uint32_t mask = cap - 1u;
   uint32_t at = 0;
   put_u32(record, &at, count);
@@ -252,7 +230,7 @@ uint8_t *sinter_query_inspect(const TSLanguage *language, const char *source,
   TSQuery *query =
       ts_query_new(language, source, length, &error_offset, &error_type);
   if (query == NULL) {
-    uint8_t *record = checked_malloc(16u);
+    uint8_t *record = malloc(16u);
     uint32_t at = 0;
     put_u32(record, &at, 16u);
     put_u32(record, &at, 0u);
@@ -263,7 +241,7 @@ uint8_t *sinter_query_inspect(const TSLanguage *language, const char *source,
   uint32_t pattern_count = ts_query_pattern_count(query);
   if (pattern_count > MAX_PATTERNS) {
     ts_query_delete(query);
-    uint8_t *record = checked_malloc(8u);
+    uint8_t *record = malloc(8u);
     uint32_t at = 0;
     put_u32(record, &at, 8u);
     put_u32(record, &at, 2u);
@@ -289,10 +267,9 @@ uint8_t *sinter_query_inspect(const TSLanguage *language, const char *source,
     bytes += 4u + 8u * (uint64_t)step_count;
   }
   if (bytes > 0xFFFFFFFFu) {
-    ts_query_delete(query);
     abort();
   }
-  uint8_t *record = checked_malloc((size_t)bytes);
+  uint8_t *record = malloc((size_t)bytes);
   uint32_t at = 0;
   put_u32(record, &at, (uint32_t)bytes);
   put_u32(record, &at, 1u);
@@ -341,30 +318,20 @@ uint8_t *sinter_query_exec(const TSLanguage *language,
   TSQuery *query =
       ts_query_new(language, source, length, &error_offset, &error_type);
   if (query == NULL) {
-    uint8_t *record = checked_malloc(8u);
+    uint8_t *record = malloc(8u);
     uint32_t at = 0;
     put_u32(record, &at, 8u);
     put_u32(record, &at, 0u);
     return record;
   }
   TSQueryCursor *cursor = ts_query_cursor_new();
-  if (cursor == NULL) {
-    ts_query_delete(query);
-    abort();
-  }
   ts_query_cursor_exec(cursor, query, ts_tree_root_node(idx->tree));
   uint32_t cap = 64u;
   uint32_t len = 3u;
-  uint32_t *words = checked_malloc((size_t)cap * sizeof(uint32_t));
+  uint32_t *words = malloc((size_t)cap * sizeof(uint32_t));
   uint32_t match_count = 0;
   TSQueryMatch match;
   while (ts_query_cursor_next_match(cursor, &match)) {
-    if (match_count == 0xFFFFFFFFu) {
-      free(words);
-      ts_query_cursor_delete(cursor);
-      ts_query_delete(query);
-      abort();
-    }
     match_count++;
     push_word(&words, &len, &cap, (uint32_t)match.pattern_index);
     push_word(&words, &len, &cap, (uint32_t)match.capture_count);
@@ -379,15 +346,11 @@ uint8_t *sinter_query_exec(const TSLanguage *language,
   ts_query_delete(query);
   if (exceeded) {
     free(words);
-    uint8_t *record = checked_malloc(8u);
+    uint8_t *record = malloc(8u);
     uint32_t at = 0;
     put_u32(record, &at, 8u);
     put_u32(record, &at, 2u);
     return record;
-  }
-  if ((uint64_t)len * 4u > 0xFFFFFFFFu) {
-    free(words);
-    abort();
   }
   words[0] = len * 4u;
   words[1] = 1u;

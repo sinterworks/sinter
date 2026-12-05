@@ -138,6 +138,30 @@ val parse_indexed :
     parse failure, [Ok (Parsed nodes)] on success, and [Error (Stopped _)] on
     any WebAssembly or RegExp resource limit. *)
 
+type raw_match = {
+  pattern_index : int;  (** 0-based index of the matching query pattern *)
+  captures : (int * int) list;
+      (** pairs of [(capture_id, node_order)] captured by this match *)
+}
+(** One raw match decoded from a [core.wasm] query-execution record. *)
+
+(** Decoded binary query-execution record produced by [core.wasm]. *)
+type exec_decoded =
+  | Exec_error  (** tree-sitter failed to compile the query in the instance *)
+  | Exec_match_limit  (** tree-sitter query cursor exceeded its match limit *)
+  | Exec_ok of raw_match list  (** decoded raw matches *)
+
+val decode_matches :
+  string ->
+  pattern_count:int ->
+  capture_count:int ->
+  node_count:int ->
+  exec_decoded option
+(** [decode_matches record ~pattern_count ~capture_count ~node_count] decodes a
+    binary query-execution record from [core.wasm], returning [None] when the
+    record is malformed or holds an out-of-bounds pattern, capture, or node
+    index. *)
+
 val parse :
   ?limits:Limits.t ->
   ?pattern_steps:int ->

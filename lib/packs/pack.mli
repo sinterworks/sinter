@@ -8,7 +8,10 @@
     ([grammars/<g>.wasm], [queries/<g>/tags.scm], and optional
     [queries/<g>/definitions.scm] and [queries/<g>/tests.scm]) load and validate
     lazily on first use and are cached locally on the pack value with no global
-    mutable state. *)
+    mutable state. The cache stores [Ok] and [Invalid] outcomes only (never
+    [Stopped], [Missing_part], or [Engine_fault]), and cache lookup keys on the
+    grammar name alone (ignoring [?limits], [?pattern_depth], and
+    [?pattern_memory]). *)
 
 (** Which query file of a grammar caused a validation failure. *)
 type query_file_role =
@@ -89,7 +92,9 @@ val validate_grammar :
 (** [validate_grammar ?limits ?pattern_depth ?pattern_memory pack name] lazily
     reads, hashes, validates, and caches [grammars/<name>.wasm],
     [queries/<name>/tags.scm], and optional [queries/<name>/definitions.scm] and
-    [queries/<name>/tests.scm]. *)
+    [queries/<name>/tests.scm]. The cache stores [Ok] and [Invalid] outcomes
+    only, keyed by [name] alone (ignoring [?limits], [?pattern_depth], and
+    [?pattern_memory]). *)
 
 val validate :
   ?limits:Sinter_grammars.Limits.t ->
@@ -133,7 +138,9 @@ val parse_file_indexed :
 (** [parse_file_indexed ?limits ?pattern_depth ?pattern_steps ?pattern_memory
      pack path indexed] selects the file grammar of [path], lazily loads and
     caches that grammar if matched, and parses [indexed] under
-    [packs#parse-files@r1]. *)
+    [packs#parse-files@r1]. When given, [?limits] governs both grammar loading
+    (on a cache miss) and file parsing; cache lookup keys on grammar name alone
+    and ignores [?limits], [?pattern_depth], and [?pattern_memory]. *)
 
 val parse_file :
   ?limits:Sinter_grammars.Limits.t ->

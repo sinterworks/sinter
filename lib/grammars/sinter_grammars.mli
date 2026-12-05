@@ -53,12 +53,18 @@ end
 (** Compiled tree-sitter 0.27.2 WebAssembly core runtime. *)
 module Core : sig
   type t
-  (** Compiled tree-sitter core module paired with its WebAssembly engine. Safe
-      for concurrent use across domains and threads. *)
+  (** Compiled tree-sitter core module paired with its WebAssembly engine. Its
+      guest shadow stack has a fixed size of 1 MiB (1,048,576 bytes); an
+      overflow of that shadow stack surfaces as a WebAssembly trap. Safe for
+      concurrent use across domains and threads. *)
+
+  val default_stack : int
+  (** [default_stack] is the default WebAssembly native stack size, 1,048,576
+      bytes. *)
 
   val create : ?stack:int -> unit -> (t, string) result
   (** [create ?stack ()] creates a WebAssembly engine with native stack size
-      [stack] (default 1,048,576 bytes) and compiles the embedded [core.wasm]
+      [stack] (default {!default_stack}) and compiles the embedded [core.wasm]
       module.
 
       @raise Invalid_argument when [stack] is not positive. *)
@@ -179,6 +185,8 @@ module Grammar : sig
   type invalid =
     | Not_a_module of string  (** invalid WebAssembly Core 2.0 module *)
     | No_memory_information of Dylink.error  (** unusable [dylink.0] section *)
+    | Unsatisfiable_memory_information of string
+        (** [dylink.0] alignment or size exceeds [wasm32] bounds *)
     | Import_not_given of { module_name : string; name : string }
         (** unsupported module import *)
     | No_language_export  (** missing [tree_sitter_<g>] function export *)
@@ -261,11 +269,27 @@ module Query : sig
   type invalid =
     | Not_utf_8 of Sinter_text.Text.decode_error
     | Tree_sitter of { kind : ts_error_kind; byte_offset : int }
+    | Trap of string
     | Unknown_predicate of string
     | Invalid_predicate_arguments of string
     | Invalid_pattern of { pattern : string; detail : string }
     | Disallowed_capture of string
     | Invalid_role_quantifier of { pattern_index : int }
+
+  (** Decoded binary query-inspection record from [core.wasm]. *)
+  type inspected =
+    | Inspect_error of ts_error_kind * int
+    | Inspect_too_many_patterns
+    | Inspect_ok of {
+        pattern_count : int;
+        capture_names : string array;
+        string_values : Sinter_text.Text.t array;
+        quantifiers : string;
+        raw_steps : (int * int) list array;
+      }
+
+  val decode_inspect : string -> inspected option
+  (** [decode_inspect record] decodes a binary query-inspection record. *)
 
   (** Error outcome of {!compile}. *)
   type compile_error =
@@ -402,6 +426,24 @@ module File_parse : sig
     (outcome, run_error) result
   (** [parse_indexed ?limits ?pattern_steps ?pattern_memory grammar queries
        indexed] parses [indexed] and runs all queries in one isolated store. *)
+
+  type raw_match = { pattern_index : int; captures : (int * int) list }
+  (** One raw match decoded from a [core.wasm] query-execution record. *)
+
+  (** Decoded binary query-execution record from [core.wasm]. *)
+  type exec_decoded =
+    | Exec_error
+    | Exec_match_limit
+    | Exec_ok of raw_match list
+
+  val decode_matches :
+    string ->
+    pattern_count:int ->
+    capture_count:int ->
+    node_count:int ->
+    exec_decoded option
+  (** [decode_matches record ~pattern_count ~capture_count ~node_count] decodes
+      a binary query-execution record. *)
 
   val parse :
     ?limits:Limits.t ->

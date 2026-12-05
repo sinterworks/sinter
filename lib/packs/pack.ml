@@ -9,6 +9,7 @@ module Core = Sinter_grammars.Core
 module Grammar = Sinter_grammars.Grammar
 module Query = Sinter_grammars.Query
 module File_parse = Sinter_grammars.File_parse
+module String_map = Map.Make (String)
 
 type query_file_role = Comment_query | Definition_query | Test_query
 
@@ -46,10 +47,16 @@ type t = {
   source : Source.t;
   descriptor : Descriptor.t;
   mutex : Mutex.t;
-  cache : (string, cached) Hashtbl.t;
+  mutable cache : cached String_map.t;
 }
 
 type parse_outcome = No_grammar | Parse_failure | Parsed of File_parse.nodes
+
+type found_entry =
+  | Found_file of string
+  | Found_absent
+  | Found_symlink
+  | Found_not_regular
 
 let ( let* ) = Result.bind
 
@@ -61,7 +68,10 @@ let lookup_file source names =
   match Source.lookup source names with
   | Error failure -> Error (Stopped (File_read failure))
   | Ok (Source.Cannot_read parts) -> Error (Missing_part parts)
-  | Ok lookup -> Ok lookup
+  | Ok (Source.Regular_file bytes) -> Ok (Found_file bytes)
+  | Ok Source.Absent -> Ok Found_absent
+  | Ok Source.Symbolic_link -> Ok Found_symlink
+  | Ok Source.Not_a_regular_file -> Ok Found_not_regular
 
 (* @satisfies packs#validate-packs@r1
    Opening a pack reads only [pack.toml], rejects missing, symlinked, or
@@ -70,11 +80,10 @@ let lookup_file source names =
 let open_source core source =
   let* found = lookup_file source [ "pack.toml" ] in
   match found with
-  | Source.Absent -> Error (Invalid Missing_descriptor)
-  | Source.Symbolic_link -> Error (Invalid Descriptor_symlink)
-  | Source.Not_a_regular_file -> Error (Invalid Descriptor_not_regular)
-  | Source.Cannot_read parts -> Error (Missing_part parts)
-  | Source.Regular_file bytes -> (
+  | Found_absent -> Error (Invalid Missing_descriptor)
+  | Found_symlink -> Error (Invalid Descriptor_symlink)
+  | Found_not_regular -> Error (Invalid Descriptor_not_regular)
+  | Found_file bytes -> (
       match Descriptor.read bytes with
       | None -> Error (Invalid Invalid_descriptor)
       | Some descriptor ->
@@ -84,7 +93,7 @@ let open_source core source =
               source;
               descriptor;
               mutex = Mutex.create ();
-              cache = Hashtbl.create 4;
+              cache = String_map.empty;
             })
 
 let open_directory core ~root = open_source core (Source.of_directory ~root)
@@ -106,12 +115,10 @@ let load_optional_query ?limits ?pattern_depth ?pattern_memory source grammar
   let g = (name : Grammar_name.t :> string) in
   let* found = lookup_file source [ "queries"; g; filename ] in
   match found with
-  | Source.Absent -> Ok None
-  | Source.Symbolic_link -> Error (Invalid (Query_symlink (name, role)))
-  | Source.Not_a_regular_file ->
-      Error (Invalid (Query_not_regular (name, role)))
-  | Source.Cannot_read parts -> Error (Missing_part parts)
-  | Source.Regular_file bytes ->
+  | Found_absent -> Ok None
+  | Found_symlink -> Error (Invalid (Query_symlink (name, role)))
+  | Found_not_regular -> Error (Invalid (Query_not_regular (name, role)))
+  | Found_file bytes ->
       Result.map Option.some
         (compile_query ?limits ?pattern_depth ?pattern_memory grammar name role
            kind bytes)
@@ -123,11 +130,10 @@ let load_grammar_uncached ?limits ?pattern_depth ?pattern_memory pack name =
       let g = (name : Grammar_name.t :> string) in
       let* wasm_found = lookup_file pack.source [ "grammars"; g ^ ".wasm" ] in
       match wasm_found with
-      | Source.Absent -> Error (Invalid (Missing_grammar name))
-      | Source.Symbolic_link -> Error (Invalid (Grammar_symlink name))
-      | Source.Not_a_regular_file -> Error (Invalid (Grammar_not_regular name))
-      | Source.Cannot_read parts -> Error (Missing_part parts)
-      | Source.Regular_file wasm_bytes -> (
+      | Found_absent -> Error (Invalid (Missing_grammar name))
+      | Found_symlink -> Error (Invalid (Grammar_symlink name))
+      | Found_not_regular -> Error (Invalid (Grammar_not_regular name))
+      | Found_file wasm_bytes -> (
           let actual_hash = Hash.compute wasm_bytes in
           if not (String.equal (actual_hash :> string) (entry.hash :> string))
           then Error (Invalid (Grammar_hash_mismatch name))
@@ -143,13 +149,12 @@ let load_grammar_uncached ?limits ?pattern_depth ?pattern_memory pack name =
                   lookup_file pack.source [ "queries"; g; "tags.scm" ]
                 in
                 match tags_found with
-                | Source.Absent -> Error (Invalid (Missing_comment_query name))
-                | Source.Symbolic_link ->
+                | Found_absent -> Error (Invalid (Missing_comment_query name))
+                | Found_symlink ->
                     Error (Invalid (Query_symlink (name, Comment_query)))
-                | Source.Not_a_regular_file ->
+                | Found_not_regular ->
                     Error (Invalid (Query_not_regular (name, Comment_query)))
-                | Source.Cannot_read parts -> Error (Missing_part parts)
-                | Source.Regular_file tags_bytes ->
+                | Found_file tags_bytes ->
                     let* comment =
                       compile_query ?limits ?pattern_depth ?pattern_memory
                         grammar name Comment_query Query.Comment tags_bytes
@@ -173,7 +178,7 @@ let load_grammar_uncached ?limits ?pattern_depth ?pattern_memory pack name =
 let load_grammar ?limits ?pattern_depth ?pattern_memory pack name =
   let key = (name : Grammar_name.t :> string) in
   let cached =
-    with_lock pack.mutex (fun () -> Hashtbl.find_opt pack.cache key)
+    with_lock pack.mutex (fun () -> String_map.find_opt key pack.cache)
   in
   match cached with
   | Some (Cached_ok loaded) -> Ok loaded
@@ -184,11 +189,11 @@ let load_grammar ?limits ?pattern_depth ?pattern_memory pack name =
       with
       | Ok loaded ->
           with_lock pack.mutex (fun () ->
-              Hashtbl.replace pack.cache key (Cached_ok loaded));
+              pack.cache <- String_map.add key (Cached_ok loaded) pack.cache);
           Ok loaded
       | Error (Invalid inv) ->
           with_lock pack.mutex (fun () ->
-              Hashtbl.replace pack.cache key (Cached_invalid inv));
+              pack.cache <- String_map.add key (Cached_invalid inv) pack.cache);
           Error (Invalid inv)
       | Error _ as err -> err)
 
