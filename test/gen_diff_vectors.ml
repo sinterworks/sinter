@@ -7358,6 +7358,501 @@ let generate_approval ~count state =
       | 2 -> ap_states_vector state
       | _ -> ap_findings_vector state)
 
+let documents_chance state n = Random.State.int state n = 0
+let documents_slugs = [| "d"; "e"; "s"; "top"; "D"; "dec" |]
+let documents_parts = [| "r"; "a"; "t"; "R"; "x" |]
+let documents_labels = [| "v1"; "v2"; "r1" |]
+
+let documents_name state =
+  match Random.State.int state 4 with
+  | 0 -> pick state documents_slugs
+  | 1 -> pick state documents_slugs ^ "#" ^ pick state documents_parts
+  | _ -> pick state documents_parts
+
+let documents_target state =
+  let label = pick state documents_labels in
+  match Random.State.int state 11 with
+  | 0 -> pick state documents_slugs ^ "@" ^ label
+  | 1 ->
+      pick state documents_slugs ^ "#" ^ pick state documents_parts ^ "@"
+      ^ label
+  | 2 -> "#" ^ pick state documents_parts ^ "@" ^ label
+  | 3 -> pick state documents_slugs ^ "@*"
+  | 4 -> "gh/" ^ string_of_int (Random.State.int state 50)
+  | 5 -> pick state [| "term:"; "spec:"; "schema:"; "req:" |] ^ "gh/7"
+  | 6 ->
+      pick state [| "req:"; "design:"; "spec:"; "term:"; "atom:"; "schema:" |]
+      ^ pick state documents_slugs ^ "#" ^ pick state documents_parts ^ "@"
+      ^ label
+  | 7 -> "{" ^ pick state documents_slugs ^ "@" ^ label ^ ", gh/1}"
+  | 8 ->
+      pick state documents_slugs ^ "#{" ^ pick state documents_parts ^ "@"
+      ^ label ^ ", " ^ pick state documents_parts ^ "@" ^ label ^ "}"
+  | 9 -> pick state [| "!!"; "jira/1"; "a b"; "#@v1" |]
+  | _ -> pick state documents_parts ^ "@" ^ label
+
+let documents_kind state =
+  pick state
+    [|
+      "design";
+      "spec";
+      "req";
+      "req";
+      "req";
+      "term";
+      "schema";
+      "atom";
+      "decision";
+    |]
+
+let documents_tag_line state =
+  match Random.State.int state 16 with
+  | 0 | 1 | 2 ->
+      "@" ^ documents_kind state ^ " " ^ documents_name state ^ "@"
+      ^ pick state documents_labels
+      ^ if documents_chance state 4 then " An inline description." else ""
+  | 3 -> "@term " ^ pick state documents_parts
+  | 4 | 5 ->
+      "@"
+      ^ pick state
+          [|
+            "cites"; "cites"; "satisfies"; "verifies"; "refines"; "supersedes";
+          |]
+      ^ " " ^ documents_target state
+  | 6 -> "@deprecated"
+  | 7 ->
+      "@extern "
+      ^ pick state [| "req"; "spec"; "term"; "schema"; "atom" |]
+      ^ ":" ^ pick state documents_parts
+  | 8 ->
+      "@ack "
+      ^ pick state [| "dangling"; "duplicate"; "retired" |]
+      ^ " README.md@L1C1 3f2a9c1d"
+  | 9 ->
+      pick state
+        [|
+          "@reqq x@v1";
+          "@citse d@v1";
+          "@deprecatd";
+          "@exmaple";
+          "@rq a@v1";
+          "@frob";
+        |]
+  | 10 ->
+      "@example"
+      ^
+      if documents_chance state 2 then " An example [r](sinter:#r@v1)." else ""
+  | 11 -> "See [the rule](sinter:" ^ documents_target state ^ ")."
+  | 12 -> "See <sinter:" ^ documents_target state ^ "> too."
+  | 13 ->
+      "Text with *emphasis*, `code`, and a [link](https://example.com \"t\")."
+  | 14 ->
+      "@req " ^ documents_name state ^ "@v1 A description @cites d@v1 inside."
+  | _ -> "Plain prose."
+
+let documents_paragraph state =
+  String.concat ""
+    (List.init
+       (1 + Random.State.int state 4)
+       (fun _ -> documents_tag_line state ^ "\n"))
+
+let documents_heading state level =
+  String.make level '#' ^ " "
+  ^ (if documents_chance state 4 then "1.2 " else "")
+  ^ pick state [| "Title"; "Rules"; "Notes"; "Limits" |]
+  ^ "\n"
+
+let documents_block state =
+  match Random.State.int state 13 with
+  | 0 | 1 | 2 | 3 ->
+      documents_heading state (1 + Random.State.int state 3)
+      ^ documents_paragraph state
+  | 4 -> documents_paragraph state
+  | 5 ->
+      "- "
+      ^ (if documents_chance state 3 then
+           pick state [| "[x] "; "[ ] "; "[X] " |]
+         else "")
+      ^ documents_tag_line state ^ "\n  Item text.\n"
+      ^
+      if documents_chance state 2 then "  - " ^ documents_tag_line state ^ "\n"
+      else ""
+  | 6 -> "> " ^ documents_tag_line state ^ "\n"
+  | 7 -> "```\n" ^ documents_tag_line state ^ "\n```\n"
+  | 8 ->
+      pick state [| "Setext"; "@req st@v1" |]
+      ^ "\n"
+      ^ pick state [| "==="; "---" |]
+      ^ "\n" ^ documents_paragraph state
+  | 9 -> "Prose first.\n\n" ^ documents_paragraph state
+  | 10 -> "    @req indented@v1\n"
+  | 11 ->
+      "# "
+      ^ pick state [| "D"; "S" |]
+      ^ "\n@"
+      ^ pick state [| "design"; "spec" |]
+      ^ " " ^ pick state documents_slugs ^ "@v1\n@extern "
+      ^ pick state [| "req"; "spec"; "term"; "schema"; "atom" |]
+      ^ ":" ^ pick state documents_parts ^ "\n"
+  | _ ->
+      documents_heading state 2 ^ documents_paragraph state ^ "\n" ^ "@example "
+      ^ documents_tag_line state ^ "\n"
+
+let documents_markdown_file state =
+  let body =
+    String.concat "\n"
+      (List.init
+         (1 + Random.State.int state 5)
+         (fun _ -> documents_block state))
+  in
+  let body =
+    match Random.State.int state 12 with
+    | 0 -> "---\ntitle: x\n---\n" ^ body
+    | 1 -> "+++\n" ^ body
+    | 2 -> "\xef\xbb\xbf" ^ body
+    | _ -> body
+  in
+  let join_mixed_endings text =
+    let parts = String.split_on_char '\n' text in
+    let rec go buf = function
+      | [] -> Buffer.contents buf
+      | [ last ] ->
+          Buffer.add_string buf last;
+          Buffer.contents buf
+      | line :: rest ->
+          Buffer.add_string buf line;
+          let ending =
+            match Random.State.int state 3 with
+            | 0 -> "\n"
+            | 1 -> "\r\n"
+            | _ -> "\r"
+          in
+          Buffer.add_string buf ending;
+          go buf rest
+    in
+    go (Buffer.create (String.length text + 16)) parts
+  in
+  match Random.State.int state 14 with
+  | 0 -> String.concat "\r\n" (String.split_on_char '\n' body)
+  | 1 -> String.concat "\r" (String.split_on_char '\n' body)
+  | 2 -> body ^ "\xff"
+  | 3 | 4 -> join_mixed_endings body
+  | _ -> body
+
+let documents_content_json bytes =
+  if String.is_valid_utf_8 bytes then `String bytes
+  else `Assoc [ ("hex", `String (hex_of_bytes bytes)) ]
+
+let documents_files state paths make =
+  let chosen =
+    List.sort_uniq String.compare
+      (List.init
+         (1 + Random.State.int state (Array.length paths))
+         (fun _ -> pick state paths))
+  in
+  List.map (fun p -> (p, make state p)) chosen
+
+let documents_vector_of ~group ~form ~input =
+  let line = canonical_json_line input in
+  match Sinter_json.read line with
+  | None -> None
+  | Some json -> (
+      match Documents_vectors.run group json with
+      | Error _ -> None
+      | Ok values ->
+          Some
+            (`Assoc
+               [
+                 ("form", `String form);
+                 ( "group",
+                   `String
+                     (match group with
+                     | Documents_vectors.Markdown -> "markdown"
+                     | Code -> "code") );
+                 ("input", input);
+                 ( "values",
+                   Yojson.Basic.from_string
+                     (Sinter_json.canonical_byte_sequence values) );
+               ]))
+
+let documents_namespaces state =
+  `List
+    (List.map
+       (fun s -> `String s)
+       (if documents_chance state 3 then [ "gh"; "jira" ] else [ "gh" ]))
+
+let documents_markdown_paths =
+  [|
+    "README.md";
+    "docs/d.md";
+    "docs/old/o.md";
+    "docs/s.md";
+    "top.md";
+    ".sinter/x.md";
+    ".sinter";
+    "notes/n.md";
+  |]
+
+let documents_markdown_sets =
+  [|
+    [ "**" ];
+    [ "docs/"; "!docs/old/" ];
+    [ "*.md" ];
+    [ "docs/**/*.md" ];
+    [ "README.md" ];
+    [ "**/*.md" ];
+  |]
+
+let rec documents_markdown_vector state =
+  let files =
+    documents_files state documents_markdown_paths (fun s _ ->
+        documents_markdown_file s)
+  in
+  let pairs =
+    List.init
+      (1 + Random.State.int state 3)
+      (fun _ ->
+        `List
+          (List.map (fun s -> `String s) (pick state documents_markdown_sets)))
+  in
+  let input =
+    `Assoc
+      [
+        ("external-namespaces", documents_namespaces state);
+        ("file-readers", `List pairs);
+        ( "files",
+          `Assoc (List.map (fun (p, c) -> (p, documents_content_json c)) files)
+        );
+      ]
+  in
+  match
+    documents_vector_of ~group:Documents_vectors.Markdown
+      ~form:"#markdown-vector@r1" ~input
+  with
+  | Some line -> line
+  | None -> documents_markdown_vector state
+
+type documents_node = {
+  doc_from : int;
+  mutable doc_to : int;
+  doc_members : (string * Yojson.Basic.t) list;
+}
+
+let documents_name_json path =
+  `List
+    (List.map
+       (fun own ->
+         `List
+           (List.map
+              (function
+                | `T t -> `Assoc [ ("text", `String t) ]
+                | `P p -> `Assoc [ ("placeholder", `String p) ])
+              own))
+       path)
+
+let documents_code_file state =
+  let buffer = Buffer.create 256 and nodes = ref [] in
+  let add node = nodes := node :: !nodes in
+  let line indent text =
+    Buffer.add_string buffer (String.make indent ' ');
+    let from = Buffer.length buffer in
+    Buffer.add_string buffer text;
+    let to_ = Buffer.length buffer in
+    Buffer.add_char buffer '\n';
+    (from, to_)
+  in
+  let rec units depth suites count =
+    for _ = 1 to count do
+      unit depth suites
+    done
+  and unit depth suites =
+    let indent = 2 * depth in
+    match Random.State.int state 12 with
+    | 0 | 1 | 2 | 3 ->
+        for _ = 1 to 1 + Random.State.int state 3 do
+          let tagged = not (documents_chance state 6) in
+          let from, to_ = line indent ("// " ^ documents_tag_line state) in
+          add
+            {
+              doc_from = from;
+              doc_to = to_;
+              doc_members =
+                [
+                  ("comment", `String (if tagged then "tagged" else "untagged"));
+                ];
+            }
+        done
+    | 4 ->
+        let from, _ = line indent ("/* " ^ documents_tag_line state) in
+        ignore (line indent (" * " ^ documents_tag_line state));
+        let _, to_ = line indent " */" in
+        add
+          {
+            doc_from = from;
+            doc_to = to_;
+            doc_members = [ ("comment", `String "tagged") ];
+          }
+    | 5 -> Buffer.add_char buffer '\n'
+    | 6 ->
+        let from, to_ = line indent "#[test]" in
+        add
+          {
+            doc_from = from;
+            doc_to = to_;
+            doc_members = [ ("decoration", `Bool true) ];
+          }
+    | 7 ->
+        let from, to_ =
+          line indent ("fn " ^ pick state documents_parts ^ "() {}")
+        in
+        add
+          {
+            doc_from = from;
+            doc_to = to_;
+            doc_members = [ ("definition", `Bool true) ];
+          }
+    | 8 | 9 ->
+        let own, text =
+          if documents_chance state 3 then
+            ([ `T "adds "; `P "${n}" ], "it(`adds ${n}`) {}")
+          else
+            let n = pick state documents_parts in
+            ([ `T n ], "it(\"" ^ n ^ "\") {}")
+        in
+        let from, to_ = line indent text in
+        let members =
+          [ ("test", documents_name_json (List.rev (own :: suites))) ]
+        in
+        let members =
+          if documents_chance state 3 then ("definition", `Bool true) :: members
+          else members
+        in
+        add { doc_from = from; doc_to = to_; doc_members = members }
+    | _ when depth < 2 ->
+        let n = pick state [| "math"; "suite"; "s" |] in
+        let from, _ = line indent ("describe(\"" ^ n ^ "\") {") in
+        let own = [ `T n ] in
+        let node =
+          {
+            doc_from = from;
+            doc_to = from;
+            doc_members =
+              [
+                ("test", documents_name_json (List.rev (own :: suites)));
+                ("test-kind", `String "test suite");
+              ];
+          }
+        in
+        add node;
+        units (depth + 1) (own :: suites) (1 + Random.State.int state 4);
+        let _, to_ = line indent "}" in
+        node.doc_to <- to_
+    | _ -> ignore (line indent "let x = 1;")
+  in
+  units 0 [] (1 + Random.State.int state 6);
+  let parse =
+    match Random.State.int state 14 with
+    | 0 -> `Assoc [ ("result", `String "no grammar") ]
+    | 1 -> `Assoc [ ("result", `String "parse failure") ]
+    | _ ->
+        `Assoc
+          [
+            ("result", `String "parsed");
+            ( "nodes",
+              `List
+                (List.rev_map
+                   (fun n ->
+                     `Assoc
+                       (( "slice",
+                          `Assoc
+                            [ ("from", `Int n.doc_from); ("to", `Int n.doc_to) ]
+                        )
+                       :: n.doc_members))
+                   !nodes) );
+          ]
+  in
+  let content = Buffer.contents buffer in
+  if documents_chance state 15 then (content ^ "\xff", parse)
+  else (content, parse)
+
+let documents_code_paths =
+  [| "src/a.rs"; "src/b.rs"; "tests/t.rs"; ".sinter/c.rs" |]
+
+let rec documents_code_vector state =
+  let md_files =
+    documents_files state [| "docs/d.md"; "docs/s.md"; "README.md" |]
+      (fun s _ -> documents_markdown_file s)
+  in
+  let code_files =
+    documents_files state documents_code_paths (fun s _ ->
+        documents_code_file s)
+  in
+  let foreign =
+    if documents_chance state 3 then [ "@param"; "@example" ] else []
+  in
+  let parses =
+    List.filter_map
+      (fun (p, (content, parse)) ->
+        if
+          String.is_valid_utf_8 content
+          && not (String.starts_with ~prefix:".sinter/" p)
+        then Some (p, parse)
+        else None)
+      code_files
+  in
+  let pack =
+    `Assoc
+      [
+        ("line", `List [ `String "//" ]);
+        ("block", `List [ `List [ `String "/*"; `String "*/" ] ]);
+        ("inner", `List [ `String "*" ]);
+        ("foreign-tags", `List (List.map (fun s -> `String s) foreign));
+        ("parses", `Assoc parses);
+      ]
+  in
+  let pairs =
+    [
+      `Assoc
+        [ ("paths", `List [ `String "docs/" ]); ("reader", `String "markdown") ];
+      `Assoc
+        [
+          ( "paths",
+            `List [ `String "src/"; `String "tests/"; `String ".sinter/" ] );
+          ("reader", pack);
+        ];
+    ]
+    @
+    if documents_chance state 2 then
+      [
+        `Assoc
+          [ ("paths", `List [ `String "**" ]); ("reader", `String "markdown") ];
+      ]
+    else []
+  in
+  let files =
+    List.map (fun (p, c) -> (p, documents_content_json c)) md_files
+    @ List.map (fun (p, (c, _)) -> (p, documents_content_json c)) code_files
+  in
+  let input =
+    `Assoc
+      [
+        ("external-namespaces", documents_namespaces state);
+        ("file-readers", `List pairs);
+        ("files", `Assoc files);
+      ]
+  in
+  match
+    documents_vector_of ~group:Documents_vectors.Code ~form:"#code-vector@r1"
+      ~input
+  with
+  | Some line -> line
+  | None -> documents_code_vector state
+
+let generate_documents ~count state =
+  List.init count (fun index ->
+      if index mod 2 = 0 then documents_markdown_vector state
+      else documents_code_vector state)
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
@@ -7370,6 +7865,7 @@ let designs : design list =
     { name = "packs"; generate = generate_packs };
     { name = "dataflow"; generate = generate_dataflow };
     { name = "approval"; generate = generate_approval };
+    { name = "documents"; generate = generate_documents };
   ]
 
 let usage =

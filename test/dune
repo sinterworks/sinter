@@ -10,24 +10,11 @@
   :standard
   \
   changes_model
-  code_gen
-  code_reference
-  documents_reference
   gen_diff_vectors
-  items_json
-  items_reference
   test_branch_names
-  test_code_tag_texts
   test_commit_graphs
-  test_documents
   test_git_model
-  test_markdown_tag_texts
-  test_origins
-  test_tag_inputs
-  test_tree_inputs
-  test_tree_items
-  test_wildmatch
-  tree_gen)
+  test_wildmatch)
  (deps
   %{exe:../bin/main.exe}
   %{exe:../bench/generate.exe}
@@ -65,6 +52,10 @@
   sinter_pack_descriptor
   sinter_grammars
   sinter_packs
+  sinter_documents_extract
+  sinter_documents
+  documents_vectors
+  cmarkit
   digestif.c
   git_fixture
   sinter_bench
@@ -101,6 +92,9 @@
   sinter_packs
   sinter_dataflow
   sinter_plugin_approval
+  sinter_documents_extract
+  sinter_documents
+  documents_vectors
   digestif.c
   unix
   yojson))

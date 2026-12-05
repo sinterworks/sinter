@@ -55,6 +55,7 @@ let () =
       ("queries", Test_queries.tests);
       ("file parse", Test_file_parse.tests);
       ("packs", Test_packs.tests);
+      ("documents", Test_documents.tests);
       ("text", Test_text.tests);
       ("identifier lines", Test_identifier_lines.tests);
       ("inline citations", Test_inline_citations.tests);
