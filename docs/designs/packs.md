@@ -619,10 +619,6 @@ label-capture  = %s"label." label-word
 label-word     = %x61-7A *( %x61-7A / DIGIT / "-" )
 ```
 
-Captures under `name` and `body` in a `definition` query file, and
-captures matching `label-capture` in a `test` query file, are permitted
-in query syntax and ignored during extraction.
-
 A `byte-sequence` is a **valid query file** of a kind for a
 `usable-grammar` with `grammar-name` `g` when all five of these
 conditions hold:
@@ -655,9 +651,9 @@ plain comments as `comment`:
 (comment) @comment
 ```
 
-This `definition` query file for Rust captures function definitions
-(with `@name` and `@body` permitted as ignored captures) and attributes
-as `decoration`:
+This `definition` query file for Rust captures function definitions and
+attributes as `decoration` (the captures `@name` and `@body` add nothing
+to extraction):
 
 ```scheme
 (function_item name: (identifier) @name body: (block) @body) @definition
@@ -698,17 +694,16 @@ pack when all four of these conditions hold:
 2. `queries/<g>/tags.scm` resolves under `path-resolution` with no
    symbolic link along its path to a regular file, and its content is a
    valid `query-file` of kind `comment` for that usable grammar.
-3. Either no directory entry stands at `queries/<g>/definitions.scm`
-   with no symbolic link along its ancestor directories (no query file
-   of kind `definition`), or `queries/<g>/definitions.scm` resolves
-   under `path-resolution` with no symbolic link along its path to a
-   regular file whose content is a valid `query-file` of kind
+3. Either no directory entry stands at `queries/<g>/definitions.scm` (no
+   query file of kind `definition`), or `queries/<g>/definitions.scm`
+   resolves under `path-resolution` with no symbolic link along its path
+   to a regular file whose content is a valid `query-file` of kind
    `definition` for that usable grammar.
-4. Either no directory entry stands at `queries/<g>/tests.scm` with no
-   symbolic link along its ancestor directories (no query file of kind
-   `test`), or `queries/<g>/tests.scm` resolves under `path-resolution`
-   with no symbolic link along its path to a regular file whose content
-   is a valid `query-file` of kind `test` for that usable grammar.
+4. Either no directory entry stands at `queries/<g>/tests.scm` (no query
+   file of kind `test`), or `queries/<g>/tests.scm` resolves under
+   `path-resolution` with no symbolic link along its path to a regular
+   file whose content is a valid `query-file` of kind `test` for that
+   usable grammar.
 
 For a finite set `G` of grammar names of a pack's descriptor (the
 grammars matched by parsed files), a `pack` is a **valid pack for `G`**
@@ -785,11 +780,10 @@ with the same role name and the same role node.
 
 For a `valid-pack`, a `descriptor-grammar` of its descriptor that is a
 valid pack grammar (`valid-pack`), and a `text` that has a `parse-tree`
-with that grammar's `usable-grammar` whose root node has no error and in
-which every captured node of that grammar's `query-file` of kind
-`comment` has a valid slice in that text, the **comment nodes** of the
-text are the role nodes of the kept matches (`joined-match`) of that
-query file over the text, each node once, in `parse-tree-order`.
+with that grammar's `usable-grammar` whose root node has no error, the
+**comment nodes** of the text are the role nodes of the kept matches
+(`joined-match`) of that grammar's `query-file` of kind `comment` over
+the text, each node once, in `parse-tree-order`.
 
 A comment node is **tagged** when it is the role node of a kept match
 with role name `comment` and of no kept match with role name
@@ -809,13 +803,12 @@ with role name `comment` and of no kept match with role name
 
 For a `valid-pack`, a `descriptor-grammar` of its descriptor that is a
 valid pack grammar (`valid-pack`), and a `text` that has a `parse-tree`
-with that grammar's `usable-grammar` whose root node has no error and in
-which every captured node of that grammar's `query-file` of kind
-`definition` (when present) has a valid slice in that text, the
+with that grammar's `usable-grammar` whose root node has no error, the
 **definition nodes** of the text are the role nodes of the kept matches
-(`joined-match`) with role name `definition` of that query file over the
-text, in `parse-tree-order`. When that grammar has no `query-file` of
-kind `definition`, the text has no definition nodes.
+(`joined-match`) with role name `definition` of that grammar's
+`query-file` of kind `definition` over the text, in `parse-tree-order`.
+When that grammar has no `query-file` of kind `definition`, the text has
+no definition nodes.
 
 #### Decoration node
 
@@ -831,13 +824,12 @@ kind `definition`, the text has no definition nodes.
 
 For a `valid-pack`, a `descriptor-grammar` of its descriptor that is a
 valid pack grammar (`valid-pack`), and a `text` that has a `parse-tree`
-with that grammar's `usable-grammar` whose root node has no error and in
-which every captured node of that grammar's `query-file` of kind
-`definition` (when present) has a valid slice in that text, the
+with that grammar's `usable-grammar` whose root node has no error, the
 **decoration nodes** of the text are the role nodes of the kept matches
-(`joined-match`) with role name `decoration` of that query file over the
-text, in `parse-tree-order`. When that grammar has no `query-file` of
-kind `definition`, the text has no decoration nodes.
+(`joined-match`) with role name `decoration` of that grammar's
+`query-file` of kind `definition` over the text, in `parse-tree-order`.
+When that grammar has no `query-file` of kind `definition`, the text has
+no decoration nodes.
 
 #### Enclosed node
 
@@ -874,9 +866,7 @@ conditions hold:
 For a `valid-pack`, a `descriptor-grammar` of its descriptor that is a
 valid pack grammar (`valid-pack`), and a `text` (taken as the text of a
 file at a valid `path`) that has a `parse-tree` with that grammar's
-`usable-grammar` whose root node has no error and in which every
-captured node of that grammar's `query-file` of kind `test` (when
-present) has a valid slice in that text:
+`usable-grammar` whose root node has no error:
 
 - When that grammar has no `query-file` of kind `test`, the text has no
   test nodes.
@@ -1056,9 +1046,9 @@ file parse contains no nodes.
 
 When a conforming program validates a `pack` for a set `G` of grammar
 names (`grammar-name`), the program must read no file of the pack other
-than `pack.toml` and, for each `g` in `G`, `grammars/<g>.wasm`,
-`queries/<g>/tags.scm`, `queries/<g>/definitions.scm`, and
-`queries/<g>/tests.scm`.
+than `pack.toml`, the files `grammars/<g>.wasm`, `queries/<g>/tags.scm`,
+`queries/<g>/definitions.scm`, and `queries/<g>/tests.scm` for each `g`
+in `G`, and the directories along those paths.
 
 The program must return `"invalid"` when the pack is not a `valid-pack`
 for `G`, and must return `"valid"` when the pack is a `valid-pack` for
@@ -1090,10 +1080,11 @@ for `G` in either of these two cases:
 When a conforming program parses a `text` as the text of a file at a
 valid `path` `p` with a `pack`:
 
-- The program must read no file of the pack other than `pack.toml` and,
-  when the pack is a `valid-pack` and `p` has a `file-grammar` `g`,
-  `grammars/<g>.wasm`, `queries/<g>/tags.scm`,
-  `queries/<g>/definitions.scm`, and `queries/<g>/tests.scm`.
+- The program must read no file of the pack other than `pack.toml`, the
+  files `grammars/<g>.wasm`, `queries/<g>/tags.scm`,
+  `queries/<g>/definitions.scm`, and `queries/<g>/tests.scm` when the
+  pack is a `valid-pack` and `p` has a `file-grammar` `g`, and the
+  directories along those paths.
 - If the pack is not a `valid-pack`, the program must return no
   `parse-result` and no nodes.
 - If `p` has no `file-grammar` for the pack's descriptor, the program
@@ -1239,8 +1230,9 @@ proper path-segment prefix of another key in `input.files`. An entry at
 a proper path-segment prefix `a` of a looked-up path `t` applies when
 resolving `t` (`"symbolic-link"` at `a` fails resolution as a symbolic
 link; `"regular-file"` or `"not-a-regular-file"` at `a` leaves `t`
-absent; `"directory"` at `a`, or omitting `a`, permits resolution to
-continue). Any absent path represents no entry.
+absent; resolution continues past `a` when the entry at `a` is
+`"directory"` or no entry stands at `a`). Any absent path represents no
+entry.
 
 | field | type | meaning |
 |---|---|---|
