@@ -59,6 +59,7 @@
   sinter_hashes
   sinter_json
   sinter_ontology
+  sinter_object_store
   sinter_toml
   sinter_data_forms_toml
   sinter_test_vectors
@@ -92,6 +93,8 @@
   sinter_test_vectors
   sinter_findings
   sinter_hashes
+  sinter_ontology
+  sinter_object_store
   digestif.c
   unix
   yojson))

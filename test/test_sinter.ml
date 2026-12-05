@@ -59,6 +59,7 @@ let () =
       ("data forms toml", Test_data_forms_toml.tests);
       ("test vector sets", Test_test_vectors.tests);
       ("finding parts", Test_finding_parts.tests);
+      ("object store", Test_object_store.tests);
       ("vector reader", Test_vector_reader.tests);
       ("architecture", Test_architecture.tests);
       ("toml reader", Test_toml_reader.tests);

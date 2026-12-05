@@ -2661,6 +2661,602 @@ let generate_findings ~count state =
       if index mod 2 = 0 then findings_location_position_vector state
       else findings_finding_id_vector state)
 
+let rec yojson_of_sinter_json (value : Sinter_json.t) : Yojson.Basic.t =
+  match value with
+  | Sinter_json.Boolean b -> `Bool b
+  | Sinter_json.Integer k -> `Int k
+  | Sinter_json.String t -> `String (Text.encode t)
+  | Sinter_json.Array items -> `List (List.map yojson_of_sinter_json items)
+  | Sinter_json.Object members ->
+      `Assoc
+        (List.map
+           (fun (k, v) -> (Text.encode k, yojson_of_sinter_json v))
+           members)
+
+let os_content_json bytes : Yojson.Basic.t =
+  match Text.decode bytes with
+  | Ok _ -> `String bytes
+  | Error _ -> `Assoc [ ("hex", `String (hex_of_bytes bytes)) ]
+
+let os_valid_path str =
+  match Path.of_text (decode_valid_text str) with
+  | Ok p -> p
+  | Error _ -> invalid_arg ("os_valid_path: " ^ str)
+
+let os_hash_path_str bytes =
+  let hex = String.sub (Sinter_hashes.Hash.compute bytes :> string) 0 32 in
+  Printf.sprintf ".sinter/objects/%s/%s.json" (String.sub hex 0 2) hex
+
+let os_hex32 state =
+  String.init 32 (fun _ -> hex_digits.[Random.State.int state 16])
+
+let os_object_path_vector state =
+  let h = os_hex32 state in
+  let d = String.sub h 0 2 in
+  let path =
+    match Random.State.int state 12 with
+    | 0 | 1 | 2 | 3 -> Printf.sprintf ".sinter/objects/%s/%s.json" d h
+    | 4 ->
+        let other = if d = "00" then "01" else "00" in
+        Printf.sprintf ".sinter/objects/%s/%s.json" other h
+    | 5 ->
+        Printf.sprintf ".sinter/objects/%s/%s.json" (String.uppercase_ascii d) h
+    | 6 -> Printf.sprintf ".sinter/objects/%s/%s.jsonl" d h
+    | 7 -> Printf.sprintf ".sinter/objects/%s/%s" d h
+    | 8 -> Printf.sprintf ".sinter/objects/%s/approval:%s.json" d h
+    | 9 -> Printf.sprintf "/.sinter/objects/%s/%s.json" d h
+    | 10 -> Printf.sprintf ".sinter/objects/%s/%s.json " d h
+    | _ ->
+        pick state
+          [|
+            ".sinter/objects/readme.txt";
+            ".sinter/objects";
+            ".sinter/local/" ^ h ^ ".json";
+            ".sinter/OBJECTS/" ^ d ^ "/" ^ h ^ ".json";
+            ".sinter/" ^ d ^ "/" ^ h ^ ".json";
+            "docs/.sinter/objects/" ^ d ^ "/" ^ h ^ ".json";
+            Printf.sprintf ".sinter/objects/%s/%s0.json" d h;
+            Printf.sprintf ".sinter/objects/%s/%s.json" d (String.sub h 0 31);
+          |]
+  in
+  let result =
+    match Sinter_object_store.Object_path.of_string path with
+    | Some _ -> "valid"
+    | None -> "invalid"
+  in
+  `Assoc
+    [
+      ("form", `String "#object-path-vector@r1");
+      ("group", `String "object-paths");
+      ("input", `Assoc [ ("path", `String path) ]);
+      ("result", `String result);
+    ]
+
+let os_sample_store_contents =
+  [|
+    "{\"kind\":\"approval\",\"v\":1}";
+    "{\"kind\":\"decline\",\"v\":1}";
+    "{\"kind\":\"void\",\"v\":1}";
+    "{\"by\":\"Ada Lovelace \
+     <ada@example.com>\",\"edges\":[{\"kind\":\"judges\",\"to\":\"req:f6259f147d032738f64394a0796087a3\"}],\"kind\":\"approval\",\"subject\":\"billing#cap\",\"ts\":\"2026-10-31T14:10:00Z\",\"v\":1}";
+    "{\"kind\":\"acme/review\",\"v\":1}";
+    "{\"edges\":[],\"kind\":\"acme/review\",\"summary\":\"v2\",\"v\":2}";
+    "{\"kind\":\"my-org/check-2\",\"v\":1}";
+    "{\"kind\":\"sinter/review\",\"v\":1}";
+    "{\"kind\":\"Acme/review\",\"v\":1}";
+    "{\"kind\":\"req\",\"v\":1}";
+    "{\"kind\":\"name\",\"name\":\"billing#cap\",\"v\":1}";
+    "{\"kind\":\"task\",\"v\":1}";
+    "{\"kind\":\"approval\",\"v\":1}\n";
+    "\xef\xbb\xbf{\"kind\":\"approval\",\"v\":1}";
+    "\xff\xfe";
+    "{\"v\":1,\"kind\":\"approval\"}";
+    "{\"kind\": \"approval\", \"v\": 1}";
+    "{\"kind\":\"approval\",\"v\":1,\"x\":null}";
+    "{\"kind\":\"approval\",\"v\":1,\"x\":1.0}";
+    "{\"kind\":\"approval\",\"kind\":\"approval\",\"v\":1}";
+    "[1]";
+    "{\"id\":\"approval:00000000000000000000000000000000\",\"kind\":\"approval\",\"v\":1}";
+    "{\"kind\":\"approval\",\"v\":2}";
+    "{\"kind\":\"approval\",\"v\":0}";
+    "{\"kind\":\"acme/review\",\"v\":0}";
+    "{\"kind\":\"approval\"}";
+    "{\"v\":1}";
+    "{ \"kind\": \"approval\", \"v\": 2 }\n";
+  |]
+
+let os_store_object_file_vector state =
+  let content = pick state os_sample_store_contents in
+  let path_str =
+    match Random.State.int state 5 with
+    | 0 | 1 | 2 -> os_hash_path_str content
+    | 3 -> ".sinter/objects/00/00000000000000000000000000000000.json"
+    | _ -> pick state [| ".sinter/objects/notes.txt"; ".sinter/objects/sub" |]
+  in
+  let p = os_valid_path path_str in
+  let result =
+    match Sinter_object_store.Store_file.stored_object p content with
+    | Some _ -> "valid"
+    | None -> "invalid"
+  in
+  `Assoc
+    [
+      ("form", `String "#store-object-file-vector@r1");
+      ("group", `String "store-object-files");
+      ( "input",
+        `Assoc
+          [ ("content", os_content_json content); ("path", `String path_str) ]
+      );
+      ("result", `String result);
+    ]
+
+let os_valid_canonical_objects =
+  let open Sinter_ontology in
+  let req =
+    match Content_id.of_string "req:f6259f147d032738f64394a0796087a3" with
+    | Some id -> id
+    | None -> invalid_arg "os_valid_canonical_objects"
+  in
+  let mk = function
+    | Some o -> o
+    | None -> invalid_arg "os_valid_canonical_objects"
+  in
+  let a1 =
+    mk
+      (Object.approval
+         ~by:(decode_valid_text "Ada Lovelace <ada@example.com>")
+         ~judges:req ~revises:[]
+         ~subject:(decode_valid_text "billing#cap")
+         ~ts:(decode_valid_text "2026-10-31T14:10:00Z")
+         ())
+  in
+  let a2 =
+    mk
+      (Object.approval
+         ~by:(decode_valid_text "Bo Chen <bo@example.com>")
+         ~judges:req ~revises:[] ())
+  in
+  let d1 =
+    mk
+      (Object.decline
+         ~by:(decode_valid_text "Bo Chen <bo@example.com>")
+         ~judges:req
+         ~revises:[ Object.content_id a1 ]
+         ~reason:(decode_valid_text "needs cap")
+         ())
+  in
+  let v_a1 =
+    mk
+      (Object.void
+         ~by:(decode_valid_text "Ada Lovelace <ada@example.com>")
+         ~reason:(decode_valid_text "mistake")
+         ~withdraws:(Object.content_id a1) ~revises:[] ())
+  in
+  let v_d1_ok =
+    mk
+      (Object.void
+         ~by:(decode_valid_text "Bo Chen <bo@example.com>")
+         ~reason:(decode_valid_text "withdrawn")
+         ~withdraws:(Object.content_id d1)
+         ~revises:[ Object.content_id a1 ]
+         ())
+  in
+  let v_d1_bad =
+    mk
+      (Object.void
+         ~by:(decode_valid_text "Bo Chen <bo@example.com>")
+         ~reason:(decode_valid_text "missing revises")
+         ~withdraws:(Object.content_id d1) ~revises:[] ())
+  in
+  let v_a1_extra =
+    mk
+      (Object.void
+         ~by:(decode_valid_text "Ada Lovelace <ada@example.com>")
+         ~reason:(decode_valid_text "extra revises")
+         ~withdraws:(Object.content_id a1)
+         ~revises:[ Object.content_id a2 ]
+         ())
+  in
+  let e1 =
+    mk
+      (Object.of_bytes
+         (Printf.sprintf
+            "{\"edges\":[{\"kind\":\"revises\",\"to\":\"%s\"}],\"kind\":\"acme/review\",\"score\":9,\"v\":1}"
+            (Content_id.to_string (Object.content_id a1))))
+  in
+  let v_e1_ok =
+    mk
+      (Object.void
+         ~by:(decode_valid_text "Ada Lovelace <ada@example.com>")
+         ~reason:(decode_valid_text "bad review")
+         ~withdraws:(Object.content_id e1)
+         ~revises:[ Object.content_id a1 ]
+         ())
+  in
+  let v_e1_bad =
+    mk
+      (Object.void
+         ~by:(decode_valid_text "Ada Lovelace <ada@example.com>")
+         ~reason:(decode_valid_text "missing review revises")
+         ~withdraws:(Object.content_id e1) ~revises:[] ())
+  in
+  let e2 =
+    mk
+      (Object.of_bytes
+         "{\"edges\":[{\"kind\":\"revises\",\"to\":\"approval:a0d922e6a5b4a9bbe4095e4f38888ca1\"}],\"kind\":\"acme/review\",\"summary\":\"v2\",\"v\":2}")
+  in
+  let v_e2 =
+    mk
+      (Object.void
+         ~by:(decode_valid_text "Ada Lovelace <ada@example.com>")
+         ~reason:(decode_valid_text "withdraw v2")
+         ~withdraws:(Object.content_id e2) ~revises:[] ())
+  in
+  [|
+    a1;
+    a2;
+    d1;
+    v_a1;
+    v_d1_ok;
+    v_d1_bad;
+    v_a1_extra;
+    e1;
+    v_e1_ok;
+    v_e1_bad;
+    e2;
+    v_e2;
+  |]
+
+let os_tree_store_file_pool =
+  let valid_entries =
+    Array.to_list
+      (Array.map
+         (fun o ->
+           ( os_hash_path_str (Sinter_ontology.Object.bytes o),
+             Sinter_ontology.Object.bytes o ))
+         os_valid_canonical_objects)
+  in
+  let extra_contents =
+    [
+      "{\"kind\":\"approval\",\"v\":2}";
+      "{ \"kind\": \"approval\", \"v\": 2 }\n";
+      "{\"kind\":\"acme/review\",\"v\":2}\n";
+      "{\"v\":2,\"x\":null}";
+      "{\"v\":2.0}";
+      "{\"kind\":\"approval\",\"v\":1}";
+      "{\"edges\":[],\"kind\":\"acme/review\",\"v\":1}";
+      "{\"agent\":\"bot\",\"by\":\"Ada\",\"edges\":[{\"kind\":\"judges\",\"to\":\"req:f6259f147d032738f64394a0796087a3\"}],\"kind\":\"approval\",\"v\":1}";
+      "{\"kind\":\"req\",\"v\":2}";
+      "\xff\xfe";
+    ]
+  in
+  let extra_entries =
+    List.map (fun b -> (os_hash_path_str b, b)) extra_contents
+    @ [
+        (".sinter/objects/notes.txt", "{\"v\":2}");
+        (".sinter/local/ev.json", "{broken");
+        (".sinter/local/bin.dat", "\xff\xfe\x00");
+        (".sinter/plugins/acme/index.json", "{\"ok\":true}");
+        (".sinter/OBJECTS/a.json", "{}");
+        ("docs/a.md", "# Title\n");
+      ]
+  in
+  Array.of_list (valid_entries @ extra_entries)
+
+let os_random_file_map state pool max_n =
+  let count = Random.State.int state (max_n + 1) in
+  let seen = Hashtbl.create 8 in
+  let rec loop i acc =
+    if i >= count then acc
+    else
+      let p, b = pick state pool in
+      if Hashtbl.mem seen p then loop (i + 1) acc
+      else (
+        Hashtbl.add seen p ();
+        loop (i + 1) ((p, b) :: acc))
+  in
+  loop 0 []
+
+let os_tree_store_vector state =
+  let raw_files = os_random_file_map state os_tree_store_file_pool 5 in
+  let files = List.map (fun (p, b) -> (os_valid_path p, b)) raw_files in
+  let input_files =
+    `Assoc (List.map (fun (p, b) -> (p, os_content_json b)) raw_files)
+  in
+  let result, values =
+    match Sinter_object_store.Tree_store.of_files files with
+    | Ok store ->
+        let objects =
+          `Assoc
+            (List.map
+               (fun o ->
+                 ( Sinter_ontology.Content_id.to_string
+                     (Sinter_ontology.Object.content_id o),
+                   yojson_of_sinter_json (Sinter_ontology.Object.json o) ))
+               (Sinter_object_store.Store.objects store))
+        in
+        ("ok", `Assoc [ ("objects", objects) ])
+    | Error inv ->
+        let failing =
+          List.map
+            (function
+              | Sinter_object_store.Store_file.Newer_form { path; _ } ->
+                  `Assoc
+                    [
+                      ("newer-form", `Bool true);
+                      ("path", `String (Text.encode (Path.to_text path)));
+                    ]
+              | Sinter_object_store.Store_file.Broken { path; _ } ->
+                  `Assoc
+                    [
+                      ("newer-form", `Bool false);
+                      ("path", `String (Text.encode (Path.to_text path)));
+                    ]
+              | Sinter_object_store.Store_file.Valid _ ->
+                  invalid_arg "Valid in failing_files")
+            inv.failing_files
+        in
+        ("failed", `Assoc [ ("failing", `List failing) ])
+  in
+  `Assoc
+    [
+      ("form", `String "#tree-store-vector@r1");
+      ("group", `String "tree-stores");
+      ("input", `Assoc [ ("files", input_files) ]);
+      ("result", `String result);
+      ("values", values);
+    ]
+
+type os_tree_node =
+  | Os_leaf of string * string
+  | Os_dir of string * os_tree_node list
+
+let rec os_node_to_json = function
+  | Os_leaf (name, mode) ->
+      `Assoc [ ("mode", `String mode); ("name", `String name) ]
+  | Os_dir (name, children) ->
+      `Assoc
+        [
+          ("entries", `List (List.map os_node_to_json children));
+          ("mode", `String "40000");
+          ("name", `String name);
+        ]
+
+let rec os_flatten_nodes prefix nodes =
+  List.concat_map
+    (fun node ->
+      match node with
+      | Os_leaf (name, mode) ->
+          let bp = if prefix = "" then name else prefix ^ "/" ^ name in
+          [ (bp, mode) ]
+      | Os_dir (name, children) ->
+          let bp = if prefix = "" then name else prefix ^ "/" ^ name in
+          (bp, "40000") :: os_flatten_nodes bp children)
+    nodes
+
+let os_store_entry_vector state =
+  let leaf_mode () =
+    pick state [| "100644"; "100664"; "100755"; "120000"; "160000" |]
+  in
+  let sinter_node =
+    match Random.State.int state 5 with
+    | 0 -> Os_leaf (".sinter", leaf_mode ())
+    | _ ->
+        let objects_node =
+          match Random.State.int state 5 with
+          | 0 -> Os_leaf ("objects", leaf_mode ())
+          | _ ->
+              let inner =
+                match Random.State.int state 4 with
+                | 0 -> [ Os_leaf ("item", leaf_mode ()) ]
+                | 1 ->
+                    [
+                      Os_dir
+                        ( "a0",
+                          [
+                            Os_leaf
+                              ( "a0000000000000000000000000000000.json",
+                                leaf_mode () );
+                          ] );
+                    ]
+                | 2 ->
+                    [
+                      Os_leaf ("bad-a", leaf_mode ());
+                      Os_dir ("0f", [ Os_leaf ("bad-b", leaf_mode ()) ]);
+                    ]
+                | _ -> []
+              in
+              Os_dir ("objects", inner)
+        in
+        let siblings =
+          if Random.State.bool state then
+            [
+              Os_dir ("plugins", [ Os_leaf ("p", leaf_mode ()) ]);
+              Os_leaf ("local-link", leaf_mode ());
+            ]
+          else []
+        in
+        Os_dir (".sinter", objects_node :: siblings)
+  in
+  let outside =
+    if Random.State.bool state then [ Os_leaf ("outside", leaf_mode ()) ]
+    else []
+  in
+  let roots = sinter_node :: outside in
+  let flat = os_flatten_nodes "" roots in
+  let acc =
+    List.fold_left
+      (fun acc (bp, mode) ->
+        match Sinter_object_store.Tree_store.entry_kind_of_mode mode with
+        | Some k -> Sinter_object_store.Tree_store.add_entry acc bp k
+        | None -> invalid_arg ("os_store_entry_vector bad mode " ^ mode))
+      Sinter_object_store.Tree_store.empty flat
+  in
+  let base_fields =
+    [
+      ("form", `String "#store-entry-vector@r1");
+      ("group", `String "store-entries");
+      ("input", `Assoc [ ("entries", `List (List.map os_node_to_json roots)) ]);
+    ]
+  in
+  match Sinter_object_store.Tree_store.finish acc with
+  | Ok _ -> `Assoc (("result", `String "ok") :: base_fields)
+  | Error inv ->
+      let failing =
+        List.map
+          (fun bp -> `Assoc [ ("path", `String bp) ])
+          inv.disallowed_entries
+      in
+      `Assoc
+        (("result", `String "failed")
+        :: ("values", `Assoc [ ("failing", `List failing) ])
+        :: base_fields)
+
+let os_store_check_vector state =
+  let valid_pool =
+    Array.append
+      (Array.map
+         (fun o ->
+           ( os_hash_path_str (Sinter_ontology.Object.bytes o),
+             Sinter_ontology.Object.bytes o ))
+         os_valid_canonical_objects)
+      [|
+        (".sinter/plugins/acme/index.json", "{\"v\":1}");
+        (".sinter/local/cache.json", "{}");
+      |]
+  in
+  let head_raw = os_random_file_map state valid_pool 5 in
+  let base_raw_opt =
+    if Random.State.int state 4 = 0 then None
+    else Some (os_random_file_map state valid_pool 5)
+  in
+  let to_store raw =
+    match
+      Sinter_object_store.Tree_store.of_files
+        (List.map (fun (p, b) -> (os_valid_path p, b)) raw)
+    with
+    | Ok s -> s
+    | Error _ -> invalid_arg "os_store_check_vector expected valid store"
+  in
+  let head = to_store head_raw in
+  let base = Option.map to_store base_raw_opt in
+  let tree =
+    match Sinter_findings.Slot_name.of_text (decode_valid_text "head") with
+    | Some s -> s
+    | None -> invalid_arg "slot head"
+  in
+  let findings =
+    Sinter_object_store.Store_checks.check ~tree
+      ~persons:Sinter_ontology.Persons.unbound ~base ~head
+  in
+  let finding_json f =
+    let fields =
+      [
+        ( "class",
+          `String
+            (Text.encode
+               (Sinter_findings.Class_slug.to_text
+                  (Sinter_findings.Finding_parts.class_slug f))) );
+        ( "subject",
+          `String
+            (Text.encode
+               (Sinter_findings.Subject.to_text
+                  (Sinter_findings.Finding_parts.subject f))) );
+      ]
+    in
+    let fields =
+      match Sinter_findings.Finding_parts.location f with
+      | None -> fields
+      | Some (Sinter_findings.Location.Whole_file p) ->
+          ( "location",
+            `Assoc [ ("path", `String (Text.encode (Path.to_text p))) ] )
+          :: fields
+      | Some (Sinter_findings.Location.Span _) ->
+          invalid_arg "unexpected span in store check"
+    in
+    `Assoc fields
+  in
+  let map_json raw =
+    `Assoc (List.map (fun (p, b) -> (p, os_content_json b)) raw)
+  in
+  let input_fields =
+    match base_raw_opt with
+    | None -> [ ("head", map_json head_raw) ]
+    | Some b -> [ ("base", map_json b); ("head", map_json head_raw) ]
+  in
+  `Assoc
+    [
+      ("form", `String "#store-check-vector@r1");
+      ("group", `String "store-checks");
+      ("input", `Assoc input_fields);
+      ("values", `Assoc [ ("findings", `List (List.map finding_json findings)) ]);
+    ]
+
+let os_uncommitted_store_vector state =
+  let paths =
+    [|
+      ".sinter/objects/a0/a0d922e6a5b4a9bbe4095e4f38888ca1.json";
+      ".sinter/objects/notes.txt";
+      ".sinter/local/cache.json";
+      ".sinter/plugins/acme/index.json";
+      "docs/a.md";
+    |]
+  in
+  let contents = [| "same"; "modified"; "\xff\x00"; "{}" |] in
+  let gen_tree () =
+    List.filter_map Fun.id
+      (Array.to_list
+         (Array.map
+            (fun p ->
+              if Random.State.bool state then Some (p, pick state contents)
+              else None)
+            paths))
+  in
+  let head_raw_opt =
+    if Random.State.int state 3 = 0 then None else Some (gen_tree ())
+  in
+  let work_raw =
+    match (head_raw_opt, Random.State.int state 3) with
+    | Some h, 0 -> h
+    | _ -> gen_tree ()
+  in
+  let to_uncommitted raw =
+    List.fold_left
+      (fun acc (p, b) ->
+        Sinter_object_store.Uncommitted.add acc (os_valid_path p) b)
+      Sinter_object_store.Uncommitted.empty raw
+  in
+  let notice =
+    Sinter_object_store.Uncommitted.notice
+      ~head:(Option.map to_uncommitted head_raw_opt)
+      ~work:(to_uncommitted work_raw)
+  in
+  let map_json raw =
+    `Assoc (List.map (fun (p, b) -> (p, os_content_json b)) raw)
+  in
+  let input_fields =
+    match head_raw_opt with
+    | None -> [ ("work", map_json work_raw) ]
+    | Some h -> [ ("head", map_json h); ("work", map_json work_raw) ]
+  in
+  `Assoc
+    [
+      ("form", `String "#uncommitted-store-vector@r1");
+      ("group", `String "uncommitted-store");
+      ("input", `Assoc input_fields);
+      ("values", `Assoc [ ("notice", `Bool notice) ]);
+    ]
+
+let generate_object_store ~count state =
+  List.init count (fun index ->
+      match index mod 6 with
+      | 0 -> os_object_path_vector state
+      | 1 -> os_store_object_file_vector state
+      | 2 -> os_tree_store_vector state
+      | 3 -> os_store_entry_vector state
+      | 4 -> os_store_check_vector state
+      | _ -> os_uncommitted_store_vector state)
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
@@ -2669,6 +3265,7 @@ let designs : design list =
     { name = "identifiers"; generate = generate_identifiers };
     { name = "data-forms"; generate = generate_data_forms };
     { name = "findings"; generate = generate_findings };
+    { name = "object-store"; generate = generate_object_store };
   ]
 
 let usage =
