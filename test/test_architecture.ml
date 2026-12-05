@@ -563,6 +563,11 @@ let c_blocking_calls =
     "readlinkat";
     "lre_compile";
     "lre_exec";
+    "sinter_wasm_module_new";
+    "sinter_wasm_instance_new";
+    "sinter_wasm_instance_invoke";
+    "sinter_wasm_store_instantiate";
+    "sinter_wasm_store_invoke";
   ]
 
 let c_forbidden_in_blocking word =

@@ -301,7 +301,10 @@ let any_char =
       Gen.map uchar_of_int (Gen.int_range 0x10000 0x10ffff);
     ]
 
-let text_of chars = Text.of_uchars chars
+let text_of chars =
+  let buffer = Buffer.create 16 in
+  List.iter (Buffer.add_utf_8_uchar buffer) chars;
+  text (Buffer.contents buffer)
 
 let gen_text ?(max = 12) chars =
   Gen.map text_of (Gen.list_size (Gen.int_range 0 max) chars)

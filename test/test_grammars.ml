@@ -2,7 +2,6 @@
 (* Copyright 2026 The Sinter Authors *)
 
 open Sinter_text
-open Sinter_wasm_engine
 open Sinter_grammars
 module W = Wasm_modules
 module G = Grammar_modules
@@ -13,23 +12,21 @@ let json = lazy (read_file "fixtures/tree-sitter-json/tree-sitter-json.wasm")
 let rust = lazy (read_file "fixtures/tree-sitter-rust/tree-sitter-rust.wasm")
 let markdown = lazy (read_file "../lib/markdown/tree-sitter-markdown.wasm")
 
-let engine =
-  lazy
-    (match Engine.create ~stack:1_048_576 with
-    | Ok engine -> engine
-    | Error (Not_made message) -> Alcotest.failf "no engine: %s" message)
-
 let core =
   lazy
-    (match Core.compile (Lazy.force engine) with
+    (match Core.create () with
     | Ok core -> core
-    | Error (Not_compiled message) ->
-        Alcotest.failf "the core did not compile: %s" message)
+    | Error message -> Alcotest.failf "the core did not compile: %s" message)
 
 let text s =
   match Text.decode s with
   | Ok t -> t
   | Error _ -> invalid_arg "Test_grammars.text"
+
+let text_of_uchars chars =
+  let buffer = Buffer.create 16 in
+  List.iter (Buffer.add_utf_8_uchar buffer) chars;
+  text (Buffer.contents buffer)
 
 let name s =
   match Sinter_pack_descriptor.Grammar_name.of_string s with
@@ -37,18 +34,22 @@ let name s =
   | None -> invalid_arg "Test_grammars.name"
 
 let limits ~fuel ~memory ~table =
-  match Instance.limits ~fuel ~memory ~table with
+  match Limits.make ~fuel ~memory ~table with
   | Ok limits -> limits
   | Error (Negative _) -> invalid_arg "Test_grammars.limits"
 
-let failure_text = function
-  | Instance.Trap message -> "trap: " ^ message
-  | Stack_exhausted -> "stack exhausted"
-  | Stopped Fuel -> "stopped for fuel"
-  | Stopped Memory -> "stopped for memory"
-  | Stopped Table -> "stopped for table"
-  | Busy -> "busy"
-  | Fault message -> "fault: " ^ message
+let stop_text = function
+  | Grammar.Wasm_fuel -> "fuel"
+  | Wasm_memory -> "memory"
+  | Wasm_table -> "table"
+  | Wasm_stack -> "stack"
+  | Text_too_long -> "text too long"
+  | Query_too_long -> "query too long"
+  | Too_many_patterns -> "too many patterns"
+  | Match_limit -> "match limit"
+  | Pattern_depth -> "pattern depth"
+  | Pattern_steps -> "pattern steps"
+  | Pattern_memory -> "pattern memory"
 
 let invalid_text = function
   | Grammar.Not_a_module _ -> "not a module"
@@ -57,17 +58,22 @@ let invalid_text = function
       Printf.sprintf "import not given: %s.%s" module_name name
   | No_language_export -> "no language export"
   | Wrong_start_export n -> "wrong start export " ^ n
-  | Link_failed f -> "link failed: " ^ failure_text f
+  | Trap message -> "trap: " ^ message
   | Abi_version n -> Printf.sprintf "ABI version %d" n
   | Not_parseable -> "not parseable"
   | Wrong_symbols m -> "wrong symbols: " ^ m
-  | Symbol_name k -> Printf.sprintf "symbol name %d" k
 
-let parse_failure_text = function
-  | Grammar.Too_long -> "too long"
-  | Failed f -> "failed: " ^ failure_text f
-  | No_tree -> "no tree"
-  | Wrong_record m -> "wrong record: " ^ m
+let decide_error_text = function
+  | Grammar.Invalid i -> invalid_text i
+  | Stopped s -> "stopped at " ^ stop_text s
+  | Engine_fault m -> "engine fault: " ^ m
+
+let parse_error_text = function
+  | Grammar.Parse_failed (Trap m) -> "trap: " ^ m
+  | Parse_failed No_tree -> "no tree"
+  | Parse_failed (Wrong_record m) -> "wrong record: " ^ m
+  | Stopped s -> "stopped at " ^ stop_text s
+  | Engine_fault m -> "engine fault: " ^ m
 
 let decide ?limits ?(g = "t") bytes =
   Grammar.decide ?limits (Lazy.force core) (name g) bytes
@@ -75,34 +81,44 @@ let decide ?limits ?(g = "t") bytes =
 let usable ?limits g bytes =
   match decide ?limits ~g bytes with
   | Ok grammar -> grammar
-  | Error e -> Alcotest.failf "not usable: %s" (invalid_text e)
+  | Error e -> Alcotest.failf "not usable: %s" (decide_error_text e)
 
-let refused what ?limits ?g expected bytes =
+let refused_as what ?limits ?g (expected : Grammar.decide_error) bytes =
   match decide ?limits ?g bytes with
   | Ok _ -> Alcotest.failf "%s: usable" what
   | Error e ->
-      Alcotest.(check string) what (invalid_text expected) (invalid_text e)
+      Alcotest.(check string)
+        what
+        (decide_error_text expected)
+        (decide_error_text e)
+
+let refused what ?limits ?g expected bytes =
+  refused_as what ?limits ?g (Grammar.Invalid expected) bytes
+
+let stopped what ?limits ?g stop bytes =
+  refused_as what ?limits ?g (Grammar.Stopped stop) bytes
 
 let refused_by what ?limits ?g accept bytes =
   match decide ?limits ?g bytes with
   | Ok _ -> Alcotest.failf "%s: usable" what
   | Error e ->
-      if not (accept e) then Alcotest.failf "%s: %s" what (invalid_text e)
+      if not (accept e) then Alcotest.failf "%s: %s" what (decide_error_text e)
 
-let link_failed = function Grammar.Link_failed _ -> true | _ -> false
-let traps = function Grammar.Link_failed (Trap _) -> true | _ -> false
+let traps = function Grammar.Invalid (Trap _) -> true | _ -> false
 
 let gives_no_address = function
-  | Grammar.Link_failed (Trap _ | Stopped Memory) -> true
+  | Grammar.Invalid (Trap _) | Stopped Wasm_memory -> true
   | _ -> false
 
 let reported ?limits spec =
   match decide ?limits (G.grammar spec) with
-  | Error (Abi_version n) -> n - 100
+  | Error (Invalid (Abi_version n)) -> n - 100
   | Ok _ -> Alcotest.fail "the grammar gave a usable language"
-  | Error e -> Alcotest.failf "no report: %s" (invalid_text e)
+  | Error e -> Alcotest.failf "no report: %s" (decide_error_text e)
 
 let case name f = Alcotest.test_case name `Quick f
+let parse_limits t = Limits.parse_default ~byte_length:(Text.byte_length t + 1)
+let type_text = function Some t -> Text.encode t | None -> "<none>"
 let slow name f = Alcotest.test_case name `Slow f
 
 let raises_invalid_argument what f =
@@ -139,44 +155,17 @@ let given_functions_with_types_on_wasm32 =
     ("towupper", "i32", "i32");
   ]
 
-let value_types s =
-  List.map
-    (function
-      | "i32" -> Wasm_module.Value_type.I32
-      | _ -> invalid_arg "Test_grammars.value_types")
-    (if s = "" then [] else String.split_on_char ' ' s)
-
 let core_cases =
   [
-    (* @verifies packs#isolate-grammars=v1
-       The core of tree-sitter imports nothing, so code that runs inside an
-       instance of a grammar cannot reach files, process output, a network, a
-       clock, or processes through the core. *)
-    case "the core has no import" (fun () ->
-        Alcotest.(check int)
-          "imports" 0
-          (Wasm_module.import_count (Core.compiled (Lazy.force core))));
-    case
-      "the core exports its memory, its table, its stack pointer, and the 25 \
-       functions" (fun () ->
-        let exports = Wasm_module.exports (Core.compiled (Lazy.force core)) in
-        let has what name expected =
-          match List.assoc_opt name exports with
-          | Some e when e = expected -> ()
-          | _ -> Alcotest.failf "no %s %s" what name
-        in
-        has "memory" "memory" Wasm_module.Memory;
-        has "table" "__indirect_function_table" Wasm_module.Table;
-        has "global" "__stack_pointer" Wasm_module.Global;
-        List.iter
-          (fun (f, params, results) ->
-            has "function" f
-              (Wasm_module.Function
-                 { params = value_types params; results = value_types results }))
-          given_functions_with_types_on_wasm32);
-    case "the engine of the core is the engine that compiled it" (fun () ->
-        if Core.engine (Lazy.force core) != Lazy.force engine then
-          Alcotest.fail "another engine");
+    case "a core with a stack that is not positive raises Invalid_argument"
+      (fun () ->
+        raises_invalid_argument "stack 0" (fun () -> Core.create ~stack:0 ());
+        raises_invalid_argument "stack -1" (fun () ->
+            Core.create ~stack:(-1) ()));
+    case "a core compiles with a stack of 2 MiB" (fun () ->
+        match Core.create ~stack:(2 * 1_048_576) () with
+        | Ok _ -> ()
+        | Error m -> Alcotest.failf "no core: %s" m);
     case
       "the stack pointer of a new core is more than 0 and at most each address \
        that the allocation gives" (fun () ->
@@ -434,12 +423,12 @@ let parsed ?limits g subject =
   let limits =
     match limits with
     | Some limits -> limits
-    | None -> Grammar.parse_limits (text subject)
+    | None -> parse_limits (text subject)
   in
   match Grammar.parse ~limits (grammar g) (text subject) with
   | Ok tree -> tree
   | Error e ->
-      Alcotest.failf "%s: no tree of %S: %s" g subject (parse_failure_text e)
+      Alcotest.failf "%s: no tree of %S: %s" g subject (parse_error_text e)
 
 let walk tree =
   let rec go depth n =
@@ -451,7 +440,7 @@ let nodes_of tree =
   List.map
     (fun (d, n) ->
       ( d,
-        Text.encode (Parse_tree.node_type tree n),
+        type_text (Parse_tree.node_type tree n),
         Parse_tree.start_byte tree n,
         Parse_tree.end_byte tree n ))
     (walk tree)
@@ -476,22 +465,22 @@ let grammar_cases =
     case "the node types of a grammar hold the names of its symbols, then ERROR"
       (fun () ->
         let types = Grammar.node_types (grammar "json") in
-        let names = Array.to_list (Array.map Text.encode types) in
+        let names = Array.to_list (Array.map type_text types) in
         List.iter
           (fun n ->
             if not (List.mem n names) then Alcotest.failf "no node type %s" n)
           [ "document"; "object"; "pair"; "string"; "number"; "true"; "{" ];
         Alcotest.(check string)
           "the last node type" "ERROR"
-          (Text.encode types.(Array.length types - 1)));
+          (type_text types.(Array.length types - 1)));
     case "node_types gives a new array at each call" (fun () ->
         let g = grammar "json" in
         let first = Grammar.node_types g in
-        let saved = Text.encode first.(0) in
-        first.(0) <- text "changed";
+        let saved = type_text first.(0) in
+        first.(0) <- Some (text "changed");
         Alcotest.(check string)
           "the first node type" saved
-          (Text.encode (Grammar.node_types g).(0)));
+          (type_text (Grammar.node_types g).(0)));
     case "each text gives the tree that tree-sitter's parsing gives" (fun () ->
         List.iter
           (fun (g, subject, error, expected) ->
@@ -529,9 +518,10 @@ let grammar_cases =
           let tree = parsed g subject in
           match Parse_tree.node tree k with
           | None -> Alcotest.failf "no node %d" k
-          | Some n ->
-              let r = Parse_tree.run tree n in
-              Printf.sprintf "%d-%d" r.from r.until
+          | Some n -> (
+              match Parse_tree.slice tree n with
+              | Some r -> Printf.sprintf "%d-%d" r.from r.to_
+              | None -> "none")
         in
         Alcotest.(check string)
           "the root of a text with a mark" "1-4"
@@ -613,7 +603,10 @@ let symbol_cases =
                   (at (x + 8));
             }
         in
-        let wrong = function Grammar.Wrong_symbols _ -> true | _ -> false in
+        let wrong = function
+          | Grammar.Invalid (Wrong_symbols _) -> true
+          | _ -> false
+        in
         refused_by "lengths that run past the end" wrong (broken ~name_1:0);
         refused_by "lengths that end before the end" wrong (broken ~name_1:3000));
     case "a grammar whose record of the names ends past the memory is refused"
@@ -623,7 +616,7 @@ let symbol_cases =
         in
         let at offset = Printf.sprintf "(i32.add %s (i32.const %d))" x offset in
         refused_by "a record of the names past the memory"
-          (function Grammar.Wrong_symbols _ -> true | _ -> false)
+          (function Grammar.Invalid (Wrong_symbols _) -> true | _ -> false)
           (G.grammar
              {
                G.base with
@@ -667,7 +660,7 @@ let symbol_cases =
         let g = usable "t" (G.grammar { G.base with symbols = [ ""; "" ] }) in
         Alcotest.(check (list string))
           "node types" [ ""; ""; "ERROR" ]
-          (List.map Text.encode (Array.to_list (Grammar.node_types g))));
+          (List.map type_text (Array.to_list (Grammar.node_types g))));
     case
       "the node types of a built grammar are its names, its aliases, and ERROR"
       (fun () ->
@@ -683,16 +676,30 @@ let symbol_cases =
         Alcotest.(check (list string))
           "node types"
           [ "end"; "\xc3\xa9"; "al"; "ERROR" ]
-          (Array.to_list (Array.map Text.encode (Grammar.node_types g))));
-    case "a symbol name that is not valid UTF-8 is refused with its number"
-      (fun () ->
-        refused "the second symbol" (Symbol_name 1)
-          (G.grammar { G.base with symbols = [ "end"; "a\xffb" ] });
-        refused "an alias" (Symbol_name 2)
-          (G.grammar
-             { G.base with symbols = [ "end"; "a"; "\xc3" ]; aliases = 1 });
-        refused "the lowest of two" (Symbol_name 0)
-          (G.grammar { G.base with symbols = [ "\xed\xa0\x80"; "\xfe" ] }));
+          (Array.to_list (Array.map type_text (Grammar.node_types g))));
+    (* @verifies packs#{validate-packs@r1, parse-files@r1}
+       A symbol name is any byte sequence: a grammar whose symbol names are not
+       valid UTF-8 is still a usable grammar, and such a symbol has no node
+       type. *)
+    case "a symbol name that is not valid UTF-8 gives no node type" (fun () ->
+        let types spec =
+          List.map
+            (function Some t -> Text.encode t | None -> "<none>")
+            (Array.to_list (Grammar.node_types (usable "t" (G.grammar spec))))
+        in
+        let prefix n list = List.filteri (fun k _ -> k < n) list in
+        Alcotest.(check (list string))
+          "the second symbol" [ "end"; "<none>" ]
+          (prefix 2 (types { G.base with symbols = [ "end"; "a\xffb" ] }));
+        Alcotest.(check (list string))
+          "an alias" [ "end"; "a"; "<none>" ]
+          (prefix 3
+             (types
+                { G.base with symbols = [ "end"; "a"; "\xc3" ]; aliases = 1 }));
+        Alcotest.(check (list string))
+          "two names" [ "<none>"; "<none>" ]
+          (prefix 2
+             (types { G.base with symbols = [ "\xed\xa0\x80"; "\xfe" ] })));
     case "a list of names outside the memory traps" (fun () ->
         refused_by "names at 2^32 - 256" traps
           (G.grammar
@@ -728,7 +735,7 @@ let module_cases =
           (fun bytes ->
             refused_by
               (Printf.sprintf "%S" bytes)
-              (function Grammar.Not_a_module _ -> true | _ -> false)
+              (function Grammar.Invalid (Not_a_module _) -> true | _ -> false)
               bytes)
           [
             "";
@@ -747,12 +754,14 @@ let module_cases =
     case "a module with no memory information is refused" (fun () ->
         refused_by "no dylink.0"
           (function
-            | Grammar.No_memory_information Dylink.No_section -> true
+            | Grammar.Invalid (No_memory_information Dylink.No_section) -> true
             | _ -> false)
           (W.of_text (G.text G.base));
         refused_by "a subsection of type 2"
           (function
-            | Grammar.No_memory_information (Dylink.Other_subsection 2) -> true
+            | Grammar.Invalid
+                (No_memory_information (Dylink.Other_subsection 2)) ->
+                true
             | _ -> false)
           (G.after_header
              [
@@ -766,7 +775,8 @@ let module_cases =
              (W.of_text (G.text G.base))));
     case "the memory information is checked before the imports" (fun () ->
         refused_by "no dylink.0 and an import not given"
-          (function Grammar.No_memory_information _ -> true | _ -> false)
+          (function
+            | Grammar.Invalid (No_memory_information _) -> true | _ -> false)
           (W.of_text
              (G.text
                 {
@@ -794,7 +804,7 @@ let module_cases =
                   imports =
                     "(import \"y\" \"malloc\" (func (param i32) (result i32)))";
                 })));
-    (* @verifies packs#isolate-grammars=v1
+    (* @verifies packs#isolate-grammars@r1
        A grammar module that imports a host or WASI function such as fopen,
        proc_exit, or wasi.fd_write, or imports a permitted name with another
        kind or type, is refused before instantiation. *)
@@ -917,7 +927,7 @@ let module_cases =
         Alcotest.(check int) "constructors" 3 (report [ "__wasm_call_ctors" ]);
         Alcotest.(check int) "initialize" 2 (report [ "_initialize" ]);
         Alcotest.(check int) "none" 0 (report []));
-    case "a trap in the link gives Link_failed" (fun () ->
+    case "a trap while loading gives Trap" (fun () ->
         refused_by "a start function" traps
           (G.grammar
              { G.base with fields = "(func $s unreachable) (start $s)" });
@@ -1037,12 +1047,12 @@ let own_cases =
           (List.map table [ 0; elements - 1; elements; elements + 5 ]));
   ]
 
-(* @verifies conformance#report-stops-at-limits=v1
+(* @verifies conformance#end-runs-at-limits@r1
    A grammar with a memory alignment of 5 or more or a table alignment of 1 or
    more is usable and places its own bytes and own elements at multiples of
    their alignments; when the required bytes or elements with alignment room
    exceed the instance limits or 4,294,967,295, the decision stops with
-   Link_failed (Stopped Memory) or Link_failed (Stopped Table). *)
+   Stopped Wasm_memory or Stopped Wasm_table. *)
 let own_stop_cases =
   [
     case
@@ -1116,64 +1126,64 @@ let own_stop_cases =
       "an alignment whose room passes the limits or 2^32 - 1 stops at memory \
        or table" (fun () ->
         let small = limits ~fuel:50_000_000 ~memory:(8 lsl 20) ~table:1_000 in
-        refused "memory alignment 24 under 8 MiB" ~limits:small
-          (Grammar.Link_failed (Stopped Memory))
+        refused_as "memory alignment 24 under 8 MiB" ~limits:small
+          (Grammar.Stopped Wasm_memory)
           (G.grammar { G.base with memory_alignment = 24 });
-        refused "table alignment 12 under 1,000 elements" ~limits:small
-          (Link_failed (Stopped Table))
+        refused_as "table alignment 12 under 1,000 elements" ~limits:small
+          (Stopped Wasm_table)
           (G.grammar { G.base with table_alignment = 12 });
         let big = limits ~fuel:max_int ~memory:max_int ~table:max_int in
         List.iter
           (fun (what, expected, spec) ->
             List.iter
-              (fun limits -> refused what ?limits expected (G.grammar spec))
+              (fun limits -> refused_as what ?limits expected (G.grammar spec))
               [ None; Some big ])
           [
             ( "memory size 1 with alignment 32",
-              Grammar.Link_failed (Stopped Memory),
+              Grammar.Stopped Wasm_memory,
               { G.base with memory_size = 1; memory_alignment = 32 } );
             ( "memory size 0 with alignment 33",
-              Link_failed (Stopped Memory),
+              Stopped Wasm_memory,
               { G.base with memory_size = 0; memory_alignment = 33 } );
             ( "memory size 2^32 - 1 with alignment 1",
-              Link_failed (Stopped Memory),
+              Stopped Wasm_memory,
               { G.base with memory_size = 0xFFFF_FFFF; memory_alignment = 1 } );
             ( "memory alignment 40",
-              Link_failed (Stopped Memory),
+              Stopped Wasm_memory,
               { G.base with memory_alignment = 40 } );
             ( "memory alignment 2^32 - 1",
-              Link_failed (Stopped Memory),
+              Stopped Wasm_memory,
               { G.base with memory_alignment = 0xFFFF_FFFF } );
             ( "table size 1 with alignment 32",
-              Link_failed (Stopped Table),
+              Stopped Wasm_table,
               { G.base with table_size = 1; table_alignment = 32 } );
             ( "table size 0 with alignment 33",
-              Link_failed (Stopped Table),
+              Stopped Wasm_table,
               { G.base with table_size = 0; table_alignment = 33 } );
             ( "table size 2^32 - 1 with alignment 1",
-              Link_failed (Stopped Table),
+              Stopped Wasm_table,
               { G.base with table_size = 0xFFFF_FFFF; table_alignment = 1 } );
             ( "table alignment 61",
-              Link_failed (Stopped Table),
+              Stopped Wasm_table,
               { G.base with table_alignment = 61 } );
             ( "table alignment 62",
-              Link_failed (Stopped Table),
+              Stopped Wasm_table,
               { G.base with table_alignment = 62 } );
             ( "table alignment 2^32 - 1",
-              Link_failed (Stopped Table),
+              Stopped Wasm_table,
               { G.base with table_alignment = 0xFFFF_FFFF } );
           ]);
     case "own bytes of 2^32 - 1 in all give no address and trap" (fun () ->
         refused_by "own bytes and alignment of 2^32 - 1" traps
           (G.grammar
              { G.base with memory_size = 0xFFFF_FFFE; memory_alignment = 0 }));
-    (* @verifies conformance#report-stops-at-limits=v1
+    (* @verifies conformance#end-runs-at-limits@r1
        The allocation functions of the core take at most 4,294,967,295 bytes.
        When the number of own bytes plus the room for their alignment is
        4,294,967,295, the decision passes that number to the allocation
        function and reports no stop at the memory limit. Because the memory
        cannot grow to hold 4,294,967,295 bytes, the allocation function traps,
-       and the decision gives Link_failed (Trap _). *)
+       and the decision gives Invalid (Trap _). *)
     case
       "own bytes with alignment room of exactly 2^32 - 1 trap and do not stop \
        at memory" (fun () ->
@@ -1195,45 +1205,89 @@ let own_stop_cases =
 
 let small_limits = limits ~fuel:50_000_000 ~memory:(8 lsl 20) ~table:100_000
 
-(* @verifies packs#end-grammar-code=v1
-   @verifies conformance#report-stops-at-limits=v1
+(* @verifies packs#end-parses@r1
+   @verifies conformance#end-runs-at-limits@r1
    Grammar code that loops without end or that exhausts fuel, memory, or
    table limits during loading stops at the instance limits and names the
    limit that stopped it. *)
 let limit_cases =
   [
     case "the default limits of a decision" (fun () ->
-        let l = Grammar.load_limits in
+        let l = Limits.load_default in
         Alcotest.(check (list int))
           "fuel, memory, table"
           [ 10_000_000_000; 268_435_456; 1_048_576 ]
-          [ l.fuel; l.memory; l.table ]);
-    case
-      "the limits of a parse are the stated amounts plus the stated factors \
-       for each byte of the parse text" (fun () ->
-        let fields (l : Instance.limits) = [ l.fuel; l.memory; l.table ] in
-        let at t = fields (Grammar.parse_limits (text t)) in
-        let one = at "" and step = [ 100_000; 1_024; 0 ] in
-        Alcotest.(check (list int))
-          "a parse text of 1 byte"
-          [ 1_000_000_000 + 100_000; 268_435_456 + 1_024; 1_048_576 ]
-          one;
-        List.iter
-          (fun t ->
-            let bytes = String.length (Parse_tree.parse_text (text t)) in
-            Alcotest.(check (list int))
-              (Printf.sprintf "%S" t)
-              (List.map2
-                 (fun base unit -> base + (unit * (bytes - 1)))
-                 one step)
-              (at t))
+          [ Limits.fuel l; Limits.memory l; Limits.table l ]);
+    case "limits with a negative bound are refused with the first such bound"
+      (fun () ->
+        let made ~fuel ~memory ~table =
+          match Limits.make ~fuel ~memory ~table with
+          | Ok l ->
+              Printf.sprintf "%d %d %d" (Limits.fuel l) (Limits.memory l)
+                (Limits.table l)
+          | Error (Negative Fuel) -> "fuel"
+          | Error (Negative Memory) -> "memory"
+          | Error (Negative Table) -> "table"
+        in
+        Alcotest.(check (list string))
+          "results"
           [
-            "\n";
-            "ab";
-            "a\n";
-            "\xc3\xa9";
-            "\xf0\x9f\x98\x80xyz";
-            String.make 1_000 'x';
+            "0 0 0";
+            "1 2 3";
+            "fuel";
+            "memory";
+            "table";
+            "fuel";
+            "memory";
+            "fuel";
+          ]
+          [
+            made ~fuel:0 ~memory:0 ~table:0;
+            made ~fuel:1 ~memory:2 ~table:3;
+            made ~fuel:(-1) ~memory:0 ~table:0;
+            made ~fuel:0 ~memory:(-1) ~table:0;
+            made ~fuel:0 ~memory:0 ~table:(-1);
+            made ~fuel:(-1) ~memory:(-1) ~table:(-1);
+            made ~fuel:0 ~memory:min_int ~table:(-1);
+            made ~fuel:min_int ~memory:0 ~table:0;
+          ];
+        Alcotest.(check string)
+          "max_int"
+          (Printf.sprintf "%d %d %d" max_int max_int max_int)
+          (made ~fuel:max_int ~memory:max_int ~table:max_int));
+    case
+      "the default limits of a query or a parse refuse a negative length and \
+       clamp a huge one" (fun () ->
+        List.iter
+          (fun (what, f) ->
+            raises_invalid_argument (what ^ " -1") (fun () -> f (-1));
+            raises_invalid_argument (what ^ " min_int") (fun () -> f min_int);
+            let fields l = [ Limits.fuel l; Limits.memory l; Limits.table l ] in
+            let at n = fields (f n) in
+            List.iter
+              (fun n ->
+                if List.exists (fun v -> v < 0) (at n) then
+                  Alcotest.failf "%s %d: a negative bound" what n)
+              [ 0; 1; 1_000; max_int / 1024; max_int / 2; max_int - 1; max_int ];
+            let sizes =
+              [
+                0; 1; 10; 1_000; 1_000_000; max_int / 4096; max_int / 2; max_int;
+              ]
+            in
+            let rec rising = function
+              | a :: (b :: _ as rest) ->
+                  List.for_all2 ( <= ) (at a) (at b) && rising rest
+              | _ -> true
+            in
+            if not (rising sizes) then
+              Alcotest.failf "%s: the bounds fall as the length grows" what;
+            Alcotest.(check bool)
+              (what ^ ": at least the default fuel of a decision for no bytes")
+              true
+              (Limits.fuel (f 0) > 0))
+          [
+            ("query_default", fun n -> Limits.query_default ~byte_length:n);
+            ("parse_default", fun n -> Limits.parse_default ~byte_length:n);
           ]);
     case "a parse text of 2^32 bytes or more is too long" (fun () ->
         Alcotest.(check (list bool))
@@ -1241,31 +1295,30 @@ let limit_cases =
           (List.map Grammar.too_long
              [ 0xFFFF_FFFF; 0x1_0000_0000; 0x1_0000_0001 ]));
     case "code that does not end stops at the fuel" (fun () ->
-        refused "a loop" ~limits:small_limits (Link_failed (Stopped Fuel))
+        refused_as "a loop" ~limits:small_limits (Stopped Wasm_fuel)
           (G.grammar { G.base with prelude = "(loop $l (br $l))" }));
     case "a growth past a limit stops, and never gives -1" (fun () ->
-        refused "memory.grow" ~limits:small_limits
-          (Link_failed (Stopped Memory))
+        refused_as "memory.grow" ~limits:small_limits (Stopped Wasm_memory)
           (G.grammar (G.report "(memory.grow (i32.const 1000))"));
-        refused "memory.grow past 65,536 pages"
+        refused_as "memory.grow past 65,536 pages"
           ~limits:(limits ~fuel:50_000_000 ~memory:max_int ~table:100_000)
-          (Link_failed (Stopped Memory))
+          (Stopped Wasm_memory)
           (G.grammar (G.report "(memory.grow (i32.const 65536))"));
-        refused "table.grow"
+        refused_as "table.grow"
           ~limits:(limits ~fuel:50_000_000 ~memory:(64 lsl 20) ~table:1_000)
-          (Link_failed (Stopped Table))
+          (Stopped Wasm_table)
           (G.grammar
              (G.report "(table.grow 0 (ref.null func) (i32.const 5000))")));
     case "the grammars of the repository stop under small limits" (fun () ->
-        refused "json, 1,000 fuel"
+        refused_as "json, 1,000 fuel"
           ~limits:(limits ~fuel:1_000 ~memory:(256 lsl 20) ~table:100_000)
-          ~g:"json" (Link_failed (Stopped Fuel)) (Lazy.force json);
-        refused "rust, 1 MiB of memory"
+          ~g:"json" (Stopped Wasm_fuel) (Lazy.force json);
+        refused_as "rust, 1 MiB of memory"
           ~limits:(limits ~fuel:1_000_000_000 ~memory:(1 lsl 20) ~table:100_000)
-          ~g:"rust" (Link_failed (Stopped Memory)) (Lazy.force rust);
-        refused "markdown, 3 table elements"
+          ~g:"rust" (Stopped Wasm_memory) (Lazy.force rust);
+        refused_as "markdown, 3 table elements"
           ~limits:(limits ~fuel:1_000_000_000 ~memory:(256 lsl 20) ~table:3)
-          ~g:"markdown" (Link_failed (Stopped Table)) (Lazy.force markdown));
+          ~g:"markdown" (Stopped Wasm_table) (Lazy.force markdown));
     QCheck_alcotest.to_alcotest ~speed_level:`Quick
       (QCheck2.Test.make ~count:40
          ~name:"other limits change a decision only to a stop"
@@ -1278,8 +1331,8 @@ let limit_cases =
          (fun (fuel, memory, table) ->
            let l = limits ~fuel ~memory ~table in
            match decide ~limits:l ~g:"json" (Lazy.force json) with
-           | Ok _ | Error (Link_failed (Stopped _)) -> true
-           | Error e -> QCheck2.Test.fail_reportf "%s" (invalid_text e)));
+           | Ok _ | Error (Stopped _) -> true
+           | Error e -> QCheck2.Test.fail_reportf "%s" (decide_error_text e)));
   ]
 
 let corrupt_cases =
@@ -1354,7 +1407,7 @@ let gen_json_three_deep =
 let gen_any_text =
   Gen.(
     map
-      (fun cs -> Text.encode (Text.of_uchars cs))
+      (fun cs -> Text.encode (text_of_uchars cs))
       (list_size (int_range 0 30)
          (oneof
             [
@@ -1384,17 +1437,19 @@ let tree_facts tree subject =
     (fun (_, n) ->
       let s = Parse_tree.start_byte tree n and e = Parse_tree.end_byte tree n in
       0 <= s && s <= e && e <= bytes
-      && Array.exists (Text.equal (Parse_tree.node_type tree n)) types)
+      &&
+      match Parse_tree.node_type tree n with
+      | Some t -> Array.exists (Option.equal Text.equal (Some t)) types
+      | None -> Array.exists Option.is_none types)
     (walk tree)
   && List.length (walk tree) = Parse_tree.node_count tree
 
-(* @verifies packs#{give-reading-results=v1, omit-nodes-of-unparsed-readings=v1, end-grammar-code=v1}
-   @verifies conformance#report-stops-at-limits=v1
-   A parse that tree-sitter cancels gives No_tree and no nodes. A parse in
-   which grammar code or the core instance traps gives Failed (Trap _) and no
-   nodes. A parse that stops at fuel, memory, or table limits ends within the
-   instance limits, gives Failed (Stopped _) with the limit that stopped it,
-   and gives no nodes. *)
+(* @verifies packs#parse-files@r1
+   @verifies conformance#end-runs-at-limits@r1
+   A parse that tree-sitter cancels gives Parse_failed No_tree and no tree. A
+   parse in which grammar code or the core instance traps gives Parse_failed
+   (Trap _) and no tree. A parse that stops at fuel, memory, or table limits
+   ends within the limits and gives Stopped with the limit that stopped it. *)
 let parse_cases =
   [
     case "a parse that the parsing of tree-sitter cancels gives No_tree"
@@ -1414,8 +1469,8 @@ let parse_cases =
                })
         in
         match Grammar.parse ~limits:small_limits g (text "abc") with
-        | Error No_tree -> ()
-        | Error e -> Alcotest.fail (parse_failure_text e)
+        | Error (Parse_failed No_tree) -> ()
+        | Error e -> Alcotest.fail (parse_error_text e)
         | Ok _ -> Alcotest.fail "a tree");
     case "a parse in which the code of the grammar traps gives no tree"
       (fun () ->
@@ -1423,8 +1478,8 @@ let parse_cases =
           usable "t" (G.grammar { G.base with lex_body = "unreachable" })
         in
         match Grammar.parse ~limits:small_limits g (text "abc") with
-        | Error (Failed (Trap _ | Stopped Fuel)) -> ()
-        | Error e -> Alcotest.fail (parse_failure_text e)
+        | Error (Parse_failed (Trap _) | Stopped Wasm_fuel) -> ()
+        | Error e -> Alcotest.fail (parse_error_text e)
         | Ok _ -> Alcotest.fail "a tree");
     case "a parse in which the core instance traps gives no tree" (fun () ->
         let g =
@@ -1438,8 +1493,8 @@ let parse_cases =
                })
         in
         match Grammar.parse ~limits:small_limits g (text "abc") with
-        | Error (Failed (Trap _)) -> ()
-        | Error e -> Alcotest.fail (parse_failure_text e)
+        | Error (Parse_failed (Trap _)) -> ()
+        | Error e -> Alcotest.fail (parse_error_text e)
         | Ok _ -> Alcotest.fail "a tree");
     case "two domains parse with one grammar at the same time" (fun () ->
         let g = grammar "json" in
@@ -1449,11 +1504,11 @@ let parse_cases =
           List.init 10 (fun _ ->
               match
                 Grammar.parse
-                  ~limits:(Grammar.parse_limits (text subject))
+                  ~limits:(parse_limits (text subject))
                   g (text subject)
               with
               | Ok t -> List.map node_text (nodes_of t)
-              | Error e -> [ parse_failure_text e ])
+              | Error e -> [ parse_error_text e ])
         in
         let other = Domain.spawn work in
         let mine = work () in
@@ -1465,7 +1520,7 @@ let parse_cases =
           List.init 5 (fun _ ->
               match decide ~g:"json" (Lazy.force json) with
               | Ok g -> Grammar.abi_version g
-              | Error e -> Alcotest.fail (invalid_text e))
+              | Error e -> Alcotest.fail (decide_error_text e))
         in
         let other = Domain.spawn work in
         let all = work () @ Domain.join other in
@@ -1475,19 +1530,19 @@ let parse_cases =
         List.iter
           (fun (what, l, expected) ->
             match Grammar.parse ~limits:l g (text "[1, 2, 3]") with
-            | Error (Failed (Stopped s)) when s = expected -> ()
-            | Error e -> Alcotest.failf "%s: %s" what (parse_failure_text e)
+            | Error (Stopped s) when s = expected -> ()
+            | Error e -> Alcotest.failf "%s: %s" what (parse_error_text e)
             | Ok _ -> Alcotest.failf "%s: a tree" what)
           [
             ( "fuel",
               limits ~fuel:1_000 ~memory:(256 lsl 20) ~table:100_000,
-              Instance.Fuel );
+              Grammar.Wasm_fuel );
             ( "memory",
               limits ~fuel:1_000_000_000 ~memory:(1 lsl 20) ~table:100_000,
-              Memory );
+              Wasm_memory );
             ( "table",
               limits ~fuel:1_000_000_000 ~memory:(256 lsl 20) ~table:2,
-              Table );
+              Wasm_table );
           ]);
     QCheck_alcotest.to_alcotest ~speed_level:`Quick
       (QCheck2.Test.make ~count:100
@@ -1499,10 +1554,10 @@ let parse_cases =
          (fun subject ->
            match
              Grammar.parse
-               ~limits:(Grammar.parse_limits (text subject))
+               ~limits:(parse_limits (text subject))
                (grammar "json") (text subject)
            with
-           | Error e -> QCheck2.Test.fail_reportf "%s" (parse_failure_text e)
+           | Error e -> QCheck2.Test.fail_reportf "%s" (parse_error_text e)
            | Ok tree ->
                (not (Parse_tree.root_has_error tree)) && tree_facts tree subject));
     QCheck_alcotest.to_alcotest ~speed_level:`Quick
@@ -1513,22 +1568,22 @@ let parse_cases =
          (fun subject ->
            match
              Grammar.parse
-               ~limits:(Grammar.parse_limits (text subject))
+               ~limits:(parse_limits (text subject))
                (grammar "json") (text subject)
            with
-           | Error e -> QCheck2.Test.fail_reportf "%s" (parse_failure_text e)
+           | Error e -> QCheck2.Test.fail_reportf "%s" (parse_error_text e)
            | Ok tree ->
                let has_error_node =
                  List.exists
                    (fun (_, n) ->
-                     Text.encode (Parse_tree.node_type tree n) = "ERROR")
+                     type_text (Parse_tree.node_type tree n) = "ERROR")
                    (walk tree)
                in
                tree_facts tree subject
                && ((not has_error_node) || Parse_tree.root_has_error tree)));
   ]
 
-(* @verifies packs#confine-grammars=v1
+(* @verifies packs#isolate-grammars@r1
    A grammar whose code wipes the whole memory, the whole table, and the stack
    pointer of the instance in which it runs, or that leaves a mark in its
    memory, changes nothing that another decision or another parse sees: a
@@ -1571,9 +1626,9 @@ let confine_cases =
     case "a mark that a grammar leaves is in no later instance" (fun () ->
         let mark () =
           match decide marker with
-          | Error (Abi_version n) -> n - 100
+          | Error (Invalid (Abi_version n)) -> n - 100
           | Ok _ -> Alcotest.fail "usable"
-          | Error e -> Alcotest.fail (invalid_text e)
+          | Error e -> Alcotest.fail (decide_error_text e)
         in
         let first = mark () in
         if first = 42 then Alcotest.fail "a mark before any mark";
@@ -1584,16 +1639,17 @@ let confine_cases =
   ]
 
 let least_fuel g subject =
-  let base = Grammar.parse_limits (text subject) in
+  let base = parse_limits (text subject) in
   let enough fuel =
     match
       Grammar.parse
-        ~limits:(limits ~fuel ~memory:base.memory ~table:base.table)
+        ~limits:
+          (limits ~fuel ~memory:(Limits.memory base) ~table:(Limits.table base))
         g (text subject)
     with
     | Ok _ -> true
-    | Error (Failed (Stopped Fuel)) -> false
-    | Error e -> Alcotest.failf "the parse: %s" (parse_failure_text e)
+    | Error (Stopped Wasm_fuel) -> false
+    | Error e -> Alcotest.failf "the parse: %s" (parse_error_text e)
   in
   let rec search low high =
     if high - low <= 1 then high
@@ -1601,7 +1657,7 @@ let least_fuel g subject =
       let mid = (low + high) / 2 in
       if enough mid then search low mid else search mid high
   in
-  search 0 base.fuel
+  search 0 (Limits.fuel base)
 
 let growth_cases =
   [
@@ -1620,7 +1676,7 @@ let growth_cases =
           ~input:(fun n ->
             text ("[" ^ String.concat "," (List.init n (fun _ -> "[1]")) ^ "]"))
           (fun subject ->
-            Grammar.parse ~limits:(Grammar.parse_limits subject) g subject));
+            Grammar.parse ~limits:(parse_limits subject) g subject));
     case "the work of a decision grows linearly with the bytes of the module"
       (fun () ->
         Counted_work.check_growth ~margin:2.0 ~sizes:(200, 1_600)

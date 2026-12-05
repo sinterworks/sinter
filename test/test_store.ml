@@ -433,6 +433,24 @@ let growth_cases =
             fails_with "the growth" (Instance.Stopped Table)
               (Store.grow_table store i "table" 3);
             Alcotest.(check int32) "the size" 2l (invoke_i32 store i "size" [])));
+    case "a growth of zero pages or elements gives the size and changes nothing"
+      (fun () ->
+        with_store ~limits:(limits ~fuel:1_000_000 ~memory:page ~table:2)
+          (fun store ->
+            let i = instantiate store (Lazy.force provider) [] in
+            Alcotest.(check int)
+              "the pages" 1
+              (ok "grow_memory 0" (Store.grow_memory store i "memory" 0));
+            Alcotest.(check int)
+              "the elements" 2
+              (ok "grow_table 0" (Store.grow_table store i "table" 0));
+            Alcotest.(check int)
+              "the size" page
+              (ok "size" (Store.memory_size store i "memory"));
+            Alcotest.(check int32) "the table" 2l (invoke_i32 store i "size" []);
+            Alcotest.(check int)
+              "the pages again" 1
+              (ok "grow_memory 0" (Store.grow_memory store i "memory" 0))));
     case "a growth of a negative size raises Invalid_argument" (fun () ->
         with_store (fun store ->
             let i = instantiate store (Lazy.force provider) [] in
@@ -616,6 +634,57 @@ let release_cases =
                          (Store.read store i ~memory:"memory" ~address:9
                             ~length:1));
                     saw_busy && !busy > 0)
+              in
+              if not observed then attempt rest
+        in
+        attempt spin_fuels);
+    (* @verifies packs#{isolate-grammars@r1, end-parses@r1}
+       While one thread runs code in a store, the OCaml runtime lock is free,
+       so another thread of the same domain runs and its use of the store is
+       busy; a stub that kept the lock would block that thread until the code
+       ended, and no use would be busy. *)
+    case
+      "a use from another thread of the same domain while the store runs code \
+       is busy" (fun () ->
+        let rec attempt = function
+          | [] -> Alcotest.fail "no use was busy while the spin ran in a thread"
+          | fuel :: rest ->
+              let observed =
+                with_store ~limits:(limits ~fuel ~memory:page ~table:10)
+                  (fun store ->
+                    let i = instantiate store (Lazy.force spinner) [] in
+                    let started = Atomic.make false in
+                    let finished = Atomic.make false in
+                    let result = ref (Ok ()) in
+                    let other =
+                      Thread.create
+                        (fun () ->
+                          Atomic.set started true;
+                          Fun.protect
+                            ~finally:(fun () -> Atomic.set finished true)
+                            (fun () -> result := spin_when_free store i))
+                        ()
+                    in
+                    while not (Atomic.get started) do
+                      Thread.yield ()
+                    done;
+                    let rec wait () =
+                      match Store.memory_size store i "memory" with
+                      | Error Busy -> true
+                      | Ok _ ->
+                          if Atomic.get finished then false
+                          else (
+                            Thread.yield ();
+                            wait ())
+                      | Error f -> Alcotest.fail (failure_text f)
+                    in
+                    let saw_busy = wait () in
+                    Thread.join other;
+                    (match !result with
+                    | Error (Stopped Fuel) -> ()
+                    | Error f -> Alcotest.failf "the spin: %s" (failure_text f)
+                    | Ok () -> Alcotest.fail "the spin ended");
+                    saw_busy)
               in
               if not observed then attempt rest
         in

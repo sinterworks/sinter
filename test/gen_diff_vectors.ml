@@ -3257,6 +3257,540 @@ let generate_object_store ~count state =
       | 4 -> os_store_check_vector state
       | _ -> os_uncommitted_store_vector state)
 
+let packs_toml_string text =
+  let buffer = Buffer.create (String.length text + 2) in
+  Buffer.add_char buffer '"';
+  String.iter
+    (fun c ->
+      match c with
+      | '"' -> Buffer.add_string buffer "\\\""
+      | '\\' -> Buffer.add_string buffer "\\\\"
+      | c when Char.code c < 0x20 || c = '\x7f' ->
+          Buffer.add_string buffer (Printf.sprintf "\\u%04X" (Char.code c))
+      | c -> Buffer.add_char buffer c)
+    text;
+  Buffer.add_char buffer '"';
+  Buffer.contents buffer
+
+let packs_strings list =
+  "[" ^ String.concat ", " (List.map packs_toml_string list) ^ "]"
+
+let packs_chance state n = Random.State.int state n = 0
+
+let packs_list state ~max make =
+  List.init (Random.State.int state (max + 1)) (fun _ -> make state)
+
+let packs_field state ~bad key good wrong =
+  if bad && packs_chance state 6 then
+    if packs_chance state 4 then None else Some (key ^ " = " ^ pick state wrong)
+  else Some (key ^ " = " ^ packs_toml_string (pick state good))
+
+let packs_zero_hash = String.make 64 '0'
+
+let packs_example_hash =
+  "778025db5a8be0e70f8ccc3671e486dfeddd048c25d9e8a70c26de2e1bf6f97d"
+
+let packs_good_globs =
+  [|
+    "*.x";
+    "*";
+    "**";
+    "Makefile";
+    "*.ts";
+    "*.tsx";
+    "a*b";
+    "*.\xc3\xa9";
+    "**/a.x";
+    "src/*.x";
+    "[ab].x";
+    "?.x";
+  |]
+
+let packs_bad_globs = [| "*.[ch"; "a//b"; ""; "x/"; "/x"; "***" |]
+
+let packs_grammar_table state ~bad ~name ~hash =
+  let names =
+    packs_list state ~max:3 (fun state ->
+        if bad && packs_chance state 8 then pick state packs_bad_globs
+        else pick state packs_good_globs)
+  in
+  let lines =
+    [
+      (if bad && packs_chance state 10 then
+         Some
+           ("name = "
+           ^ packs_toml_string
+               (pick state [| "Rust"; "c-sharp"; ""; "_x"; "1x" |]))
+       else if bad && packs_chance state 20 then None
+       else Some ("name = " ^ packs_toml_string name));
+      (if bad && packs_chance state 10 then
+         Some
+           ("sha256 = "
+           ^ packs_toml_string
+               (pick state
+                  [|
+                    String.make 64 'A';
+                    String.make 63 '0';
+                    String.make 65 '0';
+                    "";
+                  |]))
+       else if bad && packs_chance state 20 then None
+       else Some ("sha256 = " ^ packs_toml_string hash));
+      (if bad && packs_chance state 12 then Some "license = 1"
+       else if bad && packs_chance state 20 then None
+       else
+         Some
+           ("license = "
+           ^ packs_toml_string (pick state [| "MIT"; ""; "Apache-2.0 OR MIT" |])
+           ));
+      (if bad && packs_chance state 12 then Some "names = \"*.x\""
+       else if bad && packs_chance state 20 then None
+       else Some ("names = " ^ packs_strings names));
+      (if bad && packs_chance state 15 then Some "file = \"x.wasm\"" else None);
+    ]
+  in
+  "[[grammar]]\n" ^ String.concat "\n" (List.filter_map Fun.id lines) ^ "\n"
+
+let packs_comments state ~bad =
+  let line =
+    if packs_chance state 3 then None
+    else if bad && packs_chance state 8 then Some "line = \"//\""
+    else
+      Some
+        ("line = "
+        ^ packs_strings
+            (packs_list state ~max:3 (fun state ->
+                 pick state [| "//"; "#"; ""; "--"; "\xc3\xa9" |])))
+  in
+  let block =
+    if packs_chance state 3 then None
+    else
+      Some
+        ("block = ["
+        ^ String.concat ", "
+            (packs_list state ~max:3 (fun state ->
+                 if bad && packs_chance state 8 then
+                   packs_strings
+                     (pick state [| [ "/*" ]; [ "/*"; "*/"; "*" ]; [] |])
+                 else
+                   packs_strings
+                     (pick state
+                        [|
+                          [ "/*"; "*/" ];
+                          [ "/**"; "*/" ];
+                          [ "(*"; "*)" ];
+                          [ ""; "" ];
+                        |])))
+        ^ "]")
+  in
+  let inner =
+    if packs_chance state 2 then None
+    else
+      Some
+        ("inner = "
+        ^ packs_strings
+            (packs_list state ~max:2 (fun state -> pick state [| "*"; "" |])))
+  in
+  let extra =
+    if bad && packs_chance state 12 then Some "doc = [\"///\"]" else None
+  in
+  "[comments]\n"
+  ^ String.concat "\n" (List.filter_map Fun.id [ line; block; inner; extra ])
+  ^ "\n"
+
+let packs_descriptor_bytes ?(grammars = []) state ~bad =
+  let grammars =
+    match grammars with
+    | [] ->
+        let count = 1 + Random.State.int state 3 in
+        let names = [| "x"; "y"; "tsx"; "ocaml_interface"; "z9" |] in
+        List.init count (fun _ ->
+            ( pick state names,
+              if packs_chance state 3 then packs_example_hash
+              else packs_zero_hash ))
+    | given -> given
+  in
+  let grammars =
+    if bad then grammars
+    else
+      List.fold_left
+        (fun kept (name, hash) ->
+          if List.mem_assoc name kept then kept else kept @ [ (name, hash) ])
+        [] grammars
+  in
+  let root =
+    [
+      packs_field state ~bad "sinter-spec"
+        [| "1.0"; "0.0"; "10.20" |]
+        [| "1.0"; "\"1.0.0\""; "\"01.0\""; "\"1\"" |];
+      packs_field state ~bad "name"
+        [| "x"; "a-b2"; "typescript" |]
+        [| "\"Type\""; "\"a--b\""; "\"2a\""; "\"a-\""; "\"\"" |];
+      packs_field state ~bad "version"
+        [| "0.1.0"; "10.20.30"; "1.0.0" |]
+        [| "\"1.0\""; "\"1.00.0\""; "\"1.0.0.0\""; "1" |];
+      packs_field state ~bad "license"
+        [| "MIT"; ""; "Apache-2.0" |]
+        [| "true" |];
+      packs_field state ~bad "name-separator" [| "."; "::"; " > " |]
+        [| "\"\""; "1" |];
+      (if packs_chance state 2 then None
+       else
+         Some
+           ("foreign-tags = "
+           ^ packs_strings
+               (packs_list state ~max:3 (fun state ->
+                    if bad && packs_chance state 6 then
+                      pick state [| "@param"; ""; "a.b"; "\xc3\xa9" |]
+                    else
+                      pick state [| "param"; "see-also"; "Param2"; "returns" |]))
+           ));
+      (if bad && packs_chance state 15 then Some "extra = 1" else None);
+    ]
+  in
+  let comments =
+    if bad && packs_chance state 15 then "" else packs_comments state ~bad
+  in
+  let tables =
+    if bad && packs_chance state 15 then "grammar = []\n"
+    else
+      String.concat "\n"
+        (List.map
+           (fun (name, hash) -> packs_grammar_table state ~bad ~name ~hash)
+           grammars)
+  in
+  String.concat "\n" (List.filter_map Fun.id root)
+  ^ "\n\n" ^ comments ^ "\n" ^ tables
+
+let packs_mutate state bytes =
+  let length = String.length bytes in
+  if length = 0 then bytes
+  else
+    let index = Random.State.int state length in
+    match Random.State.int state 3 with
+    | 0 ->
+        String.sub bytes 0 index
+        ^ String.sub bytes (index + 1) (length - index - 1)
+    | 1 ->
+        String.sub bytes 0 index
+        ^ String.make 1 (Char.chr (Random.State.int state 256))
+        ^ String.sub bytes index (length - index)
+    | _ ->
+        String.mapi
+          (fun k c ->
+            if k = index then Char.chr (Random.State.int state 256) else c)
+          bytes
+
+let packs_descriptor_input state =
+  match Random.State.int state 10 with
+  | 0 | 1 | 2 | 3 -> packs_descriptor_bytes state ~bad:false
+  | 4 | 5 | 6 -> packs_descriptor_bytes state ~bad:true
+  | 7 | 8 -> packs_mutate state (packs_descriptor_bytes state ~bad:false)
+  | _ ->
+      String.init (Random.State.int state 24) (fun _ ->
+          Char.chr (Random.State.int state 256))
+
+let packs_texts list = `List (List.map (fun text -> `String text) list)
+
+let packs_values descriptor : Yojson.Basic.t =
+  let open Sinter_pack_descriptor in
+  let module D = Descriptor in
+  `Assoc
+    [
+      ( "block-pairs",
+        `List
+          (List.map
+             (fun (a, b) -> `List [ `String a; `String b ])
+             (D.block_pairs descriptor)) );
+      ("foreign-tag-words", packs_texts (D.foreign_tag_words descriptor));
+      ( "grammars",
+        `List
+          (List.map
+             (fun (g : D.grammar) ->
+               `Assoc
+                 [
+                   ( "globs",
+                     packs_texts
+                       (List.map
+                          (fun glob ->
+                            Text.encode (Sinter_paths.Glob.to_text glob))
+                          g.globs) );
+                   ("hash", `String (g.hash :> string));
+                   ("license", `String g.license);
+                   ("name", `String (g.grammar_name :> string));
+                 ])
+             (D.grammars descriptor)) );
+      ("inner-sigils", packs_texts (D.inner_sigils descriptor));
+      ("license", `String (D.license descriptor));
+      ("line-sigils", packs_texts (D.line_sigils descriptor));
+      ("name", `String (D.name descriptor :> string));
+      ("name-separator", `String (D.name_separator descriptor));
+      ("release", `String (D.release descriptor :> string));
+      ("spec-version", `String (D.spec_version descriptor :> string));
+    ]
+
+let packs_descriptor_vector state =
+  let bytes = packs_descriptor_input state in
+  let result, values =
+    match Sinter_pack_descriptor.Descriptor.read bytes with
+    | Some descriptor -> ("valid", packs_values descriptor)
+    | None -> ("invalid", `Assoc [])
+  in
+  `Assoc
+    [
+      ("form", `String "#descriptor-vector@r1");
+      ("group", `String "descriptors");
+      ("input", `String (hex_of_bytes bytes));
+      ("result", `String result);
+      ("values", values);
+    ]
+
+let packs_path_texts =
+  [|
+    "a.x";
+    "src/a.x";
+    "a.ts";
+    "A.TS";
+    "App.tsx";
+    "x.tsx.bak";
+    "Makefile";
+    "sub/Makefile";
+    "a\xc3\xa9";
+    "a.\xc3\xa9";
+    "ab";
+    "aab";
+    "...";
+    ".x";
+    "a";
+    "a/b c";
+    "x/a.x";
+    "a/b/c/d.ts";
+    "\xc3\xa9.x";
+  |]
+
+let packs_file_grammar_vector state =
+  let rec valid_descriptor () =
+    let bytes = packs_descriptor_bytes state ~bad:false in
+    match Sinter_pack_descriptor.Descriptor.read bytes with
+    | Some descriptor -> (bytes, descriptor)
+    | None -> valid_descriptor ()
+  in
+  let bytes, descriptor = valid_descriptor () in
+  let rec valid_path () =
+    let text = pick state packs_path_texts in
+    match Text.decode text with
+    | Ok t -> (
+        match Sinter_paths.Path.of_text t with
+        | Ok path -> (text, path)
+        | Error _ -> valid_path ())
+    | Error _ -> valid_path ()
+  in
+  let text, path = valid_path () in
+  let values =
+    match Sinter_pack_descriptor.Descriptor.file_grammar descriptor path with
+    | Some g -> `Assoc [ ("grammar", `String (g.grammar_name :> string)) ]
+    | None -> `Assoc []
+  in
+  `Assoc
+    [
+      ("form", `String "#file-grammar-vector@r1");
+      ("group", `String "file-grammars");
+      ( "input",
+        `Assoc
+          [
+            ("descriptor", `String (hex_of_bytes bytes)); ("path", `String text);
+          ] );
+      ("values", values);
+    ]
+
+let packs_core =
+  lazy
+    (match Sinter_grammars.Core.create () with
+    | Ok core -> core
+    | Error message -> failwith ("no core: " ^ message))
+
+type packs_entry = Regular of string | Folder | Link | Other
+
+let packs_payload bytes : Yojson.Basic.t =
+  match Text.decode bytes with
+  | Ok _ -> `String bytes
+  | Error _ -> `Assoc [ ("hex", `String (hex_of_bytes bytes)) ]
+
+let packs_entry_json = function
+  | Regular bytes ->
+      `Assoc
+        [ ("content", packs_payload bytes); ("status", `String "regular-file") ]
+  | Folder -> `Assoc [ ("status", `String "directory") ]
+  | Link -> `Assoc [ ("status", `String "symbolic-link") ]
+  | Other -> `Assoc [ ("status", `String "not-a-regular-file") ]
+
+let packs_queries =
+  [|
+    "(comment) @comment\n";
+    "(comment) @comment";
+    "((comment) @comment (#eq? @comment \"x\"))\n";
+    "\xff\xfe";
+    "((comment) @comment (#eq? @comment \"a\nb\"))\n";
+    "(comment)\n";
+    "";
+    "(comment) @comment @other\n";
+  |]
+
+let packs_minimal_module = "\x00asm\x01\x00\x00\x00"
+
+let packs_invalid_pack_vector state =
+  let wasm =
+    pick state
+      [| "not wasm"; packs_minimal_module; packs_minimal_module ^ "\x00" |]
+  in
+  let wasm_hash = (Sinter_hashes.Hash.compute wasm :> string) in
+  let names = [| "x"; "y"; "tsx" |] in
+  let declared =
+    ref
+      (List.sort_uniq compare
+         (List.init (1 + Random.State.int state 2) (fun _ -> pick state names)))
+  in
+  let descriptor_valid = ref false in
+  let files = ref [] in
+  let add path entry = files := (path, entry) :: !files in
+  (match Random.State.int state 10 with
+  | 0 -> ()
+  | 1 -> add "pack.toml" Link
+  | 2 -> add "pack.toml" Other
+  | 3 -> add "pack.toml" Folder
+  | 4 ->
+      let bytes = packs_descriptor_input state in
+      (match Sinter_pack_descriptor.Descriptor.read bytes with
+      | Some descriptor ->
+          descriptor_valid := true;
+          declared :=
+            List.map
+              (fun (g : Sinter_pack_descriptor.Descriptor.grammar) ->
+                (g.grammar_name :> string))
+              (Sinter_pack_descriptor.Descriptor.grammars descriptor)
+      | None -> ());
+      add "pack.toml" (Regular bytes)
+  | _ ->
+      let bytes =
+        packs_descriptor_bytes state ~bad:false
+          ~grammars:(List.map (fun g -> (g, wasm_hash)) !declared)
+      in
+      descriptor_valid :=
+        Option.is_some (Sinter_pack_descriptor.Descriptor.read bytes);
+      add "pack.toml" (Regular bytes));
+  let grammars =
+    if !descriptor_valid && packs_chance state 2 then
+      List.filter (fun _ -> packs_chance state 2) !declared |> function
+      | [] -> [ List.hd !declared ]
+      | some -> some
+    else if (not !descriptor_valid) && packs_chance state 3 then [ "x" ]
+    else []
+  in
+  let matched =
+    if grammars = [] && !descriptor_valid then !declared else grammars
+  in
+  let grammars_link = packs_chance state 12 in
+  if grammars_link then
+    add "grammars" (pick state [| Link; Regular ""; Other |]);
+  let queries_link = packs_chance state 12 in
+  if queries_link then add "queries" (pick state [| Link; Regular ""; Other |]);
+  List.iter
+    (fun g ->
+      if not grammars_link then
+        begin match Random.State.int state 7 with
+        | 0 -> ()
+        | 1 -> add ("grammars/" ^ g ^ ".wasm") Link
+        | 2 -> add ("grammars/" ^ g ^ ".wasm") Other
+        | 3 -> add ("grammars/" ^ g ^ ".wasm") Folder
+        | 4 -> add ("grammars/" ^ g ^ ".wasm") (Regular (wasm ^ "\x01"))
+        | _ -> add ("grammars/" ^ g ^ ".wasm") (Regular wasm)
+        end;
+      if not queries_link then begin
+        let dir_link = packs_chance state 10 in
+        if dir_link then add ("queries/" ^ g) Link
+        else
+          List.iter
+            (fun file ->
+              match Random.State.int state 6 with
+              | 0 -> ()
+              | 1 -> add ("queries/" ^ g ^ "/" ^ file) Link
+              | 2 -> add ("queries/" ^ g ^ "/" ^ file) Other
+              | _ ->
+                  add
+                    ("queries/" ^ g ^ "/" ^ file)
+                    (Regular (pick state packs_queries)))
+            [ "tags.scm"; "definitions.scm"; "tests.scm" ]
+      end)
+    matched;
+  List.iter
+    (fun (path, entry) -> if packs_chance state 3 then add path entry)
+    [
+      ("README.md", Regular "");
+      ("readme.md", Regular "x");
+      ("fifo", Other);
+      ("link", Link);
+      ("sub/link", Link);
+    ];
+  let files = List.rev !files in
+  let source =
+    match
+      Sinter_packs.Source.of_map
+        (List.map
+           (fun (path, entry) ->
+             let path =
+               match
+                 Sinter_paths.Path.of_text (Result.get_ok (Text.decode path))
+               with
+               | Ok p -> p
+               | Error _ -> invalid_arg "packs_invalid_pack_vector: path"
+             in
+             ( path,
+               match entry with
+               | Regular bytes -> Sinter_packs.Source.File bytes
+               | Folder -> Directory
+               | Link -> Symlink
+               | Other -> Not_regular ))
+           files)
+    with
+    | Ok source -> source
+    | Error message -> invalid_arg ("packs_invalid_pack_vector: " ^ message)
+  in
+  let result =
+    match
+      Sinter_packs.Pack.validate_source (Lazy.force packs_core) source
+        (List.map
+           (fun g ->
+             Option.get (Sinter_pack_descriptor.Grammar_name.of_string g))
+           grammars)
+    with
+    | Ok _ -> "valid"
+    | Error (Invalid _) -> "invalid"
+    | Error _ -> invalid_arg "packs_invalid_pack_vector: no result"
+  in
+  `Assoc
+    [
+      ("form", `String "#invalid-pack-vector@r1");
+      ("group", `String "invalid-packs");
+      ( "input",
+        `Assoc
+          [
+            ( "files",
+              `Assoc
+                (List.map
+                   (fun (path, entry) -> (path, packs_entry_json entry))
+                   files) );
+            ("grammars", packs_texts grammars);
+          ] );
+      ("result", `String result);
+    ]
+
+let generate_packs ~count state =
+  List.init count (fun index ->
+      match index mod 3 with
+      | 0 -> packs_descriptor_vector state
+      | 1 -> packs_file_grammar_vector state
+      | _ -> packs_invalid_pack_vector state)
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
@@ -3266,6 +3800,7 @@ let designs : design list =
     { name = "data-forms"; generate = generate_data_forms };
     { name = "findings"; generate = generate_findings };
     { name = "object-store"; generate = generate_object_store };
+    { name = "packs"; generate = generate_packs };
   ]
 
 let usage =

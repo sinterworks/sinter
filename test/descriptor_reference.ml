@@ -140,51 +140,6 @@ let grammar_form value =
       ],
     globs )
 
-let setting_form (name, value) =
-  (match value with
-  | T.String _ | T.Boolean _ -> ()
-  | T.Array values -> ignore (strings (T.Array values))
-  | _ -> raise Not_valid);
-  `Assoc [ ("default", form_of_toml value); ("name", `String name) ]
-
-let runner_form (name, value) =
-  check (is_pack_name name);
-  let pairs = table value in
-  keys_within [ "adapter"; "match"; "settings" ] pairs;
-  let adapter = List.assoc_opt "adapter" pairs in
-  let match_ = List.assoc_opt "match" pairs in
-  check (Option.is_some adapter <> Option.is_some match_);
-  let adapter_members =
-    match adapter with
-    | None -> []
-    | Some value ->
-        let adapter = table value in
-        keys_within [ "sha256"; "license" ] adapter;
-        let hash = string (required "sha256" adapter) in
-        let license = string (required "license" adapter) in
-        check (is_hash_form hash);
-        [ ("adapter-hash", `String hash); ("adapter-license", `String license) ]
-  in
-  let match_members =
-    match match_ with
-    | None -> []
-    | Some value ->
-        ignore (table value);
-        [ ("match", form_of_toml value) ]
-  in
-  let settings =
-    match List.assoc_opt "settings" pairs with
-    | None -> []
-    | Some value ->
-        List.sort (fun (a, _) (b, _) -> String.compare a b) (table value)
-  in
-  `Assoc
-    (adapter_members @ match_members
-    @ [
-        ("name", `String name);
-        ("settings", `List (List.map setting_form settings));
-      ])
-
 let read bytes =
   match T.read bytes with
   | T.Invalid | T.No_result -> raise Not_valid
@@ -199,7 +154,6 @@ let read bytes =
           "foreign-tags";
           "comments";
           "grammar";
-          "runner";
         ]
         root;
       let spec = string (required "sinter-spec" root) in
@@ -245,12 +199,6 @@ let read bytes =
       let names = List.map (fun (name, _, _) -> name) grammars in
       check
         (List.length (List.sort_uniq String.compare names) = List.length names);
-      let runners =
-        match List.assoc_opt "runner" root with
-        | None -> []
-        | Some value ->
-            List.sort (fun (a, _) (b, _) -> String.compare a b) (table value)
-      in
       let form =
         `Assoc
           [
@@ -268,7 +216,6 @@ let read bytes =
             ("name", `String name);
             ("name-separator", `String separator);
             ("release", `String release);
-            ("runners", `List (List.map runner_form runners));
             ("spec-version", `String spec);
           ]
       in
@@ -290,13 +237,15 @@ let file_grammar bytes ~path =
       invalid_arg "Descriptor_reference.file_grammar: not a valid descriptor"
   | _, grammars ->
       let name = uchars (last_file_name path) in
-      List.find_map
-        (fun (grammar, globs) ->
-          if
-            List.exists
-              (fun glob ->
-                Paths_reference.matches ~path:name ~glob:(uchars glob))
-              globs
-          then Some grammar
-          else None)
-        grammars
+      if not (Paths_reference.is_path name) then None
+      else
+        List.find_map
+          (fun (grammar, globs) ->
+            if
+              List.exists
+                (fun glob ->
+                  Paths_reference.matches ~path:name ~glob:(uchars glob))
+                globs
+            then Some grammar
+            else None)
+          grammars

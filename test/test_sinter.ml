@@ -47,6 +47,14 @@ let () =
       ("store fs", Test_store_fs.tests);
       ("wasm engine", Test_wasm_engine.tests);
       ("wasm stores", Test_store.tests);
+      ("ecma pattern", Test_ecma_pattern.tests);
+      ("pack descriptor", Test_pack_descriptor.tests);
+      ("dylink", Test_dylink.tests);
+      ("parse tree", Test_parse_tree.tests);
+      ("grammars", Test_grammars.tests);
+      ("queries", Test_queries.tests);
+      ("file parse", Test_file_parse.tests);
+      ("packs", Test_packs.tests);
       ("text", Test_text.tests);
       ("identifier lines", Test_identifier_lines.tests);
       ("inline citations", Test_inline_citations.tests);

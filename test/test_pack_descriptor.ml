@@ -4,54 +4,14 @@
 open Sinter_pack_descriptor
 module Gen = QCheck2.Gen
 module D = Descriptor
+module S = Set_vectors
 
-let descriptor_set = Vectors.read "packs.descriptor"
+let descriptor_set = S.read "packs.descriptor"
 
-let of_hex = function
-  | `String digits -> Vector_json.of_hex digits
-  | other ->
-      Alcotest.failf "not a byte sequence: %s" (Yojson.Basic.to_string other)
+let of_hex value =
+  Vector_json.of_hex (Sinter_text.Text.encode (S.to_text value))
 
 let texts list = `List (List.map (fun text -> `String text) list)
-
-let setting_form = function
-  | D.String text -> `Assoc [ ("string", `String text) ]
-  | D.Boolean flag -> `Assoc [ ("boolean", `Bool flag) ]
-  | D.Strings list ->
-      `Assoc
-        [
-          ( "array",
-            `List
-              (List.map (fun text -> `Assoc [ ("string", `String text) ]) list)
-          );
-        ]
-
-let runner_form (runner : D.runner) =
-  let source =
-    match runner.source with
-    | D.Adapter { hash; license } ->
-        [
-          ("adapter-hash", `String (hash :> string));
-          ("adapter-license", `String license);
-        ]
-    | D.Match table ->
-        [ ("match", Descriptor_reference.form_of_toml (Table table)) ]
-  in
-  `Assoc
-    (source
-    @ [
-        ("name", `String (runner.runner_name :> string));
-        ( "settings",
-          `List
-            (List.map
-               (fun (setting : D.runner_setting) ->
-                 `Assoc
-                   [
-                     ("default", setting_form setting.default);
-                     ("name", `String setting.setting_name);
-                   ])
-               runner.settings) );
-      ])
 
 let grammar_form (grammar : D.grammar) =
   `Assoc
@@ -85,67 +45,69 @@ let values_form descriptor =
       ("name", `String (D.name descriptor :> string));
       ("name-separator", `String (D.name_separator descriptor));
       ("release", `String (D.release descriptor :> string));
-      ("runners", `List (List.map runner_form (D.runners descriptor)));
       ("spec-version", `String (D.spec_version descriptor :> string));
     ]
 
-let read_form bytes =
-  match D.read bytes with
-  | Ok descriptor -> Some (values_form descriptor)
-  | Error _ -> None
+let rec json_of_yojson : Yojson.Basic.t -> Sinter_json.t = function
+  | `String text -> S.string text
+  | `List values -> Sinter_json.array (List.map json_of_yojson values)
+  | `Assoc members ->
+      S.object_
+        (List.map (fun (key, value) -> (key, json_of_yojson value)) members)
+  | `Bool flag -> Sinter_json.boolean flag
+  | `Int number -> S.integer number
+  | `Null | `Float _ -> invalid_arg "json_of_yojson"
 
-let give_descriptor (vector : Vectors.vector) =
-  match read_form (of_hex vector.input) with
-  | Some values -> `Assoc [ ("result", `String "valid"); ("values", values) ]
-  | None -> `Assoc [ ("result", `String "invalid"); ("values", `Assoc []) ]
+let give_descriptor (vector : Sinter_test_vectors.Test_vector_set.vector) =
+  match D.read (of_hex vector.input) with
+  | Some descriptor ->
+      {
+        S.result = Some "valid";
+        values = json_of_yojson (values_form descriptor);
+      }
+  | None -> { S.result = Some "invalid"; values = S.object_ [] }
 
-(* @verifies packs#descriptor[descriptors]
-   The test reads each byte sequence of the group and compares the result, and
-   each value of a valid descriptor, with those of the vector, so a wrong
-   decision on a rule, a wrong or missing value, or a value of an absent
-   adapter or match table fails it. *)
+(* @verifies packs#{descriptor-vector@r1, read-descriptor@r1, valid-descriptor@r1}
+   The test reads each byte sequence of the group descriptors and compares the
+   result, and each value of a valid descriptor, with those of the vector, so a
+   wrong decision on a rule of a valid descriptor, a wrong or missing value, or
+   a value for an invalid descriptor fails it. *)
 let descriptor_vectors =
-  Vectors.group descriptor_set ~name:"descriptors" ~form:"#descriptor-vector=v1"
+  S.group descriptor_set ~name:"descriptors" ~form:"#descriptor-vector@r1"
     give_descriptor
 
-let member name = function
-  | `Assoc members -> (
-      match List.assoc_opt name members with
-      | Some value -> value
-      | None -> Alcotest.failf "no member %s" name)
-  | other -> Alcotest.failf "not an object: %s" (Yojson.Basic.to_string other)
-
 let path_of text =
-  match Sinter_paths.Path.of_text (Test_packs.text_of text) with
-  | Ok path -> path
-  | Error _ -> Alcotest.failf "not a valid path: %S" text
+  match Sinter_text.Text.decode text with
+  | Error _ -> Alcotest.failf "not valid UTF-8: %S" text
+  | Ok text' -> (
+      match Sinter_paths.Path.of_text text' with
+      | Ok path -> path
+      | Error _ -> Alcotest.failf "not a valid path: %S" text)
 
-let give_file_grammar (vector : Vectors.vector) =
-  let bytes = of_hex (member "descriptor" vector.input) in
+let give_file_grammar (vector : Sinter_test_vectors.Test_vector_set.vector) =
+  let bytes = of_hex (S.member "descriptor" vector.input) in
   let path =
-    match member "path" vector.input with
-    | `String text -> path_of text
-    | _ -> Alcotest.fail "the path is not a string"
+    path_of (Sinter_text.Text.encode (S.to_text (S.member "path" vector.input)))
   in
   match D.read bytes with
-  | Error _ -> Alcotest.fail "the descriptor is not valid"
-  | Ok descriptor -> (
+  | None -> Alcotest.fail "the descriptor is not valid"
+  | Some descriptor -> (
       match D.file_grammar descriptor path with
       | Some grammar ->
-          `Assoc
-            [
-              ( "values",
-                `Assoc [ ("grammar", `String (grammar.grammar_name :> string)) ]
-              );
-            ]
-      | None -> `Assoc [ ("values", `Assoc []) ])
+          {
+            S.result = None;
+            values =
+              S.object_
+                [ ("grammar", S.string (grammar.grammar_name :> string)) ];
+          }
+      | None -> { S.result = None; values = S.object_ [] })
 
-(* @verifies packs#descriptor[file-grammars]
-   The test gives each valid path of the group with its valid descriptor and
-   compares the file grammar, or its absence, with the vector. *)
+(* @verifies packs#{file-grammar-vector@r1, give-file-grammars@r1}
+   The test gives each valid path of the group file-grammars with its valid
+   descriptor and compares the file grammar, or its absence, with the vector. *)
 let file_grammar_vectors =
-  Vectors.group descriptor_set ~name:"file-grammars"
-    ~form:"#file-grammar-vector=v1" give_file_grammar
+  S.group descriptor_set ~name:"file-grammars" ~form:"#file-grammar-vector@r1"
+    give_file_grammar
 
 let vector_groups = [ descriptor_vectors; file_grammar_vectors ]
 
@@ -258,127 +220,6 @@ let grammar_table_gen bad =
        (Gen.oneof_weighted
           [ (12, Gen.return []); (bad, Gen.return [ "file = \"x.wasm\"" ]) ]))
 
-let setting_value_gen bad =
-  Gen.oneof_weighted
-    [
-      (3, Gen.map toml_string (pick [ "t"; ""; "a\"b"; "\xc3\xa9" ]));
-      (2, pick [ "true"; "false" ]);
-      ( 3,
-        Gen.map toml_strings
-          (Gen.list_size (Gen.int_bound 3)
-             (pick [ "a"; "testsuites@name=vitest tests"; "" ])) );
-      (bad, pick [ "1"; "[\"a\", true]"; "{}"; "1.5"; "1979-05-27" ]);
-    ]
-
-let setting_name_gen =
-  pick
-    [
-      "recognise";
-      "Z";
-      "dirs";
-      "strict";
-      "tag";
-      "\xee\x80\x80";
-      "\xf0\x9f\x98\x80";
-      "a b";
-      "";
-    ]
-
-let settings_gen bad =
-  Gen.map
-    (fun pairs ->
-      let rec unique seen = function
-        | [] -> []
-        | (name, value) :: rest ->
-            if List.mem name seen then unique seen rest
-            else
-              (toml_string name ^ " = " ^ value) :: unique (name :: seen) rest
-      in
-      "{ " ^ String.concat ", " (unique [] pairs) ^ " }")
-    (Gen.list_size (Gen.int_bound 4)
-       (Gen.pair setting_name_gen (setting_value_gen bad)))
-
-let match_gen =
-  pick
-    [
-      "{}";
-      "{ x = { y = [true] } }";
-      "{ path = [\"name\"], suite-separator = \" > \" }";
-      "{ n = 1, f = 1.5, d = 1979-05-27, t = 07:32:00, o = \
-       1979-05-27T07:32:00Z, l = 1979-05-27T07:32:00 }";
-      "{ nan = nan, inf = -inf, z = -0.0 }";
-    ]
-
-let adapter_gen bad =
-  Gen.oneof_weighted
-    [
-      ( 8,
-        Gen.map2
-          (fun hash license ->
-            Printf.sprintf "{ sha256 = %s, license = %s }" (toml_string hash)
-              (toml_string license))
-          (hash_gen bad)
-          (pick [ "MIT"; "Apache-2.0 OR MIT"; "" ]) );
-      (bad, Gen.return ("{ sha256 = \"" ^ zeros ^ "\" }"));
-      ( bad,
-        Gen.return
-          (Printf.sprintf "{ sha256 = \"%s\", license = \"MIT\", url = \"x\" }"
-             zeros) );
-      (bad, Gen.return "\"x\"");
-    ]
-
-let runner_gen bad =
-  Gen.map4
-    (fun name source settings extra ->
-      let source =
-        match source with
-        | `Adapter adapter -> [ "adapter = " ^ adapter ]
-        | `Match table -> [ "match = " ^ table ]
-        | `Both (adapter, table) ->
-            [ "adapter = " ^ adapter; "match = " ^ table ]
-        | `Neither -> []
-      in
-      let members =
-        source
-        @ (match settings with
-          | None -> []
-          | Some table -> [ "settings = " ^ table ])
-        @ extra
-      in
-      (name, "{ " ^ String.concat ", " members ^ " }"))
-    (Gen.oneof_weighted
-       [
-         (10, pick [ "vitest"; "nextest"; "cargo-test"; "a1" ]);
-         (bad, pick [ "Vitest"; "a--b"; "1a"; "\xc3\xa9" ]);
-       ])
-    (Gen.oneof_weighted
-       [
-         (5, Gen.map (fun adapter -> `Adapter adapter) (adapter_gen bad));
-         (5, Gen.map (fun table -> `Match table) match_gen);
-         ( bad,
-           Gen.map2
-             (fun adapter table -> `Both (adapter, table))
-             (adapter_gen bad) match_gen );
-         (bad, Gen.return `Neither);
-       ])
-    (maybe
-       (Gen.oneof_weighted [ (8, settings_gen bad); (bad, Gen.return "[]") ]))
-    (Gen.oneof_weighted
-       [ (12, Gen.return []); (bad, Gen.return [ "other = 1" ]) ])
-
-let runners_gen bad =
-  Gen.map
-    (fun runners ->
-      let rec unique seen = function
-        | [] -> []
-        | (name, table) :: rest ->
-            if List.mem name seen then unique seen rest
-            else
-              (toml_string name ^ " = " ^ table) :: unique (name :: seen) rest
-      in
-      "runner = { " ^ String.concat ", " (unique [] runners) ^ " }")
-    (Gen.list_size (Gen.int_bound 3) (runner_gen bad))
-
 let comments_gen bad =
   Gen.map
     (fun pairs ->
@@ -429,10 +270,10 @@ let descriptor_text_gen bad =
   Gen.map
     (fun ( (spec, name, version, license),
            (separator, tags, extra),
-           (comments, grammars, runners) ) ->
+           (comments, grammars) ) ->
       let root =
         List.filter_map Fun.id
-          [ spec; name; version; license; separator; tags; extra; runners ]
+          [ spec; name; version; license; separator; tags; extra ]
       in
       let name_line table = List.hd (String.split_on_char '\n' table) in
       let grammars =
@@ -524,7 +365,7 @@ let descriptor_text_gen bad =
                       ]))))
           (Gen.oneof_weighted
              [ (12, Gen.return None); (bad, Gen.return (Some "extra = 1")) ]))
-       (Gen.triple
+       (Gen.pair
           (Gen.oneof_weighted
              [
                (12, Gen.map Option.some (comments_gen bad));
@@ -534,8 +375,7 @@ let descriptor_text_gen bad =
              [
                (12, Gen.list_size (Gen.int_range 1 3) (grammar_table_gen bad));
                (bad, Gen.return []);
-             ])
-          (maybe (runners_gen bad))))
+             ])))
 
 let descriptor_text_gen =
   Gen.oneof [ descriptor_text_gen 0; descriptor_text_gen 1 ]
@@ -576,30 +416,17 @@ let input_gen =
     ]
 
 let read_holds bytes =
-  let expected = Descriptor_reference.values bytes in
-  match (D.read bytes, expected) with
-  | Ok descriptor, Some form -> Yojson.Basic.equal (values_form descriptor) form
-  | Error D.Not_a_toml_document, None -> (
-      match Sinter_data_forms_toml.Data_forms_toml.read bytes with
-      | Invalid -> true
-      | Valid _ | No_result -> false)
-  | Error D.Breaks_a_rule, None -> (
-      match Sinter_data_forms_toml.Data_forms_toml.read bytes with
-      | Valid _ -> true
-      | Invalid | No_result -> false)
-  | Ok _, None | Error _, Some _ -> false
+  match (D.read bytes, Descriptor_reference.values bytes) with
+  | Some descriptor, Some form ->
+      Yojson.Basic.equal (values_form descriptor) form
+  | None, None -> true
+  | Some _, None | None, Some _ -> false
 
-(* @verifies packs#{
-       valid-descriptor=v1, read-descriptor=v1, give-descriptor-values=v1,
-       omit-invalid-descriptor-values=v1, omit-absent-adapter-values=v1,
-       omit-absent-match-tables=v1,
-   }
+(* @verifies packs#{valid-descriptor@r1, read-descriptor@r1}
    For generated descriptors that break each rule of a valid descriptor, and
    for byte sequences with a byte changed, a result or a value that differs
-   from a direct reading of the ten rules fails the comparison, as does a
-   value given for a byte sequence that is not a valid descriptor, an adapter
-   hash for a test runner with a match table, or a match table for a test
-   runner with an adapter. *)
+   from a direct reading of the rules fails the comparison, as does a value
+   given for a byte sequence that is not a valid descriptor. *)
 let descriptors_follow_the_rules =
   QCheck_alcotest.to_alcotest ~speed_level:`Quick
     (QCheck2.Test.make ~count:3000
@@ -647,7 +474,7 @@ let path_text_gen =
          ".x";
        ])
 
-(* @verifies packs#{give-file-grammars=v1, omit-file-grammars=v1}
+(* @verifies packs#give-file-grammars@r1
    For generated valid descriptors and valid paths, a grammar other than the
    first one in order whose file-name glob the last file name fits, or a
    grammar for a path that no file-name glob fits, fails the comparison. *)
@@ -661,8 +488,8 @@ let file_grammars_follow_the_globs =
        (Gen.pair descriptor_text_gen path_text_gen)
        (fun (bytes, path) ->
          match D.read bytes with
-         | Error _ -> QCheck2.assume_fail ()
-         | Ok descriptor ->
+         | None -> QCheck2.assume_fail ()
+         | Some descriptor ->
              Option.map
                (fun (grammar : D.grammar) -> (grammar.grammar_name :> string))
                (D.file_grammar descriptor (path_of path))
@@ -680,38 +507,21 @@ let deep_descriptor depth =
      version = \"0.1.0\"\n\
      license = \"MIT\"\n\
      name-separator = \".\"\n\
+     extra = %s\n\
      [comments]\n\
+     line = %s\n\
      [[grammar]]\n\
      name = \"x\"\n\
      sha256 = \"%s\"\n\
      license = \"MIT\"\n\
-     names = []\n\
-     [runner.vitest]\n\
-     match = %s\n"
-    zeros (nested depth)
+     names = []\n"
+    (nested depth) (nested depth) zeros
 
-let deep_match_tables_need_no_deep_stack () =
-  let read, depth_of_match =
-    Test_file_read.with_small_stack (fun () ->
-        let bytes = deep_descriptor 3000 in
-        match D.read bytes with
-        | Ok descriptor -> (
-            match D.runners descriptor with
-            | [ { source = D.Match table; _ } ] ->
-                let rec depth
-                    (value : Sinter_data_forms_toml.Data_forms_toml.value) count
-                    =
-                  match value with
-                  | Table [ (_, value) ] | Array [ value ] ->
-                      depth value (count + 1)
-                  | _ -> count
-                in
-                (true, depth (Table table) 0)
-            | _ -> (true, -1))
-        | Error _ -> (false, 0))
+let deep_values_need_no_deep_stack () =
+  let read =
+    Test_file_read.with_small_stack (fun () -> D.read (deep_descriptor 3000))
   in
-  Alcotest.(check bool) "the descriptor is valid" true read;
-  Alcotest.(check int) "the depth of the match table" 6000 depth_of_match
+  Alcotest.(check bool) "the descriptor is not valid" true (Option.is_none read)
 
 let name_text_gen =
   Gen.oneof_weighted
@@ -792,22 +602,203 @@ let many_grammars_need_no_deep_stack () =
      [comments]\n" ^ grammars
   in
   match Test_file_read.with_small_stack (fun () -> D.read bytes) with
-  | Ok descriptor ->
+  | Some descriptor ->
       Alcotest.(check int)
         "the grammars" 20_000
-        (List.length (D.grammars descriptor))
-  | Error _ -> Alcotest.fail "the descriptor is not valid"
+        (List.length (D.grammars descriptor));
+      let last = Grammar_name.of_string "g19999" |> Option.get in
+      Alcotest.(check bool)
+        "find_grammar finds the last grammar" true
+        (Option.is_some (D.find_grammar descriptor last))
+  | None -> Alcotest.fail "the descriptor is not valid"
+
+let sign n = compare n 0
+
+let grammar_name_gen =
+  Gen.map
+    (fun (first, rest) -> String.make 1 first ^ rest)
+    (Gen.pair
+       (Gen.oneof_list [ 'a'; 'b'; 'x'; 'z' ])
+       (Gen.string_size
+          ~gen:(Gen.oneof_list [ 'a'; 'b'; 'z'; '0'; '9'; '_' ])
+          (Gen.int_range 0 4)))
+
+let pack_name_gen =
+  Gen.map
+    (fun parts -> String.concat "-" parts)
+    (Gen.list_size (Gen.int_range 1 3)
+       (Gen.map
+          (fun (first, rest) -> String.make 1 first ^ rest)
+          (Gen.pair
+             (Gen.oneof_list [ 'a'; 'b'; 'z' ])
+             (Gen.string_size
+                ~gen:(Gen.oneof_list [ 'a'; 'z'; '0'; '9' ])
+                (Gen.int_range 0 3)))))
+
+let names_compare_in_code_point_order =
+  QCheck_alcotest.to_alcotest ~speed_level:`Quick
+    (QCheck2.Test.make ~count:1000
+       ~name:
+         "grammar names and pack names are equal and ordered as their texts in \
+          code point order"
+       ~print:(fun ((a, b), (c, d)) -> String.concat " " [ a; b; c; d ])
+       (Gen.pair
+          (Gen.pair grammar_name_gen grammar_name_gen)
+          (Gen.pair pack_name_gen pack_name_gen))
+       (fun ((a, b), (c, d)) ->
+         let g = Option.get (Grammar_name.of_string a)
+         and h = Option.get (Grammar_name.of_string b)
+         and p = Option.get (Pack_name.of_string c)
+         and q = Option.get (Pack_name.of_string d) in
+         Grammar_name.equal g h = String.equal a b
+         && sign (Grammar_name.compare g h) = sign (String.compare a b)
+         && Grammar_name.compare g g = 0
+         && Pack_name.equal p q = String.equal c d
+         && sign (Pack_name.compare p q) = sign (String.compare c d)
+         && Pack_name.compare p p = 0))
+
+let find_grammar_finds_the_declared_grammar =
+  QCheck_alcotest.to_alcotest ~speed_level:`Quick
+    (QCheck2.Test.make ~count:1000
+       ~name:"find_grammar gives the grammar of the descriptor with that name"
+       ~print:(fun (bytes, name) -> name ^ " in " ^ String.escaped bytes)
+       (Gen.pair descriptor_text_gen
+          (Gen.oneof_list [ "x"; "y"; "tsx"; "ocaml_interface"; "z" ]))
+       (fun (bytes, name) ->
+         match D.read bytes with
+         | None -> QCheck2.assume_fail ()
+         | Some descriptor ->
+             let wanted = Option.get (Grammar_name.of_string name) in
+             let expected =
+               List.find_opt
+                 (fun (grammar : D.grammar) ->
+                   Grammar_name.equal grammar.grammar_name wanted)
+                 (D.grammars descriptor)
+             in
+             Option.equal ( == ) (D.find_grammar descriptor wanted) expected
+             || Option.map grammar_form (D.find_grammar descriptor wanted)
+                = Option.map grammar_form expected))
+
+let descriptor_with globs =
+  let grammar (name, names) =
+    Printf.sprintf
+      "[[grammar]]\n\
+       name = \"%s\"\n\
+       sha256 = \"%s\"\n\
+       license = \"MIT\"\n\
+       names = %s\n"
+      name zeros (toml_strings names)
+  in
+  let bytes =
+    "sinter-spec = \"1.0\"\n\
+     name = \"x\"\n\
+     version = \"0.1.0\"\n\
+     license = \"MIT\"\n\
+     name-separator = \".\"\n\
+     [comments]\n"
+    ^ String.concat "" (List.map grammar globs)
+  in
+  match D.read bytes with
+  | Some descriptor -> descriptor
+  | None -> Alcotest.failf "not a valid descriptor: %S" bytes
+
+let grammar_of descriptor path =
+  Option.map
+    (fun (grammar : D.grammar) -> (grammar.grammar_name :> string))
+    (D.file_grammar descriptor (path_of path))
+
+(* @verifies packs#give-file-grammars@r1
+   The two examples of the term file-grammar hold: a glob with a folder does
+   not match the last path segment, a glob with a leading ** does, and the
+   first grammar in order wins. A last path segment that is not a valid
+   one-segment path, such as one that starts with a space or a tab, has no
+   file grammar. *)
+let file_grammar_examples () =
+  let d = descriptor_with [ ("a", [ "src/*.x" ]); ("b", [ "**/a.x" ]) ] in
+  Alcotest.(check (option string)) "src/a.x" (Some "b") (grammar_of d "src/a.x");
+  let d = descriptor_with [ ("a", [ "*" ]); ("b", [ "*.x" ]) ] in
+  Alcotest.(check (option string)) "a.x" (Some "a") (grammar_of d "a.x");
+  let d = descriptor_with [ ("b", [ "*.x" ]); ("a", [ "*" ]) ] in
+  Alcotest.(check (option string))
+    "a.x, reversed" (Some "b") (grammar_of d "a.x");
+  Alcotest.(check (option string))
+    "a.y, reversed" (Some "a") (grammar_of d "a.y");
+  let d = descriptor_with [ ("a", [ "*" ]) ] in
+  List.iter
+    (fun path ->
+      Alcotest.(check (option string))
+        (String.escaped path) None (grammar_of d path))
+    [ "a/ b"; "a/\tb"; "a/b/\tc" ];
+  Alcotest.(check (option string)) "a/b c" (Some "a") (grammar_of d "a/b c");
+  let d = descriptor_with [ ("x", [ "a*a" ]) ] in
+  Alcotest.(check (option string)) "a" None (grammar_of d "a");
+  Alcotest.(check (option string)) "aa" (Some "x") (grammar_of d "aa");
+  let d = descriptor_with [ ("x", []) ] in
+  Alcotest.(check (option string)) "no glob" None (grammar_of d "a.x")
+
+let typescript_example () =
+  let bytes =
+    "sinter-spec = \"1.0\"\n\
+     name = \"typescript\"\n\
+     version = \"1.0.0\"\n\
+     license = \"Apache-2.0\"\n\
+     name-separator = \".\"\n\
+     foreign-tags = [\"param\", \"returns\", \"throws\", \"example\", \"see\", \
+     \"type\"]\n\n\
+     [comments]\n\
+     line = [\"//\"]\n\
+     block = [[\"/*\", \"*/\"], [\"/**\", \"*/\"]]\n\
+     inner = [\"*\"]\n\n\
+     [[grammar]]\n\
+     name = \"typescript\"\n\
+     sha256 = \
+     \"778025db5a8be0e70f8ccc3671e486dfeddd048c25d9e8a70c26de2e1bf6f97d\"\n\
+     license = \"MIT\"\n\
+     names = [\"*.ts\", \"*.mts\", \"*.cts\"]\n\n\
+     [[grammar]]\n\
+     name = \"tsx\"\n\
+     sha256 = \
+     \"79e5da75ea62855a0cd67177685f0164eac87d5f630b3cbe1e0a099751ad30f8\"\n\
+     license = \"MIT\"\n\
+     names = [\"*.tsx\"]\n"
+  in
+  match D.read bytes with
+  | None -> Alcotest.fail "the example descriptor is not valid"
+  | Some d ->
+      Alcotest.(check (list string))
+        "foreign tag words"
+        [ "@param"; "@returns"; "@throws"; "@example"; "@see"; "@type" ]
+        (D.foreign_tag_words d);
+      Alcotest.(check (list (pair string string)))
+        "block pairs"
+        [ ("/*", "*/"); ("/**", "*/") ]
+        (D.block_pairs d);
+      Alcotest.(check (option string))
+        "a.tsx" (Some "tsx") (grammar_of d "src/a.tsx");
+      Alcotest.(check (option string))
+        "a.mts" (Some "typescript") (grammar_of d "a.mts");
+      Alcotest.(check (option string)) "a.js" None (grammar_of d "a.js");
+      Alcotest.(check bool)
+        "find_grammar of an undeclared name" true
+        (Option.is_none
+           (D.find_grammar d (Option.get (Grammar_name.of_string "javascript"))))
 
 let tests =
-  Vectors.tests "packs.descriptor" vector_groups
+  S.tests "packs.descriptor" vector_groups
   @ [
-      Vectors.covers "packs.descriptor" descriptor_set vector_groups;
+      S.covers "packs.descriptor" descriptor_set vector_groups;
       descriptors_follow_the_rules;
       valid_share;
       file_grammars_follow_the_globs;
       Alcotest.test_case "many grammars need no deep stack" `Quick
         many_grammars_need_no_deep_stack;
-      Alcotest.test_case "a deep match table needs no deep stack" `Quick
-        deep_match_tables_need_no_deep_stack;
+      Alcotest.test_case "deep values need no deep stack" `Quick
+        deep_values_need_no_deep_stack;
       names_follow_the_productions;
+      names_compare_in_code_point_order;
+      find_grammar_finds_the_declared_grammar;
+      Alcotest.test_case "the examples of file-grammar hold" `Quick
+        file_grammar_examples;
+      Alcotest.test_case "the TypeScript example descriptor reads" `Quick
+        typescript_example;
     ]

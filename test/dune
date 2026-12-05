@@ -12,7 +12,6 @@
   changes_model
   code_gen
   code_reference
-  descriptor_reference
   documents_reference
   gen_diff_vectors
   items_json
@@ -21,15 +20,9 @@
   test_code_tag_texts
   test_commit_graphs
   test_documents
-  test_dylink
-  test_ecma_pattern
   test_git_model
-  test_grammars
   test_markdown_tag_texts
   test_origins
-  test_pack_descriptor
-  test_packs
-  test_parse_tree
   test_tag_inputs
   test_tree_inputs
   test_tree_items
@@ -66,6 +59,10 @@
   sinter_findings
   sinter_xml
   sinter_wasm_engine
+  sinter_ecma_pattern
+  sinter_pack_descriptor
+  sinter_grammars
+  sinter_packs
   digestif.c
   git_fixture
   sinter_bench
@@ -74,6 +71,7 @@
   qcheck-alcotest
   wasm
   yojson
+  threads.posix
   unix))
 
 (executable
@@ -95,6 +93,10 @@
   sinter_hashes
   sinter_ontology
   sinter_object_store
+  sinter_ecma_pattern
+  sinter_pack_descriptor
+  sinter_grammars
+  sinter_packs
   digestif.c
   unix
   yojson))
