@@ -1,0 +1,12 @@
+; SPDX-License-Identifier: Apache-2.0
+; Copyright 2026 The Sinter Authors
+
+(library
+ (name sinter_ontology)
+ (public_name sinter.ontology)
+ (libraries sinter_text sinter_identifiers sinter_json sinter_hashes)
+ (private_modules rules codec)
+ (instrumentation
+  (backend bisect_ppx))
+ (instrumentation
+  (backend mutaml)))

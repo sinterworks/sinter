@@ -6,24 +6,100 @@
 (test
  (name test_sinter)
  (modes exe)
+ (modules
+  :standard
+  \
+  changes_model
+  code_gen
+  code_reference
+  documents_reference
+  gen_diff_vectors
+  items_json
+  items_reference
+  test_branch_names
+  test_code_tag_texts
+  test_commit_graphs
+  test_documents
+  test_git_model
+  test_markdown_tag_texts
+  test_origins
+  test_tag_inputs
+  test_tree_inputs
+  test_tree_items
+  test_wildmatch
+  tree_gen)
  (deps
   %{exe:../bin/main.exe}
   %{exe:../bench/generate.exe}
   %{exe:../bench/run.exe}
   (glob_files_rec fixtures/*)
+  %{workspace_root}/lib/markdown/tree-sitter-markdown.wasm
   (glob_files ../spec/*.md)
+  (glob_files ../docs/designs/*.test-vectors.jsonl)
+  (glob_files_rec ../lib/dune)
+  (glob_files_rec ../lib/*.{ml,c,h})
   (source_tree cases)
   (env_var SINTER_PROMOTE))
  (libraries
   sinter_core
   sinter_bridge
+  sinter_text
+  sinter_paths
+  sinter_file_read
+  sinter_identifiers
+  sinter_markdown_limits
+  sinter_inline_citations
+  sinter_hashes
+  sinter_json
+  sinter_ontology
+  sinter_object_store
+  sinter_toml
+  sinter_data_forms_toml
+  sinter_test_vectors
+  sinter_findings
+  sinter_xml
+  sinter_wasm_engine
+  sinter_ecma_pattern
+  sinter_pack_descriptor
+  sinter_grammars
+  sinter_packs
+  digestif.c
   git_fixture
   sinter_bench
   alcotest
   qcheck-core
   qcheck-alcotest
+  wasm
   yojson
+  threads.posix
   unix))
+
+(executable
+ (name gen_diff_vectors)
+ (modules gen_diff_vectors)
+ (libraries
+  sinter_text
+  sinter_paths
+  sinter_file_read
+  sinter_identifiers
+  sinter_markdown_limits
+  sinter_inline_citations
+  sinter_json
+  sinter_xml
+  sinter_toml
+  sinter_data_forms_toml
+  sinter_test_vectors
+  sinter_findings
+  sinter_hashes
+  sinter_ontology
+  sinter_object_store
+  sinter_ecma_pattern
+  sinter_pack_descriptor
+  sinter_grammars
+  sinter_packs
+  digestif.c
+  unix
+  yojson))
 
 (subdir
  cases/scan-prints-the-facts-of-the-repository/tree

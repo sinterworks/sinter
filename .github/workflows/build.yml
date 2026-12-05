@@ -40,6 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          submodules: true
           fetch-depth: 0
       - name: Name the runner image
         id: image
@@ -79,7 +80,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cache/sinter-bridge-build
-          key: cargo-bridge-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('bridge/Cargo.lock', 'bridge/Cargo.toml', 'bridge/rust-toolchain.toml', 'lib/bridge/build.sh', 'lib/cargo-build.sh', '.github/workflows/build.yml') }}
+          key: cargo-bridge-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('bridge/Cargo.lock', 'bridge/Cargo.toml', 'bridge/rust-toolchain.toml', 'wasm_engine/Cargo.lock', 'wasm_engine/Cargo.toml', 'wasm_engine/rust-toolchain.toml', 'lib/bridge/build.sh', 'lib/wasm_engine/build.sh', 'lib/cargo-build.sh', '.github/workflows/build.yml') }}
           restore-keys: ${{ env.SAVE_CACHES != 'true' && format('cargo-bridge-{0}-{1}-{2}-', steps.image.outputs.os, runner.arch, env.RUST_TOOLCHAIN) || '' }}
       - name: Turn off git background maintenance
         if: steps.opam.outputs.cache-hit != 'true'
@@ -97,6 +98,8 @@ jobs:
           key: ${{ steps.compiler.outputs.cache-primary-key }}
       - name: Install dependencies
         if: steps.opam.outputs.cache-hit != 'true'
+        env:
+          DUNE_ROOT: .
         run: opam install . --deps-only --with-test --with-dev-setup --locked
       - name: Save the opam switch
         if: env.SAVE_CACHES == 'true' && steps.opam.outputs.cache-hit != 'true'
@@ -110,7 +113,7 @@ jobs:
           echo "$prefix/bin" >>"$GITHUB_PATH"
           echo "OPAM_SWITCH_PREFIX=$prefix" >>"$GITHUB_ENV"
           echo "CAML_LD_LIBRARY_PATH=$prefix/lib/stublibs:$prefix/lib/ocaml/stublibs" >>"$GITHUB_ENV"
-      - name: Check that the bridge build directory follows crate content
+      - name: Check that the crate build directories follow crate content
         run: |
           set -eu
           first=$(mktemp -d)/bridge
@@ -131,6 +134,32 @@ jobs:
           changed=$(sh lib/bridge/build.sh --target-dir "$second")
           echo "changed:     $changed"
           test "$one" != "$changed"
+          first=$(mktemp -d)/wasm_engine
+          second=$(mktemp -d)/wasm_engine
+          cp -R wasm_engine "$first"
+          cp -R wasm_engine "$second"
+          one=$(sh lib/wasm_engine/build.sh --target-dir "$first")
+          two=$(sh lib/wasm_engine/build.sh --target-dir "$second")
+          echo "same first:  $one"
+          echo "same second: $two"
+          test "$one" = "$two"
+          mkdir -p "$second/target"
+          printf 'ignored\n' >"$second/target/marker"
+          with_target=$(sh lib/wasm_engine/build.sh --target-dir "$second")
+          echo "with target: $with_target"
+          test "$one" = "$with_target"
+          printf '\n// change\n' >>"$second/src/lib.rs"
+          changed=$(sh lib/wasm_engine/build.sh --target-dir "$second")
+          echo "changed:     $changed"
+          test "$one" != "$changed"
+      - name: Install clang, which builds the core of the grammars
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang
+      - name: Install LLVM's clang, which builds the core of the grammars
+        if: runner.os == 'macOS'
+        run: |
+          brew install llvm
+          echo "SINTER_WASM_CC=$(brew --prefix llvm)/bin/clang" >>"$GITHUB_ENV"
       - name: Build
         id: build
         run: dune build
@@ -147,6 +176,15 @@ jobs:
         run: git diff --exit-code -- sinter.opam
       - name: Test
         run: dune test
+      - name: Test the file reads as root
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.os == 'ubuntu-latest' }}
+        working-directory: _build/default/test
+        run: |
+          list=$(./test_sinter.exe list)
+          if printf '%s\n' "$list" | grep '^file read ' >/dev/null; then
+            mkdir -p "$RUNNER_TEMP/file-reads-as-root"
+            sudo ./test_sinter.exe test '^file read$' -o "$RUNNER_TEMP/file-reads-as-root"
+          fi
       - name: Check Sinter with Sinter
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.os == 'ubuntu-latest' }}
         run: |
@@ -181,6 +219,8 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - name: Name the runner image
         id: image
         run: |
@@ -208,6 +248,8 @@ jobs:
           cache: false
       - name: Install dependencies
         if: steps.opam.outputs.cache-hit != 'true'
+        env:
+          DUNE_ROOT: .
         run: opam install . --deps-only --with-test --with-dev-setup --locked
       - name: Put the switch on the path
         run: |
@@ -258,7 +300,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             bridge/target
-          key: cargo-crate-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('bridge/Cargo.lock', 'bridge/Cargo.toml', 'bridge/rust-toolchain.toml', '.github/workflows/build.yml') }}
+            wasm_engine/target
+          key: cargo-crate-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('bridge/Cargo.lock', 'bridge/Cargo.toml', 'bridge/rust-toolchain.toml', 'wasm_engine/Cargo.lock', 'wasm_engine/Cargo.toml', 'wasm_engine/rust-toolchain.toml', '.github/workflows/build.yml') }}
           restore-keys: ${{ env.SAVE_CACHES != 'true' && format('cargo-crate-{0}-{1}-{2}-', steps.image.outputs.os, runner.arch, env.RUST_TOOLCHAIN) || '' }}
       - name: Check that the crate is formatted
         run: cargo fmt --check --manifest-path bridge/Cargo.toml
@@ -280,6 +323,27 @@ jobs:
         run: >
           cargo rustc --release --manifest-path bridge/Cargo.toml
           -- --print native-static-libs
+      - name: Check that the engine crate is formatted
+        run: cargo fmt --check --manifest-path wasm_engine/Cargo.toml
+      - name: Check the engine crate with clippy
+        run: >
+          cargo clippy --release --manifest-path wasm_engine/Cargo.toml
+          --all-targets -- -D warnings
+      - name: Run the engine crate's tests
+        run: cargo test --release --manifest-path wasm_engine/Cargo.toml
+      - name: Check that the engine crate refuses panic = "abort"
+        run: |
+          set -u
+          mkdir -p wasm_engine/target
+          if RUSTFLAGS="-C panic=abort" cargo check --release --manifest-path wasm_engine/Cargo.toml --target-dir wasm_engine/target/abort-check 2>wasm_engine/target/abort.log; then
+            echo "the crate built with panic = \"abort\", and it must not"
+            exit 1
+          fi
+          grep -q 'the engine needs unwinding panics' wasm_engine/target/abort.log || { cat wasm_engine/target/abort.log; exit 1; }
+      - name: Report the libraries that a static link of the engine needs
+        run: >
+          cargo rustc --release --manifest-path wasm_engine/Cargo.toml
+          -- --print native-static-libs
       - name: Save the cargo state of the crate checks
         if: env.SAVE_CACHES == 'true' && steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -288,6 +352,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             bridge/target
+            wasm_engine/target
           key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   coverage:
@@ -300,6 +365,8 @@ jobs:
       COVERAGE_MINIMUM: "94"
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - name: Name the runner image
         id: image
         run: |
@@ -321,6 +388,7 @@ jobs:
         with:
           cache: false
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt, clippy
       - name: Restore the cargo state of the bridge
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -328,7 +396,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cache/sinter-bridge-build
-          key: cargo-bridge-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('bridge/Cargo.lock', 'bridge/Cargo.toml', 'bridge/rust-toolchain.toml', 'lib/bridge/build.sh', 'lib/cargo-build.sh', '.github/workflows/build.yml') }}
+          key: cargo-bridge-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('bridge/Cargo.lock', 'bridge/Cargo.toml', 'bridge/rust-toolchain.toml', 'wasm_engine/Cargo.lock', 'wasm_engine/Cargo.toml', 'wasm_engine/rust-toolchain.toml', 'lib/bridge/build.sh', 'lib/wasm_engine/build.sh', 'lib/cargo-build.sh', '.github/workflows/build.yml') }}
           restore-keys: cargo-bridge-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-
       - name: Turn off git background maintenance
         if: steps.opam.outputs.cache-hit != 'true'
@@ -340,6 +408,8 @@ jobs:
           cache: false
       - name: Install the dependencies
         if: steps.opam.outputs.cache-hit != 'true'
+        env:
+          DUNE_ROOT: .
         run: opam install . --deps-only --with-test --locked
       - name: Install the pinned bisect_ppx
         if: steps.opam.outputs.cache-hit != 'true'
@@ -360,6 +430,9 @@ jobs:
           echo "$prefix/bin" >>"$GITHUB_PATH"
           echo "OPAM_SWITCH_PREFIX=$prefix" >>"$GITHUB_ENV"
           echo "CAML_LD_LIBRARY_PATH=$prefix/lib/stublibs:$prefix/lib/ocaml/stublibs" >>"$GITHUB_ENV"
+      - name: Install clang, which builds the core of the grammars
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang
       - name: Run the tests with the code instrumented
         env:
           QCHECK_SEED: "1"
@@ -405,6 +478,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          submodules: true
           fetch-depth: 0
       # @cites mutation-job-scope
       - name: Decide what this run measures
@@ -434,7 +508,9 @@ jobs:
             sinter.opam.locked sinter.opam dune-project \
             .github/workflows/build.yml \
             bridge/Cargo.lock bridge/Cargo.toml bridge/rust-toolchain.toml \
+            wasm_engine/Cargo.lock wasm_engine/Cargo.toml wasm_engine/rust-toolchain.toml \
             lib/markdown/tree-sitter-markdown.wasm \
+            .gitmodules third_party \
             test/run-mutants.sh test/mutant-shares.sh \
             test/run-mutant-share.sh test/join-mutant-reports.sh \
             test/mutant-groups.sh test/mutant-count.sh \
@@ -481,6 +557,8 @@ jobs:
           cache: false
       - name: Install the dependencies
         if: steps.scope.outputs.mode != 'none' && steps.opam.outputs.cache-hit != 'true'
+        env:
+          DUNE_ROOT: .
         run: opam install . --deps-only --with-test --locked
       - name: Install the pinned mutaml
         if: steps.scope.outputs.mode != 'none' && steps.opam.outputs.cache-hit != 'true'
@@ -502,6 +580,9 @@ jobs:
           echo "$prefix/bin" >>"$GITHUB_PATH"
           echo "OPAM_SWITCH_PREFIX=$prefix" >>"$GITHUB_ENV"
           echo "CAML_LD_LIBRARY_PATH=$prefix/lib/stublibs:$prefix/lib/ocaml/stublibs" >>"$GITHUB_ENV"
+      - name: Install clang, which builds the core of the grammars
+        if: steps.scope.outputs.mode != 'none' && runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang
       - name: Make the mutants
         if: steps.scope.outputs.mode != 'none'
         env:
@@ -548,6 +629,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          submodules: true
           fetch-depth: 0
       - name: Name the runner image
         id: image
@@ -570,6 +652,7 @@ jobs:
         with:
           cache: false
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt, clippy
       - name: Restore the cargo state of the bridge
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -577,7 +660,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cache/sinter-bridge-build
-          key: cargo-bridge-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('bridge/Cargo.lock', 'bridge/Cargo.toml', 'bridge/rust-toolchain.toml', 'lib/bridge/build.sh', 'lib/cargo-build.sh', '.github/workflows/build.yml') }}
+          key: cargo-bridge-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('bridge/Cargo.lock', 'bridge/Cargo.toml', 'bridge/rust-toolchain.toml', 'wasm_engine/Cargo.lock', 'wasm_engine/Cargo.toml', 'wasm_engine/rust-toolchain.toml', 'lib/bridge/build.sh', 'lib/wasm_engine/build.sh', 'lib/cargo-build.sh', '.github/workflows/build.yml') }}
           restore-keys: cargo-bridge-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-
       - name: Turn off git background maintenance
         if: steps.opam.outputs.cache-hit != 'true'
@@ -589,6 +672,8 @@ jobs:
           cache: false
       - name: Install the dependencies
         if: steps.opam.outputs.cache-hit != 'true'
+        env:
+          DUNE_ROOT: .
         run: opam install . --deps-only --with-test --locked
       - name: Install the pinned mutaml
         if: steps.opam.outputs.cache-hit != 'true'
@@ -603,6 +688,9 @@ jobs:
           echo "$prefix/bin" >>"$GITHUB_PATH"
           echo "OPAM_SWITCH_PREFIX=$prefix" >>"$GITHUB_ENV"
           echo "CAML_LD_LIBRARY_PATH=$prefix/lib/stublibs:$prefix/lib/ocaml/stublibs" >>"$GITHUB_ENV"
+      - name: Install clang, which builds the core of the grammars
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang
       - name: Build the tests with the code instrumented
         env:
           MUTAML_MUT_RATE: "100"
@@ -740,6 +828,8 @@ jobs:
           cache: false
       - name: Install the dependencies
         if: steps.scope.outputs.mode != 'none' && steps.opam.outputs.cache-hit != 'true'
+        env:
+          DUNE_ROOT: .
         run: opam install . --deps-only --with-test --locked
       - name: Install the pinned mutaml
         if: steps.scope.outputs.mode != 'none' && steps.opam.outputs.cache-hit != 'true'
@@ -851,6 +941,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          submodules: true
           fetch-depth: 0
       - name: Decide whether this run measures
         id: scope
@@ -863,11 +954,13 @@ jobs:
           fi
           base=$(git merge-base "origin/$GITHUB_BASE_REF" HEAD)
           changed=$(git diff --name-only "$base" -- \
-            lib bin bridge bench \
+            lib bin bridge wasm_engine bench \
             sinter.opam.locked sinter.opam dune-project \
             .github/workflows/build.yml \
             bridge/Cargo.lock bridge/Cargo.toml bridge/rust-toolchain.toml \
+            wasm_engine/Cargo.lock wasm_engine/Cargo.toml wasm_engine/rust-toolchain.toml \
             lib/markdown/tree-sitter-markdown.wasm \
+            .gitmodules third_party \
             test/run-mutants.sh | wc -l)
           if [ "$changed" -eq 0 ]; then
             echo "measure=false" >>"$GITHUB_OUTPUT"
@@ -900,6 +993,7 @@ jobs:
         with:
           cache: false
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt, clippy
       - name: Restore the cargo state of the bridge
         if: steps.scope.outputs.measure == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -908,7 +1002,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cache/sinter-bridge-build
-          key: cargo-bridge-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('bridge/Cargo.lock', 'bridge/Cargo.toml', 'bridge/rust-toolchain.toml', 'lib/bridge/build.sh', 'lib/cargo-build.sh', '.github/workflows/build.yml') }}
+          key: cargo-bridge-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('bridge/Cargo.lock', 'bridge/Cargo.toml', 'bridge/rust-toolchain.toml', 'wasm_engine/Cargo.lock', 'wasm_engine/Cargo.toml', 'wasm_engine/rust-toolchain.toml', 'lib/bridge/build.sh', 'lib/wasm_engine/build.sh', 'lib/cargo-build.sh', '.github/workflows/build.yml') }}
           restore-keys: cargo-bridge-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-
       - name: Turn off git background maintenance
         if: steps.scope.outputs.measure == 'true' && steps.opam.outputs.cache-hit != 'true'
@@ -920,6 +1014,8 @@ jobs:
           cache: false
       - name: Install dependencies
         if: steps.scope.outputs.measure == 'true' && steps.opam.outputs.cache-hit != 'true'
+        env:
+          DUNE_ROOT: .
         run: opam install . --deps-only --with-test --with-dev-setup --locked
       - name: Put the switch on the path
         if: steps.scope.outputs.measure == 'true'
@@ -945,6 +1041,9 @@ jobs:
           if [ "$paranoid" -gt 2 ]; then
             sudo sysctl -w kernel.perf_event_paranoid=2
           fi
+      - name: Install clang, which builds the core of the grammars
+        if: steps.scope.outputs.measure == 'true' && runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang
       - name: Build
         if: steps.scope.outputs.measure == 'true'
         run: dune build bin/main.exe bench/run.exe bench/generate.exe
