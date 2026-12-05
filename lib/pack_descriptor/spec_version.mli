@@ -1,7 +1,7 @@
 (* SPDX-License-Identifier: Apache-2.0 *)
 (* Copyright 2026 The Sinter Authors *)
 
-(** Spec versions, as the specification [descriptor] of the design [packs=v1]
+(** Spec versions, as the specification [descriptor] of the design [packs@r1]
     defines them.
 
     A spec version is a text that matches the production [spec-version]: two

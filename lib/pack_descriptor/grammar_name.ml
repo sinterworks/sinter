@@ -3,9 +3,9 @@
 
 type t = string
 
-(* @satisfies packs#read-descriptor=v1
-   A grammar name is a lower-case letter, then lower-case letters, digits, and
-   [_]. *)
+(* @satisfies packs#read-descriptor@r1
+   A grammar name starts with a lower-case ASCII letter and holds only
+   lower-case ASCII letters, ASCII digits, and [_]. *)
 let of_string text =
   if
     text <> ""
@@ -13,3 +13,6 @@ let of_string text =
     && String.for_all (fun c -> Forms.lower c || Forms.digit c || c = '_') text
   then Some text
   else None
+
+let equal = String.equal
+let compare = String.compare

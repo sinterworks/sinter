@@ -3,10 +3,9 @@
 
 type t = string
 
-(* @satisfies packs#read-descriptor=v1
-   A pack name is a lower-case letter, then groups of lower-case letters and
-   digits that one [-] joins: a [-] at the end, two [-] side by side, or any
-   other character fails. *)
+(* @satisfies packs#read-descriptor@r1
+   A pack name starts with a lower-case ASCII letter and holds groups of
+   lower-case ASCII letters and ASCII digits joined by a single [-]. *)
 let of_string text =
   match String.split_on_char '-' text with
   | first :: rest
@@ -19,3 +18,6 @@ let of_string text =
               (first :: rest) ->
       Some text
   | _ -> None
+
+let equal = String.equal
+let compare = String.compare

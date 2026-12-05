@@ -3,6 +3,6 @@
 
 type t = string
 
-(* @satisfies packs#read-descriptor=v1
-   A spec version is exactly two decimal numerals joined by [.]. *)
+(* @satisfies packs#read-descriptor@r1
+   A spec version holds exactly two decimal numerals joined by [.]. *)
 let of_string text = if Forms.decimal_numerals 2 text then Some text else None

@@ -1,7 +1,7 @@
 (* SPDX-License-Identifier: Apache-2.0 *)
 (* Copyright 2026 The Sinter Authors *)
 
-(** Release numbers, as the specification [descriptor] of the design [packs=v1]
+(** Release numbers, as the specification [descriptor] of the design [packs@r1]
     defines them.
 
     A release number is a text that matches the production [release-number]:

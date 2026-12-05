@@ -7,23 +7,6 @@ module Hash = Sinter_hashes.Hash
 module Glob = Sinter_paths.Glob
 module Path = Sinter_paths.Path
 
-type setting_value =
-  | String of string
-  | Boolean of bool
-  | Strings of string list
-
-type runner_setting = { setting_name : string; default : setting_value }
-
-type runner_source =
-  | Adapter of { hash : Hash.t; license : string }
-  | Match of Toml.table
-
-type runner = {
-  runner_name : Pack_name.t;
-  source : runner_source;
-  settings : runner_setting list;
-}
-
 type grammar = {
   grammar_name : Grammar_name.t;
   hash : Hash.t;
@@ -42,10 +25,7 @@ type t = {
   block_pairs : (string * string) list;
   inner_sigils : string list;
   grammars : grammar list;
-  runners : runner list;
 }
-
-type error = Not_a_toml_document | Breaks_a_rule
 
 let ( let* ) = Option.bind
 
@@ -75,9 +55,9 @@ let optional table key ~absent f =
 
 let checked check text = if check text then Some text else None
 
-(* @satisfies packs#read-descriptor=v1
-   A foreign tag word is written without its [@], as one or more ASCII
-   letters, ASCII digits, and [-]. *)
+(* @satisfies packs#read-descriptor@r1
+   Each entry of [foreign-tags] holds one or more ASCII letters, ASCII digits,
+   or [-], and produces a foreign tag word prefixed with [@]. *)
 let foreign_tag text =
   if
     text <> ""
@@ -96,17 +76,16 @@ let block_pair value =
       Some (opening, closing)
   | _ -> None
 
-(* @satisfies packs#read-descriptor=v1
-   Each name of the array [names] must be a valid glob. *)
+(* @satisfies packs#read-descriptor@r1
+   Each string in [names] must decode as a valid glob. *)
 let glob text =
   Option.bind
     (Result.to_option (Text.decode text))
     (fun text -> Result.to_option (Glob.of_text text))
 
-(* @satisfies packs#{read-descriptor=v1, give-descriptor-values=v1}
-   A table of [grammar] holds exactly [name], [sha256], [license], and
-   [names], of their forms, and gives them as the name, the hash, the license,
-   and the globs, in order. *)
+(* @satisfies packs#read-descriptor@r1
+   Each table of [grammar] holds only [name], [sha256], [license], and [names]
+   meeting their rules, returning them in order. *)
 let grammar value =
   let* entries = table value in
   if not (only [ "name"; "sha256"; "license"; "names" ] entries) then None
@@ -124,8 +103,8 @@ let grammar value =
     let* globs = all glob names in
     Some { grammar_name; hash; license; globs }
 
-(* @satisfies packs#read-descriptor=v1
-   No two grammars of a descriptor have the same name. *)
+(* @satisfies packs#read-descriptor@r1
+   No two grammar tables in a descriptor hold the same grammar name. *)
 let distinct_names grammars =
   let names =
     List.sort String.compare
@@ -137,56 +116,6 @@ let distinct_names grammars =
   in
   distinct names
 
-(* @satisfies packs#{read-descriptor=v1, give-descriptor-values=v1}
-   A default value is a TOML string, a TOML boolean, or a TOML array of TOML
-   strings, and gives the type of its runner setting. *)
-let setting (setting_name, value) =
-  let* default =
-    match value with
-    | Toml.String text -> Some (String text)
-    | Toml.Boolean flag -> Some (Boolean flag)
-    | Toml.Array _ ->
-        let* texts = strings value in
-        Some (Strings texts)
-    | _ -> None
-  in
-  Some { setting_name; default }
-
-(* @satisfies packs#{read-descriptor=v1, give-descriptor-values=v1, omit-absent-adapter-values=v1, omit-absent-match-tables=v1}
-   The table of a test runner holds exactly one of [adapter] and [match], and
-   can hold [settings]; an adapter gives only its hash and its license, and
-   only [match] gives a match table. *)
-let runner (name, value) =
-  let* runner_name = Pack_name.of_string name in
-  let* entries = table value in
-  if not (only [ "adapter"; "match"; "settings" ] entries) then None
-  else
-    let* source =
-      match
-        (List.assoc_opt "adapter" entries, List.assoc_opt "match" entries)
-      with
-      | Some adapter, None ->
-          let* adapter = table adapter in
-          if not (only [ "sha256"; "license" ] adapter) then None
-          else
-            let* hash = required adapter "sha256" in
-            let* hash = string hash in
-            let* hash = Hash.validate hash in
-            let* license = required adapter "license" in
-            let* license = string license in
-            Some (Adapter { hash; license })
-      | None, Some table_of_match ->
-          let* table_of_match = table table_of_match in
-          Some (Match table_of_match)
-      | _ -> None
-    in
-    let* settings =
-      optional entries "settings" ~absent:[] (fun value ->
-          let* pairs = table value in
-          all setting pairs)
-    in
-    Some { runner_name; source; settings }
-
 let root_keys =
   [
     "sinter-spec";
@@ -197,13 +126,12 @@ let root_keys =
     "foreign-tags";
     "comments";
     "grammar";
-    "runner";
   ]
 
-(* @satisfies packs#{read-descriptor=v1, give-descriptor-values=v1}
-   The root table holds the required keys and no key that the descriptor does
-   not define, each of its form, and gives the texts of its strings and the
-   lists of its arrays in their order. *)
+(* @satisfies packs#read-descriptor@r1
+   The descriptor reader validates the root table keys, comment sigils,
+   foreign tag words, and non-empty distinct grammar list, returning [None]
+   without values on any rule violation. *)
 let descriptor root =
   if not (only root_keys root) then None
   else
@@ -246,11 +174,6 @@ let descriptor root =
         (fun grammars -> grammars <> [] && distinct_names grammars)
         grammars
     in
-    let* runners =
-      optional root "runner" ~absent:[] (fun value ->
-          let* pairs = table value in
-          all runner pairs)
-    in
     Some
       {
         spec_version;
@@ -263,19 +186,16 @@ let descriptor root =
         block_pairs;
         inner_sigils;
         grammars;
-        runners;
       }
 
-(* @satisfies packs#read-descriptor=v1
-   A byte sequence that is not a TOML document is not a valid descriptor, and
-   a TOML document is one only when its root table meets every rule. *)
+(* @satisfies packs#read-descriptor@r1
+   A byte sequence that is not a TOML document returns [None], and a valid TOML
+   document returns [Some descriptor] only when its root table satisfies every
+   schema rule. *)
 let read bytes =
   match Toml.read bytes with
-  | Toml.Valid document -> (
-      match descriptor document.root_table with
-      | Some descriptor -> Ok descriptor
-      | None -> Error Breaks_a_rule)
-  | Toml.Invalid | Toml.No_result -> Error Not_a_toml_document
+  | Toml.Valid document -> descriptor document.root_table
+  | Toml.Invalid | Toml.No_result -> None
 
 let spec_version descriptor = descriptor.spec_version
 let name descriptor = descriptor.name
@@ -287,18 +207,22 @@ let line_sigils descriptor = descriptor.line_sigils
 let block_pairs descriptor = descriptor.block_pairs
 let inner_sigils descriptor = descriptor.inner_sigils
 let grammars descriptor = descriptor.grammars
-let runners descriptor = descriptor.runners
 
-(* @satisfies packs#{give-file-grammars=v1, omit-file-grammars=v1}
-   The file grammar is the first grammar, in order, with a glob that the last
-   file name fits as a valid path of one file name; with no such glob there is
-   no grammar. *)
+let find_grammar descriptor name =
+  List.find_opt
+    (fun grammar -> Grammar_name.equal grammar.grammar_name name)
+    descriptor.grammars
+
+(* @satisfies packs#give-file-grammars@r1
+   File-grammar lookup matches each grammar's globs in order against the last
+   path segment taken as a one-segment valid path and returns [None] when no
+   grammar matches. *)
 let file_grammar descriptor path =
-  let last = List.nth_opt (List.rev (Path.file_names path)) 0 in
+  let last = List.nth_opt (List.rev (Path.segments path)) 0 in
   Option.bind
     (Option.bind last (fun last -> Result.to_option (Path.of_text last)))
     (fun last ->
       List.find_opt
         (fun grammar ->
-          List.exists (fun glob -> Glob.fits glob last) grammar.globs)
+          List.exists (fun glob -> Glob.matches glob last) grammar.globs)
         descriptor.grammars)

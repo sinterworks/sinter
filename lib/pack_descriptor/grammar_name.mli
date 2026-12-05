@@ -1,7 +1,7 @@
 (* SPDX-License-Identifier: Apache-2.0 *)
 (* Copyright 2026 The Sinter Authors *)
 
-(** Grammar names, as the specification [descriptor] of the design [packs=v1]
+(** Grammar names, as the specification [descriptor] of the design [packs@r1]
     defines them.
 
     A grammar name is a text that matches the production [grammar-name]: a
@@ -15,3 +15,10 @@ type t = private string
 val of_string : string -> t option
 (** [of_string text] is [Some text] when [text] is a grammar name, and [None]
     when it is not. *)
+
+val equal : t -> t -> bool
+(** [equal a b] is [true] when [a] and [b] hold the same text, and [false]
+    otherwise. *)
+
+val compare : t -> t -> int
+(** [compare a b] compares [a] and [b] in code point order. *)

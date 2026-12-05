@@ -3,6 +3,6 @@
 
 type t = string
 
-(* @satisfies packs#read-descriptor=v1
-   A release number is exactly three decimal numerals joined by [.]. *)
+(* @satisfies packs#read-descriptor@r1
+   A release number holds exactly three decimal numerals joined by [.]. *)
 let of_string text = if Forms.decimal_numerals 3 text then Some text else None
