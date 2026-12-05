@@ -264,7 +264,7 @@ these five elements for `g`:
    **need** that each need name represents. Each need name is a
    `group-name`. A **need** is an environment condition under which a
    conforming program of `T` operates and that a program that checks
-   vectors can be unable to establish; a condition on what a conforming
+   vectors does not always establish; a condition on what a conforming
    program returns is not a need. Within scope `T`, a need name
    represents the same need in every group schema of `T`. When `Q` names
    no needs for `g`, group `g` has no need names.
