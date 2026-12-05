@@ -1,0 +1,20 @@
+; SPDX-License-Identifier: Apache-2.0
+; Copyright 2026 The Sinter Authors
+
+(library
+ (name sinter_dataflow)
+ (public_name sinter.dataflow)
+ (libraries
+  sinter_text
+  sinter_paths
+  sinter_identifiers
+  sinter_json
+  sinter_ontology
+  sinter_findings
+  sinter_file_read
+  sinter_object_store)
+ (private_modules name_word json_build confinement)
+ (instrumentation
+  (backend bisect_ppx))
+ (instrumentation
+  (backend mutaml)))
