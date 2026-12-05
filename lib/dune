@@ -9,7 +9,6 @@
  commit_graphs
  ecma_pattern
  file_readers
- findings
  git_model
  grammars
  markdown_tag_texts

@@ -6,19 +6,27 @@ open Sinter_text
 type t = Text.t
 type error = Empty | Blank_start | Blank_end | Line_feed of { place : int }
 
-let blank c = Uchar.to_int c = 0x20 || Uchar.to_int c = 0x09
+let is_blank c = c = ' ' || c = '\t'
 
 let of_text text =
-  let rec check place =
-    match Text.get text place with
-    | Some c when Uchar.to_int c = 0x0A -> Error (Line_feed { place })
-    | Some _ -> check (place + 1)
-    | None -> Ok text
-  in
-  match (Text.get text 1, Text.get text (Text.length text)) with
-  | Some first, _ when blank first -> Error Blank_start
-  | _, Some last when blank last -> Error Blank_end
-  | Some _, Some _ -> check 1
-  | _ -> Error Empty
+  let bytes = Text.encode text in
+  let n = String.length bytes in
+  if n = 0 then Error Empty
+  else if is_blank bytes.[0] then Error Blank_start
+  else if is_blank bytes.[n - 1] then Error Blank_end
+  else
+    let rec check i place =
+      if i = n then Ok text
+      else
+        let b = Char.code bytes.[i] in
+        if b = 0x0A then Error (Line_feed { place = place + 1 })
+        else
+          let next_place = if b land 0xC0 <> 0x80 then place + 1 else place in
+          check (i + 1) next_place
+    in
+    check 0 0
 
+let of_path path = Sinter_paths.Path.to_text path
 let to_text subject = subject
+let equal = Text.equal
+let compare = Text.compare

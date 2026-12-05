@@ -6,18 +6,22 @@ open Sinter_text
 type t = Text.t
 type error = Empty | Line_break of { place : int }
 
-let line_feed = Uchar.of_int 0x0A
-let carriage_return = Uchar.of_int 0x0D
-
 let of_text text =
-  let rec check place =
-    match Text.get text place with
-    | Some c when Uchar.equal c line_feed || Uchar.equal c carriage_return ->
-        Error (Line_break { place })
-    | Some _ -> check (place + 1)
-    | None -> Ok text
-  in
-  if Text.length text = 0 then Error Empty else check 1
+  let bytes = Text.encode text in
+  let n = String.length bytes in
+  if n = 0 then Error Empty
+  else
+    let rec check i place =
+      if i = n then Ok text
+      else
+        let b = Char.code bytes.[i] in
+        if b = 0x0A || b = 0x0D then Error (Line_break { place = place + 1 })
+        else
+          let next_place = if b land 0xC0 <> 0x80 then place + 1 else place in
+          check (i + 1) next_place
+    in
+    check 0 0
 
 let to_text message = message
 let equal = Text.equal
+let compare = Text.compare

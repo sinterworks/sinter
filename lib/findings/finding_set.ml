@@ -2,7 +2,6 @@
 (* Copyright 2026 The Sinter Authors *)
 
 open Sinter_text
-open Sinter_tree
 module Ids = Map.Make (String)
 
 type t = { by_id : Finding_parts.t list Ids.t; order : Finding_parts.t list }
@@ -13,12 +12,13 @@ let key id = Text.encode (Finding_id.to_text id)
 
 let find set tree id =
   List.find_opt
-    (fun finding -> Option.equal Tree.equal (Finding_parts.tree finding) tree)
+    (fun finding ->
+      Option.equal Slot_name.equal (Finding_parts.tree finding) tree)
     (Option.value ~default:[] (Ids.find_opt (key id) set.by_id))
 
-(* @satisfies findings#give-consistent-findings=v1
-   A new finding that is the same finding as one of the set, of one scope with
-   it, joins only when each of its parts is the same. *)
+(* @satisfies findings#give-consistent-findings@r1
+   Accepts a duplicate finding of the same identity and tree scope only when
+   every finding part equals the stored finding; rejects any disagreement. *)
 let add finding set =
   let id = Finding_parts.id finding in
   match find set (Finding_parts.tree finding) id with

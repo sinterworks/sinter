@@ -1,92 +1,86 @@
 (* SPDX-License-Identifier: Apache-2.0 *)
 (* Copyright 2026 The Sinter Authors *)
 
-(** Findings and their parts, as the design [findings=v1] defines them.
+(** Findings and their parts, as the design [findings@r1] defines them.
 
-    A finding reports one condition at one part of a repository. Its parts are
-    its tree, its finding class, its subject, its message, its spot, its mark,
-    its related messages, its fix, and whether it is ackable. A finding of no
-    tree has no spot and no fix. The spot of a finding is in its tree, its mark
-    is a mark of its spot, and its fix is a fix in its tree. The related
-    messages of a finding are a set: they have no order, and no two of them are
-    the same. A finding is ackable when an acknowledgment of it by a person can
-    have effect. *)
-
-open Sinter_tree
-open Sinter_spots
+    A finding reports one condition in a repository. Its parts are its tree
+    slot, its finding class, its subject, its message, its location, its mark,
+    its related messages, and whether it is ackable. A finding of no tree has no
+    location, and a finding has a mark only when it has a location with a span
+    that the mark marks. Related messages form a finite unordered set stored in
+    canonical JSON code point order without duplicates. *)
 
 type t
 (** A finding with all its parts. *)
 
 type error =
-  | Spot_outside_tree
-      (** the finding has a spot, and it has no tree, or its spot is in a tree
-          that is not equal to its tree as {!Tree.equal} decides *)
-  | Mark_of_other_spot
-      (** the finding has a mark, and it has no spot, or its mark is not a mark
-          of a spot equal to its spot as {!Spot.equal} decides *)
-  | Fix_outside_tree
-      (** the finding has a fix, and it has no tree, or its fix is in a tree
-          that is not equal to its tree *)
+  | Location_without_tree  (** the finding has a location, and it has no tree *)
+  | Mark_of_other_location
+      (** the finding has a mark, and it has no location, or its mark does not
+          mark a location equal to its location as {!Location.equal} decides *)
 
 val make :
-  tree:Tree.t option ->
+  tree:Slot_name.t option ->
   class_slug:Class_slug.t ->
   subject:Subject.t ->
   message:Message.t ->
-  spot:Spot.t option ->
+  location:Location.t option ->
   mark:Mark.t option ->
   related:Related_message.t list ->
-  fix:Finding_fix.t option ->
   ackable:bool ->
   (t, error) result
-(** [make ~tree ~class_slug ~subject ~message ~spot ~mark ~related ~fix
-     ~ackable] is [Ok finding] when these parts are the parts of a finding, and
-    [finding] then has these parts: [None] is no tree, no spot, no mark, or no
-    fix, and the related messages are the elements of [related], each once. It
-    is [Error] otherwise, with the first of these faults that holds:
-    [Spot_outside_tree], [Mark_of_other_spot], [Fix_outside_tree]. *)
+(** [make ~tree ~class_slug ~subject ~message ~location ~mark ~related ~ackable]
+    is [Ok finding] when these parts satisfy the finding-part invariants, and
+    [finding] then holds these parts, with [related] deduplicated and ordered by
+    {!Related_message.compare}. It is [Error] otherwise, with the first of these
+    faults that holds: [Location_without_tree], [Mark_of_other_location]. *)
 
-(* @satisfies findings#{give-finding-parts=v1, omit-absent-finding-parts=v1}
-   Each part comes only from the accessor of that part, which gives the part
-   that the finding has, and None for a tree, a spot, a mark, or a fix that it
-   does not have. *)
-val tree : t -> Tree.t option
-(** [tree finding] is the tree of [finding], or [None] for a finding of no tree.
-*)
+val tree : t -> Slot_name.t option
+(** [tree finding] is the tree slot name of [finding], or [None] for a finding
+    of no tree. *)
 
 val class_slug : t -> Class_slug.t
-(** [class_slug finding] is the slug that names the finding class of [finding].
-*)
+(** [class_slug finding] is the finding class name of [finding]. *)
 
 val subject : t -> Subject.t
 (** [subject finding] is the subject of [finding]. *)
 
 val id : t -> Finding_id.t
-(** [id finding] is the identity of [finding], from its slug and its subject. *)
+(** [id finding] is the identity of [finding], formed from its finding class
+    name and its subject. *)
 
 val message : t -> Message.t
 (** [message finding] is the message of [finding]. *)
 
-val spot : t -> Spot.t option
-(** [spot finding] is the spot of [finding], or [None] when it has no spot. *)
+val location : t -> Location.t option
+(** [location finding] is the location of [finding], or [None] when it has no
+    location. *)
 
 val mark : t -> Mark.t option
 (** [mark finding] is the mark of [finding], or [None] when it has no mark. *)
 
 val related : t -> Related_message.t list
-(** [related finding] is the related messages of [finding], each once, in the
-    order of their first elements in the list that {!make} took. *)
-
-val fix : t -> Finding_fix.t option
-(** [fix finding] is the fix of [finding], or [None] when it has no fix. *)
+(** [related finding] is the related messages of [finding], each once, ordered
+    by {!Sinter_json.compare_canonical} on their JSON encodings. *)
 
 val ackable : t -> bool
-(** [ackable finding] is [true] when, and only when, [finding] is ackable. *)
+(** [ackable finding] is [true] when [finding] is ackable, and [false]
+    otherwise. *)
 
 val equal : t -> t -> bool
-(** [equal a b] is [true] when, and only when, each part of [a] is the same as
-    that part of [b]: both have no tree or equal trees; the same slug and the
-    same subject; the same message; no spot or equal spots; no mark or equal
-    marks; the same set of related messages, in any order; no fix or equal
-    fixes; and the same answer for whether they are ackable. *)
+(** [equal a b] is [true] when every part of [a] equals the corresponding part
+    of [b] (comparing related messages as sets), and [false] otherwise. *)
+
+val to_json : t -> Sinter_json.t
+(** [to_json finding] encodes [finding] as a finding-record JSON object as
+    [dataflow#finding-record@r1] defines it, omitting absent optional members
+    and sorting [related] via {!Sinter_json.compare_canonical}. *)
+
+val decoder : t Sinter_json.Decode.decoder
+(** [decoder] decodes a finding-record JSON object as
+    [dataflow#finding-record@r1] defines it, rejecting extra members, missing
+    required members, unsatisfied tree/location/mark invariants, and unsorted or
+    duplicate [related] elements. *)
+
+val of_json : Sinter_json.t -> (t, Sinter_json.Decode.error) result
+(** [of_json value] runs {!decoder} on [value]. *)
