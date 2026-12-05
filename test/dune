@@ -58,6 +58,7 @@
   sinter_inline_citations
   sinter_hashes
   sinter_json
+  sinter_ontology
   sinter_toml
   sinter_data_forms_toml
   sinter_test_vectors

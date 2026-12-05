@@ -55,6 +55,7 @@ let () =
       ("slug form", Test_slug_form.tests);
       ("hashes", Test_hashes.tests);
       ("canonical json", Test_canonical_json.tests);
+      ("ontology", Test_ontology.tests);
       ("data forms toml", Test_data_forms_toml.tests);
       ("test vector sets", Test_test_vectors.tests);
       ("finding parts", Test_finding_parts.tests);
