@@ -52,7 +52,7 @@ let add_table holder text state =
   add holder text (implicit_node (Sub table));
   table
 
-(* @satisfies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @satisfies data-forms#read-toml@r1
    A key/value pair walks from its holding table: a missing part makes a table
    that the pair defines, and an undefined super-table becomes a table that the
    pair defines. The walk stops with an error at the table of an inline table,
@@ -74,7 +74,7 @@ let step_pair holder text =
   | Some { contents = Tables _; _ } -> Error Types.Dotted_key_into_named_table
   | Some { contents = Leaf _ | Elements _; _ } -> Error Types.Not_a_table
 
-(* @satisfies data-forms#read-toml=v1
+(* @satisfies data-forms#read-toml@r1
    The last part of the key of a key/value pair must lead to no value at the
    boundary right before the pair, as TOML 1.1.0 states that no key is defined
    twice. *)
@@ -91,14 +91,14 @@ let walk_pair holding first rest =
   in
   walk holding first rest
 
-(* @satisfies data-forms#{give-only-root-tables=v1, give-only-toml-spans=v1}
+(* @satisfies data-forms#{read-toml@r1, give-toml-spans@r1}
    A key/value pair adds its last TOML key to the table where its walk ends,
    with its value, and the value carries the key of the pair, so the location
    of the key is the location of the holding table and then the texts of the
    key. *)
 let fill slot key node = add slot.target slot.text { node with key = Some key }
 
-(* @satisfies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @satisfies data-forms#read-toml@r1
    A table header walks from the root table: a missing part makes an undefined
    super-table, and an array that table headers make leads to its last table.
    The walk stops with an error at the table of an inline table and at a value
@@ -119,9 +119,7 @@ let named state key =
   table.header_key <- Some key;
   table
 
-(* @satisfies data-forms#{
-       read-toml=v1, give-only-root-tables=v1, give-only-toml-spans=v1,
-   }
+(* @satisfies data-forms#{read-toml@r1, give-toml-spans@r1}
    A table header names an undefined super-table or a new table, and the named
    table carries the key of the header. The header stops with an error at a
    table or an array of tables that the document already defines, at a value
@@ -145,9 +143,7 @@ let name_table holder text key =
   | Some { contents = Tables _; _ } -> Error Types.Table_defined_twice
   | Some { contents = Leaf _ | Elements _; _ } -> Error Types.Not_a_table
 
-(* @satisfies data-forms#{
-       read-toml=v1, give-only-root-tables=v1, give-only-toml-spans=v1,
-   }
+(* @satisfies data-forms#{read-toml@r1, give-toml-spans@r1}
    A table header with double brackets adds a new table to the end of an array
    that table headers make, or makes such an array, and the new table carries
    the key of the header. At every other value, the header stops with an

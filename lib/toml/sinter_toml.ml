@@ -14,7 +14,7 @@ let first_invalid_byte bytes =
   in
   check 0
 
-(* @satisfies data-forms#read-toml=v1
+(* @satisfies data-forms#read-toml@r1
    A byte sequence that is not valid UTF-8 is not a TOML document, by the
    first condition of the schema toml-document. The reader replaces no byte. *)
 let read ?max_depth ?max_key_parts bytes =

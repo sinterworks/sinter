@@ -32,28 +32,22 @@ type outcome = Valid of document | Invalid | No_result
 
 let sorted pairs = List.sort (fun (a, _) (b, _) -> String.compare a b) pairs
 
-let boundaries bytes =
-  let counts = Array.make (String.length bytes + 1) 0 in
-  String.iteri
-    (fun index byte ->
-      let continuation = Char.code byte land 0xC0 = 0x80 in
-      counts.(index + 1) <- (counts.(index) + if continuation then 0 else 1))
-    bytes;
-  counts
-
-(* @satisfies data-forms#give-only-toml-spans=v1
-   Each span of the reader, a pair of byte offsets, becomes the run between
-   the boundaries of the characters that the offsets stand at, and its start
-   and end are the positions that Text and notation gives for that run. *)
-let position_span lines counts (span : Sinter_toml.span) =
+(* @satisfies data-forms#give-toml-spans@r1
+   Each span of the reader, a pair of byte offsets, becomes the slice between
+   the character boundaries at those offsets, and its start and end are the
+   positions that text#span gives for that slice. *)
+let position_span lines indexed (span : Sinter_toml.span) =
   match
-    Sinter_text.Lines.span lines
-      { from = counts.(span.start); until = counts.(span.stop) }
+    ( Sinter_text.Text.Indexed.boundary_of_byte indexed span.start,
+      Sinter_text.Text.Indexed.boundary_of_byte indexed span.stop )
   with
-  | Ok (start, end_) -> Some { start; end_ }
-  | Error (Not_a_run | Not_a_span) -> None
+  | Some from, Some to_ -> (
+      match Sinter_text.Lines.span lines { from; to_ } with
+      | Ok (start, end_) -> Some { start; end_ }
+      | Error (Not_a_slice | Not_a_span) -> None)
+  | Some _, None | None, _ -> None
 
-(* @satisfies data-forms#give-only-toml-spans=v1
+(* @satisfies data-forms#give-toml-spans@r1
    Each item gives its location, the steps from the root table, with the span
    of its TOML value, the span of the key that leads to it, and the span of
    each TOML key of that key with its index. *)
@@ -85,6 +79,10 @@ type visit = Done of value | Open of frame
 
 let table_value pairs = Table (sorted pairs)
 
+(* @satisfies data-forms#read-toml@r1
+   Each TOML value of the reader becomes the value of the same kind with the
+   same data, and each array and table keeps its elements and pairs, so the
+   root table equals the root table of the document. *)
 let visit name rev_location (item : Sinter_toml.item) =
   let open_frame build todo =
     Open { name; rev_location; build; todo; rev_done = [] }
@@ -143,9 +141,11 @@ let document convert (root : Sinter_toml.table) =
   in
   run [ root_frame ]
 
-(* @satisfies data-forms#read-toml=v1
+(* @satisfies data-forms#{read-toml@r1, give-toml-spans@r1}
    A limit of the reader gives no result, never "invalid", so the result
-   "invalid" comes only for a byte sequence that is not a TOML document. *)
+   "invalid" comes only for a byte sequence that is not a TOML document; only
+   the result "valid" carries spans, so no span comes for a byte sequence that
+   is not a TOML document. *)
 let read ?max_depth ?max_key_parts bytes =
   match Sinter_toml.read ?max_depth ?max_key_parts bytes with
   | Error (Invalid _) -> Invalid
@@ -154,5 +154,6 @@ let read ?max_depth ?max_key_parts bytes =
       match Sinter_text.Text.decode bytes with
       | Error (Invalid_utf_8 _) -> Invalid
       | Ok text ->
-          let lines = Sinter_text.Lines.of_text text in
-          Valid (document (position_span lines (boundaries bytes)) root))
+          let lines = Sinter_text.Lines.of_text text
+          and indexed = Sinter_text.Text.Indexed.of_text text in
+          Valid (document (position_span lines indexed) root))

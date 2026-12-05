@@ -2,7 +2,7 @@
 (* Copyright 2026 The Sinter Authors *)
 
 (** The TOML documents of the specification [toml] of the design
-    [data-forms=v1]: for a byte sequence, the result "valid" with the root table
+    [data-forms@r1]: for a byte sequence, the result "valid" with the root table
     and the spans of the keys and the values, or the result "invalid". *)
 
 (** A TOML value of the design. *)
@@ -53,9 +53,9 @@ type span = {
   start : Sinter_text.Lines.position;
   end_ : Sinter_text.Lines.position;
 }
-(** The start and the end of a span of the text of the byte sequence, as Text
-    and notation gives them: lines, line numbers, and columns of characters, in
-    which a byte order mark has no position and adds no column. *)
+(** The start and the end of a span of the text of the byte sequence, as the
+    design [text@r1] gives them: lines, line numbers, and columns of characters,
+    in which a byte order mark has no position and adds no column. *)
 
 type document = { root_table : table; spans : (subject * location * span) list }
 (** What a conforming program gives with the result "valid": the root table, and
@@ -85,4 +85,6 @@ val read : ?max_depth:int -> ?max_key_parts:int -> string -> outcome
     [No_result].
 
     The function never raises an exception, and its stack space does not grow
-    with the depth of nesting of [bytes]. *)
+    with the depth of nesting of [bytes]. The words of memory that it allocates
+    grow linearly with the length of [bytes], except that the sort of the pairs
+    of a table of [n] pairs grows with [n log n]. *)

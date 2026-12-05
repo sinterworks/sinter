@@ -34,7 +34,7 @@ let is_digit c = c >= '0' && c <= '9'
 let is_hex_digit c =
   is_digit c || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
 
-(* @satisfies data-forms#read-toml=v1
+(* @satisfies data-forms#read-toml@r1
    A bare key holds only the letters A to Z and a to z, the digits, `-`, and
    `_`, by the rule unquoted-key of TOML 1.1.0. *)
 let is_bare_key_byte c =
@@ -44,7 +44,7 @@ let is_bare_key_byte c =
 
 let starts_simple_key c = is_bare_key_byte c || c = '"' || c = '\''
 
-(* @satisfies data-forms#read-toml=v1
+(* @satisfies data-forms#read-toml@r1
    A comment and a string hold no control character other than the tab, and
    no U+007F, by the rule non-eol of TOML 1.1.0; each byte from 0x80 is part of
    a character of valid UTF-8, which these rules allow. *)
@@ -63,7 +63,7 @@ let skip_comment reader =
     done
   end
 
-(* @satisfies data-forms#read-toml=v1
+(* @satisfies data-forms#read-toml@r1
    A newline is a line feed, or a carriage return right before a line feed;
    a carriage return is allowed nowhere else outside a string. *)
 let newline_length reader =
@@ -99,7 +99,7 @@ let hex_value reader count =
   in
   sum count 0
 
-(* @satisfies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @satisfies data-forms#read-toml@r1
    An escape sequence resolves to its character. In a string and in a quoted
    key, an escape sequence whose digits write a surrogate or a number above
    0x10FFFF makes the byte sequence invalid, as the third condition of the
@@ -133,7 +133,7 @@ let escape reader buffer =
   | 'U' -> add_code_point 8
   | _ -> syntax reader
 
-(* @satisfies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @satisfies data-forms#read-toml@r1
    A basic string runs to its next quotation mark that no backslash escapes,
    holds no newline, and gives its characters with its escape sequences
    resolved. *)
@@ -155,7 +155,7 @@ let basic_string reader =
   run ();
   Buffer.contents buffer
 
-(* @satisfies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @satisfies data-forms#read-toml@r1
    A literal string runs to its next apostrophe, holds no newline, and gives its
    characters as they are. *)
 let literal_string reader =
@@ -177,7 +177,7 @@ let quote_run reader quote =
   in
   count reader.pos
 
-(* @satisfies data-forms#give-only-root-tables=v1
+(* @satisfies data-forms#read-toml@r1
    In a multi-line basic string, a backslash that is the last character on its
    line apart from tabs and spaces drops with the tabs, spaces, and newlines
    after it up to the next other character. *)
@@ -206,7 +206,7 @@ let multi_line_backslash reader buffer =
     escape reader buffer
   end
 
-(* @satisfies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @satisfies data-forms#read-toml@r1
    A multi-line string drops the newline right after its opening delimiter,
    keeps each other newline as the document writes it, a line feed or a
    carriage return and a line feed, and ends at the first run of three to five
@@ -284,7 +284,7 @@ let check_key_parts reader count =
       else syntax reader
   | Some _ | None -> ()
 
-(* @satisfies data-forms#give-only-toml-spans=v1
+(* @satisfies data-forms#give-toml-spans@r1
    The span of a key runs from the first byte of its first TOML key to the
    last byte of its last one, with the spaces and dots between them, and each
    TOML key has its own span with its quotes. *)
@@ -315,7 +315,7 @@ let key reader =
       };
   }
 
-(* @satisfies data-forms#read-toml=v1
+(* @satisfies data-forms#read-toml@r1
    A run of digits starts with a digit, and each `_` stands between two
    digits. *)
 let digits_with_underscores reader is_radix_digit buffer =
@@ -341,11 +341,11 @@ let radix_integer reader start base is_radix_digit =
   | Some value -> Types.Integer value
   | None -> fail Types.Integer_out_of_range start
 
-(* @satisfies data-forms#read-toml=v1
+(* @satisfies data-forms#read-toml@r1
    An integer of TOML 1.1.0 outside -2^63 to 2^63 - 1 makes the byte sequence
    invalid, because TOML 1.1.0 requires an error for an integer that the
    reader cannot hold losslessly.
-   @satisfies data-forms#give-only-root-tables=v1
+   @satisfies data-forms#read-toml@r1
    A float of TOML 1.1.0 gives the binary64 value that rounding to nearest,
    with ties to even, gives, and an infinity when the rounding gives one, by
    the rule toml-float-value. *)
@@ -390,7 +390,7 @@ let number reader =
         | Some value -> Types.Integer value
         | None -> fail Types.Integer_out_of_range start)
 
-(* @satisfies data-forms#give-only-root-tables=v1
+(* @satisfies data-forms#read-toml@r1
    The floats inf and +inf give positive infinity and -inf negative infinity;
    nan, +nan, and -nan give a NaN, as TOML 1.1.0 gives the special float
    values. *)
@@ -416,7 +416,7 @@ let four_digits reader =
   let high = two_digits reader in
   (high * 100) + two_digits reader
 
-(* @satisfies data-forms#give-only-root-tables=v1
+(* @satisfies data-forms#read-toml@r1
    The fraction of a second keeps its first nine digits, by the rule
    toml-second-fraction. *)
 let nanoseconds reader =
@@ -436,7 +436,7 @@ let nanoseconds reader =
   in
   run 0 0
 
-(* @satisfies data-forms#give-only-root-tables=v1
+(* @satisfies data-forms#read-toml@r1
    A time that omits its seconds has the second 0 and the fraction 0, as
    TOML 1.1.0 gives such a time. A time with no `.` after its second has the
    fraction 0. *)
@@ -458,7 +458,7 @@ let partial_time reader : Types.time =
   end
   else { hour; minute; second = 0; nanosecond = 0 }
 
-(* @satisfies data-forms#give-only-root-tables=v1
+(* @satisfies data-forms#read-toml@r1
    The offset -00:00 gives the unknown local offset, Z and z give the offset 0,
    and each other offset gives its signed number of minutes, by the rule
    toml-offset. *)
@@ -485,7 +485,7 @@ let starts_time reader index =
   && is_digit (byte_at reader (index + 1))
   && byte_at reader (index + 2) = ':'
 
-(* @satisfies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @satisfies data-forms#read-toml@r1
    A date-time matches the rules local-time, local-date, local-date-time, and
    offset-date-time of TOML 1.1.0, with `T`, `t`, or a space before the time;
    a space with no time after it ends a local date. *)
@@ -575,16 +575,14 @@ let walk_failure (key : key) = function
   | Ok slot -> slot
   | Error error -> fail error key.key.whole.start
 
-(* @satisfies data-forms#read-toml=v1
+(* @satisfies data-forms#read-toml@r1
    Between a key and its value, only spaces and tabs stand around `=`, so a
    newline there makes the text not match the rule keyval of TOML 1.1.0. *)
 let key_value_separator reader =
   expect reader "=";
   skip_whitespace reader
 
-(* @satisfies data-forms#{
-       read-toml=v1, give-only-root-tables=v1, give-only-toml-spans=v1,
-   }
+(* @satisfies data-forms#{read-toml@r1, give-toml-spans@r1}
    Arrays and inline tables match the rules array and inline-table of
    TOML 1.1.0, with comments and newlines only where those rules allow them;
    each array holds its values in order; and each value of TOML 1.1.0 gets the
@@ -663,7 +661,7 @@ let key_value reader holding =
   key_value_separator reader;
   Tree.fill slot key.key (value reader)
 
-(* @satisfies data-forms#read-toml=v1
+(* @satisfies data-forms#read-toml@r1
    A table header is `[` or `[[`, spaces and tabs, a key, spaces and tabs, and
    `]` or `]]`, with no space inside the double brackets. *)
 let table_header reader root =
@@ -679,7 +677,7 @@ let table_header reader root =
   expect reader (if array then "]]" else "]");
   table
 
-(* @satisfies data-forms#read-toml=v1
+(* @satisfies data-forms#read-toml@r1
    After an expression, only spaces, tabs, a comment, and a newline or the end
    of the text may follow. *)
 let end_of_line reader =
@@ -691,7 +689,7 @@ let end_of_line reader =
     advance reader length
   end
 
-(* @satisfies data-forms#read-toml=v1
+(* @satisfies data-forms#read-toml@r1
    When the byte sequence starts with the bytes 0xEF, 0xBB, 0xBF, TOML 1.1.0
    reads the body of its text, after the byte order mark, by the rule
    toml-byte-order-mark. *)

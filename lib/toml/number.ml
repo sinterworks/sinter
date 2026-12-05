@@ -7,7 +7,7 @@ let digit_value c =
   | 'a' .. 'f' -> Char.code c - 87
   | _ -> Char.code c - 55
 
-(* @satisfies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @satisfies data-forms#read-toml@r1
    A decimal integer of TOML 1.1.0 gives the whole number that it writes, and
    no value below -2^63 or above 2^63 - 1; the sum runs below zero, so that
    -2^63 itself fits. *)
@@ -29,7 +29,7 @@ let decimal_integer ~negative digits =
   | Some total when total = Int64.min_int -> None
   | Some total -> Some (Int64.neg total)
 
-(* @satisfies data-forms#{read-toml=v1, give-only-root-tables=v1}
+(* @satisfies data-forms#read-toml@r1
    A hexadecimal, octal, or binary integer of TOML 1.1.0 gives the whole
    number that it writes, and no value above 2^63 - 1, where a conversion that
    wraps would give a negative one. *)
@@ -72,7 +72,7 @@ let last_nonzero digits =
   in
   find (String.length digits - 1)
 
-(* @satisfies data-forms#give-only-root-tables=v1
+(* @satisfies data-forms#read-toml@r1
    The magnitude is the binary64 value nearest to the number, ties to even,
    by the rule toml-float-value: the significant digits go to the correctly
    rounded conversion of the C library, cut to 801 digits whose last is a
@@ -99,7 +99,7 @@ let magnitude ~digits ~fraction_length ~exponent =
       ^ sticky ^ "e"
       ^ string_of_int (scale + count - kept - String.length sticky))
 
-(* @satisfies data-forms#give-only-root-tables=v1
+(* @satisfies data-forms#read-toml@r1
    The sign bit of the float is 1 when, and only when, the float of TOML 1.1.0
    starts with a minus sign, so -0.0 and -1e-400 give negative zero. *)
 let float ~negative ~digits ~fraction_length ~exponent =

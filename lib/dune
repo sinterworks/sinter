@@ -7,7 +7,6 @@
  branch_names
  code_tag_texts
  commit_graphs
- data_forms_toml
  ecma_pattern
  file_readers
  findings
