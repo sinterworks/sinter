@@ -2386,6 +2386,281 @@ let generate_data_forms ~count state =
   in
   List.filteri (fun index _ -> index < count) (fixed @ others)
 
+let findings_class_word state =
+  let first_char = Char.chr (Char.code 'a' + Random.State.int state 26) in
+  let alnum () =
+    let k = Random.State.int state 36 in
+    if k < 26 then Char.chr (Char.code 'a' + k)
+    else Char.chr (Char.code '0' + (k - 26))
+  in
+  let buffer = Buffer.create 16 in
+  Buffer.add_char buffer first_char;
+  for _ = 1 to Random.State.int state 4 do
+    Buffer.add_char buffer (alnum ())
+  done;
+  for _ = 1 to Random.State.int state 3 do
+    Buffer.add_char buffer '-';
+    for _ = 1 to 1 + Random.State.int state 4 do
+      Buffer.add_char buffer (alnum ())
+    done
+  done;
+  Buffer.contents buffer
+
+let findings_class state =
+  let open Sinter_findings in
+  let rec generate () =
+    let raw =
+      if Random.State.int state 3 = 0 then
+        let ns = findings_class_word state in
+        let word = findings_class_word state in
+        ns ^ "/" ^ word
+      else findings_class_word state
+    in
+    match Text.decode raw with
+    | Ok text -> (
+        match Class_slug.of_text text with
+        | Some slug -> slug
+        | None -> generate ())
+    | Error _ -> generate ()
+  in
+  generate ()
+
+let findings_edge_chars =
+  [|
+    "a";
+    "b";
+    "0";
+    ":";
+    "#";
+    "@";
+    "%";
+    "/";
+    " ";
+    "\t";
+    "\r";
+    "\x00";
+    "\xc3\xa9";
+    "\xe2\x80\xa8";
+    "\xee\x80\x80";
+    "\xf0\x9f\x98\x80";
+  |]
+
+let findings_edge_non_wsp =
+  [|
+    "a";
+    "z";
+    "0";
+    ":";
+    "#";
+    "@";
+    "%";
+    "\r";
+    "\x00";
+    "\xc3\xa9";
+    "\xee\x80\x80";
+    "\xf0\x9f\x98\x80";
+  |]
+
+let findings_subject state =
+  let open Sinter_findings in
+  let raw =
+    match Random.State.int state 5 with
+    | 0 -> (
+        let parts =
+          List.init
+            (1 + Random.State.int state 3)
+            (fun _ ->
+              pick state
+                [|
+                  "docs";
+                  "a.md";
+                  "100%.md";
+                  "a b";
+                  "c\td.md";
+                  "é.txt";
+                  "billing#due-date";
+                |])
+        in
+        let joined = String.concat "/" parts in
+        match Text.decode joined with
+        | Ok text -> (
+            match Sinter_paths.Path.of_text text with
+            | Ok path -> Subject.of_path path
+            | Error _ -> invalid_arg "findings_subject")
+        | Error _ -> invalid_arg "findings_subject")
+    | 1 -> (
+        let inner_cls = Class_slug.to_text (findings_class state) in
+        let text =
+          match Text.decode ("finding:" ^ Text.encode inner_cls ^ ":x:y") with
+          | Ok t -> t
+          | Error _ -> invalid_arg "findings_subject"
+        in
+        match Subject.of_text text with
+        | Ok subj -> subj
+        | Error _ -> invalid_arg "findings_subject")
+    | _ -> (
+        let n = Random.State.int state 6 in
+        let s =
+          if n = 0 then pick state findings_edge_non_wsp
+          else
+            let mid =
+              String.concat ""
+                (List.init (n - 1) (fun _ -> pick state findings_edge_chars))
+            in
+            pick state findings_edge_non_wsp
+            ^ mid
+            ^ pick state findings_edge_non_wsp
+        in
+        match Text.decode s with
+        | Ok text -> (
+            match Subject.of_text text with
+            | Ok subj -> subj
+            | Error _ -> invalid_arg "findings_subject")
+        | Error _ -> invalid_arg "findings_subject")
+  in
+  raw
+
+let findings_finding_id_vector state =
+  let open Sinter_findings in
+  let cls = findings_class state in
+  let subj = findings_subject state in
+  let id = Finding_id.make cls subj in
+  `Assoc
+    [
+      ("form", `String "#finding-id-vector@r1");
+      ("group", `String "finding-ids");
+      ( "input",
+        `Assoc
+          [
+            ("class", `String (Text.encode (Class_slug.to_text cls)));
+            ("subject", `String (Text.encode (Subject.to_text subj)));
+          ] );
+      ( "values",
+        `Assoc [ ("finding-id", `String (Text.encode (Finding_id.to_text id))) ]
+      );
+    ]
+
+let findings_text_piece state =
+  pick state
+    [|
+      "a";
+      "bc";
+      "\n";
+      "\r\n";
+      "\r";
+      "\t";
+      " ";
+      "\xc3\xa9";
+      "\xe2\x80\xa8";
+      "\xee\x80\x80";
+      "\xf0\x9f\x98\x80";
+    |]
+
+let findings_text state =
+  let bom = if Random.State.int state 4 = 0 then "\xef\xbb\xbf" else "" in
+  let pieces =
+    List.init (Random.State.int state 8) (fun _ -> findings_text_piece state)
+  in
+  let raw = bom ^ String.concat "" pieces in
+  match Text.decode raw with
+  | Ok text -> text
+  | Error _ -> invalid_arg "findings_text"
+
+let findings_dummy_path =
+  match Text.decode "file.md" with
+  | Ok text -> (
+      match Sinter_paths.Path.of_text text with
+      | Ok path -> path
+      | Error _ -> invalid_arg "findings_dummy_path")
+  | Error _ -> invalid_arg "findings_dummy_path"
+
+let findings_valid_boundaries text =
+  let raw = Text.encode text in
+  let byte_len = String.length raw in
+  let chars = ref [] in
+  let i = ref 0 in
+  while !i < byte_len do
+    let dec = String.get_utf_8_uchar raw !i in
+    chars := Uchar.utf_decode_uchar dec :: !chars;
+    i := !i + Uchar.utf_decode_length dec
+  done;
+  let arr = Array.of_list (List.rev !chars) in
+  let n = Array.length arr in
+  let body_from = if n > 0 && Uchar.to_int arr.(0) = 0xFEFF then 1 else 0 in
+  let acc = ref [] in
+  for b = body_from to n do
+    let inside_crlf =
+      b > body_from && b < n
+      && Uchar.to_int arr.(b - 1) = 0x0D
+      && Uchar.to_int arr.(b) = 0x0A
+    in
+    if not inside_crlf then acc := b :: !acc
+  done;
+  Array.of_list (List.rev !acc)
+
+let findings_location_position_vector state =
+  let open Sinter_findings in
+  let text = findings_text state in
+  if Random.State.int state 6 = 0 then
+    let loc = Location.whole_file findings_dummy_path in
+    let values =
+      match Location.positions loc with
+      | None -> `Assoc []
+      | Some _ -> invalid_arg "findings_location_position_vector"
+    in
+    `Assoc
+      [
+        ("form", `String "#location-position-vector@r1");
+        ("group", `String "location-positions");
+        ("input", `Assoc [ ("text", `String (Text.encode text)) ]);
+        ("values", values);
+      ]
+  else
+    let lines = Lines.of_text text in
+    let boundaries = findings_valid_boundaries text in
+    let i = Random.State.int state (Array.length boundaries) in
+    let j = Random.State.int state (Array.length boundaries) in
+    let from = boundaries.(min i j) in
+    let to_ = boundaries.(max i j) in
+    match Location.of_slice findings_dummy_path lines { Text.from; to_ } with
+    | Error _ -> invalid_arg "findings_location_position_vector"
+    | Ok loc -> (
+        match (Location.start loc, Location.after loc) with
+        | Some start, Some after ->
+            `Assoc
+              [
+                ("form", `String "#location-position-vector@r1");
+                ("group", `String "location-positions");
+                ( "input",
+                  `Assoc
+                    [
+                      ("span", `Assoc [ ("from", `Int from); ("to", `Int to_) ]);
+                      ("text", `String (Text.encode text));
+                    ] );
+                ( "values",
+                  `Assoc
+                    [
+                      ( "after",
+                        `Assoc
+                          [
+                            ("column", `Int after.column);
+                            ("line", `Int after.line);
+                          ] );
+                      ( "start",
+                        `Assoc
+                          [
+                            ("column", `Int start.column);
+                            ("line", `Int start.line);
+                          ] );
+                    ] );
+              ]
+        | _ -> invalid_arg "findings_location_position_vector")
+
+let generate_findings ~count state =
+  List.init count (fun index ->
+      if index mod 2 = 0 then findings_location_position_vector state
+      else findings_finding_id_vector state)
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
@@ -2393,6 +2668,7 @@ let designs : design list =
     { name = "files"; generate = generate_files };
     { name = "identifiers"; generate = generate_identifiers };
     { name = "data-forms"; generate = generate_data_forms };
+    { name = "findings"; generate = generate_findings };
   ]
 
 let usage =

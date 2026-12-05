@@ -14,7 +14,6 @@
   code_reference
   descriptor_reference
   documents_reference
-  findings_model
   gen_diff_vectors
   items_json
   items_reference
@@ -24,7 +23,6 @@
   test_documents
   test_dylink
   test_ecma_pattern
-  test_finding_parts
   test_git_model
   test_grammars
   test_markdown_tag_texts
@@ -63,6 +61,7 @@
   sinter_toml
   sinter_data_forms_toml
   sinter_test_vectors
+  sinter_findings
   sinter_xml
   sinter_wasm_engine
   digestif.c
@@ -90,6 +89,7 @@
   sinter_toml
   sinter_data_forms_toml
   sinter_test_vectors
+  sinter_findings
   sinter_hashes
   digestif.c
   unix
