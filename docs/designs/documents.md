@@ -41,7 +41,7 @@ of RFC 7405.
     conformance#input@r1,
     files#{path@r1, path-set@r1, path-set-membership@r1},
     ontology#{parameter@r1, tree@r1},
-    packs#{file-grammar@r1, pack@r1, valid-pack@r1},
+    packs#{file-grammar@r1, grammar-name@r1, pack@r1, valid-pack@r1},
     text#{text@r1, valid-utf-8@r1},
 }
 
@@ -54,9 +54,9 @@ binding is valid and every `pack` in the binding is a `valid-pack`.
 Otherwise, the binding is invalid.
 
 For a `tree` and a valid binding of `file-readers`, the **matched
-grammars** of a `pack` in that tree are the `file-grammar` names
-matched by the valid `path`s of `valid-utf-8` files of that tree whose
-valid path does not start with `.sinter/` and whose first matching
+grammars** of a `pack` in that tree are the `grammar-name`s of the
+`file-grammar`s of the valid `path`s of `valid-utf-8` files of that tree
+whose valid path does not start with `.sinter/` and whose first matching
 `path-set` (`path-set-membership`) in the binding pairs with that pack.
 A valid binding of `file-readers` is **valid for a tree** when each
 `pack` in the binding is a `valid-pack` for its matched grammars in
@@ -464,8 +464,8 @@ A markdown file has no `test`. An unreadable (`unreadable-file`)
 `read-file` has no `test`.
 
 For a readable code file, each `test-node` of the `file-parse` of its
-text with its pack defines one `test` of the file in the
-`parse-tree-order` of those test nodes, and the file has no other test:
+text with its pack defines one `test` of the file, and the file has no
+other test:
 
 - its **kind** is the kind of that `test-node` (test case or test
   suite);
@@ -700,6 +700,7 @@ paragraph takes (`markdown-section`), in order:
 
 @term tag-text@r1
 @cites {
+    ontology#tree@r1,
     packs#comment-node@r1,
     text#{character@r1, text@r1, slice@r1},
     #{
@@ -709,9 +710,9 @@ paragraph takes (`markdown-section`), in order:
     },
 }
 
-Under a binding of `file-readers` that is valid for that tree, a
-readable file (`read-file`, `unreadable-file`) has these **tag texts**,
-and no other tag text:
+For a `tree` and a binding of `file-readers` that is valid for that
+tree, a readable file (`read-file`, `unreadable-file`) of the tree has
+these **tag texts**, and no other tag text:
 
 - For a markdown file: one tag text for each first paragraph of a
   `markdown-section` and one tag text for each first paragraph of a
@@ -904,9 +905,8 @@ For a `tree`, a binding of `file-readers` that is valid for that tree,
 and a valid binding of `external-namespaces`, the **inputs of the tree**
 are the line inputs and link inputs evaluated by a conforming program of
 Identifiers (`give-line-results`, `give-link-results`) under that
-binding of
-`external-namespaces` across every readable file (`read-file`,
-`unreadable-file`) of the tree:
+binding of `external-namespaces` across every readable file
+(`read-file`, `unreadable-file`) of the tree:
 
 - each line of each `tag-text` of a readable file that is not a
   `continuation-line` of a preceding `citation`, paired with its
@@ -1230,10 +1230,10 @@ of `C`.
     #{file-readers@r1, read-file@r1},
 }
 
-Given a `tree` and a valid binding of `file-readers`, when a conforming
-program returns the read files of that tree, the program must return
-each `read-file` of the tree once, paired with its reader, and no other
-file.
+Given a `tree` and a binding of `file-readers` that is valid for that
+tree, when a conforming program returns the read files of that tree, the
+program must return each `read-file` of the tree once, paired with its
+reader, and no other file.
 
 ### Returning file findings
 
@@ -1252,8 +1252,7 @@ tree, when a conforming program returns the findings of that tree of one
 of the finding classes (`finding-class`) `parse-error`, `typo-tag`, or
 `ignored-tag`, the program must return once each `tree-finding` of that
 class that the tree has (`parse-error-finding`, `typo-tag-finding`,
-`ignored-tag-finding`), and no other finding of that
-class.
+`ignored-tag-finding`), and no other finding of that class.
 
 ## Declarations
 
@@ -1282,11 +1281,10 @@ For a `tree`, a binding of `file-readers` that is valid for that tree,
 and a valid binding of `external-namespaces`, each `accepted-input` that
 is a `declaration` and does not lie inside an `example-block` declares
 one **declared item** of the tree, and the tree has no other declared
-item. That accepted input
-is the **declaration** of that declared item. The **file** of that
-declared item is the `read-file` whose `tag-text` contains that
-declaration. The declaration word determines the item's kind
-(`declared-item`), and its revision `label` (when present) follows
+item. That accepted input is the **declaration** of that declared item.
+The **file** of that declared item is the `read-file` whose `tag-text`
+contains that declaration. The declaration word determines the item's
+kind (`declared-item`), and its revision `label` (when present) follows
 `revised-content`.
 
 #### Declaration scopes
@@ -1965,8 +1963,7 @@ This term is for a `tree`, a binding of `file-readers` that is valid for
 that tree, a valid binding of `external-namespaces` (`accepted-input`),
 and a target mapping *m* (`normalized-inline-text`). Normalized lines
 encode blocks and tag clusters with a leading **prefix** (`heading `,
-`paragraph: `,
-`code`, `html:`, `break`, `quote:`, `bullet list:`,
+`paragraph: `, `code`, `html:`, `break`, `quote:`, `bullet list:`,
 `ordered list from `, `item:`, `task: `, `tag: `, or `| `) after depth
 indentation.
 
@@ -2495,7 +2492,7 @@ accepted `inline-citation` with `home-container` *h* (or none):
     },
     text#code-point-order@r1,
     #{
-        file-readers@r1, read-file@r1, unreadable-file@r1,
+        file-readers@r1, read-file@r1,
         accepted-input@r1, example-block@r1, item-file@r1,
         home-container@r1, tree-containment@r1, hashed-line@r1,
         item-part@r1, normalized-inline-text@r1, normalized-line@r1,
@@ -3290,8 +3287,8 @@ valid UTF-8 ([vector-line](sinter:data-forms#vector-line@r1)):
     },
 }
 
-`code-vector` is a `group-schema` for group `code` on a tree that can
-contain code files under a binding of `file-readers` that is valid for
+`code-vector` is a `group-schema` for group `code` on a tree with or
+without code files under a binding of `file-readers` that is valid for
 that tree and a valid binding of `external-namespaces`. Each line is a
 `vector-line` in the `test-vector-set`, omits `result` and `needs`,
 follows `vector-meaning`, and uses the encodings and the shared `input`
@@ -3315,7 +3312,7 @@ can use `{"test": k}` (1-based index in `values.tests`).
 | `input.file-readers[].reader.foreign-tags` | array of strings | `foreign-tag-word` strings of the pack's descriptor, in order |
 | `input.file-readers[].reader.block` | array of 2-string arrays | `[opening-sigil, closing-sigil]` pairs of the pack's descriptor, in order |
 | `input.file-readers[].reader.parses` | object | maps each `valid-utf-8` read file matched by this pair (and no earlier pair) to its `file-parse` object: `{"result": parse-result}` plus `nodes[]` only when `result` is `"parsed"` |
-| `input.file-readers[].reader.parses.<path>.nodes[]` | array of objects | every `comment-node`, `definition-node`, `decoration-node`, and `test-node` in `parse-tree-order`, each having `slice` (`node-slice`) plus applicable kind members: `comment` (`"tagged"` or `"untagged"`), `definition` (`true`), `decoration` (`true`), `test` (name path), and optional `test-kind` (`"test case"` or `"test suite"`, allowed only when `test` is present and defaulting to `"test case"` when absent); a node that is both a definition node and a test node carries both `definition` and `test` |
+| `input.file-readers[].reader.parses.<path>.nodes[]` | array of objects | every `comment-node`, `definition-node`, `decoration-node`, and `test-node` in `parse-tree-order`, each having `slice` (`node-slice`) plus applicable kind members: `comment` (`"tagged"` or `"untagged"`), `definition` (`true`), `decoration` (`true`), `test` (name path), and optional `test-kind` (`"test case"` or `"test suite"`, present only when `test` is present; absent means `"test case"`); a node that is both a definition node and a test node carries both `definition` and `test` |
 | `values.tests[]` | array of objects | `file-test` entries sorted by `code-point-order` of `file`, then `parse-tree-order` of `test-node` |
 | `values.tests[].file` | string | valid `path` of the test's file |
 | `values.tests[].kind` | string | `"test case"` or `"test suite"` |
@@ -3335,10 +3332,10 @@ least one of `comment`, `definition`, `decoration`, or `test`; and
 test node whose `test-kind` is `"test case"`. The `test` name path of
 each test node is the last own name of each enclosing test suite, in
 `parse-tree-order`, followed by one more own name. The input stands for
-every binding of
-`file-readers` whose pairs have those path sets, `"markdown"` readers,
-and valid packs with those comment sigils and foreign tag words that
-produce those `file-parse` results on those files.
+every binding of `file-readers` whose pairs have those path sets,
+`"markdown"` readers, and valid packs with those comment sigils and
+foreign tag words that produce those `file-parse` results on those
+files.
 
 @example Sample lines testing
 [give-file-findings](sinter:#give-file-findings@r1) on unreadable code
