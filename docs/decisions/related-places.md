@@ -2,63 +2,54 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Mark the part of a tag at fault and the places that relate to a finding
-@decision related-places
+@decision related-places v2
 @cites json-handling
-A finding marks the part of its tag line that is at fault and carries the other places that explain it, each with a label, and the JSON form carries both as flat fields and one array of flat objects.
+@cites layered-designs
+A finding marks the part of its tag line that is at fault and carries the other places that explain it, each with a message, represented in JSON as nested `location`, `mark`, and `related` objects (`dataflow#finding-record`) and in SARIF as `location.annotations` and `relatedLocations`.
 
 ## Context
 
-A finding points at the whole tag line. When the revision of a
-citation is stale, the reader must find the revision on the line, and
-then find the declaration that the citation names. The fault is in
-one part of the line, and the explanation is often in another place:
-the first occurrence of a `duplicate`, the declaration that a
-`suspect` citation names, the successor of a `retired` item, the
-other members of a `cycle`. Tools that report well, such as rustc,
-show both. SARIF, the standard format for analysis results, and LSP,
-the protocol of editors, carry both. `spec/jsonl.md` section 2
-allowed no nested object, so the JSON form could not carry a place
-with a label.
+A finding points at a tag line, citation span, or file. When a pinned
+revision is suspect or a target is invalid, the fault sits in one part
+of the line and the explanation often sits elsewhere (such as the cited
+declaration or the first occurrence of a duplicate). Under
+`layered-designs`, `findings.md`, `dataflow.md`, and `interchange.md`
+represent finding parts uniformly with nested canonical JSON objects
+(`json-handling`).
 
 ## Decision
 
-- A finding can mark one part of its tag line: the tag word, the
-  target, or the revision; for an `@ack`, the class, the subject, or
-  the hash; for a `@scope` line, one glob. The mark has a label.
-  Sinter derives the mark from the tag line when it makes the finding,
-  and keeps no other span for it.
-- A finding carries zero or more related places. Each has a label and
-  a span in a file, or only a label when the place has no file, such
-  as a claim on another branch.
-- The place of a finding stays its whole tag line. The sort order, the
-  finding id, and the text form do not change. The related places
-  never enter the id. A related place under a historical path stays.
-- The JSON form gives the mark as `mcol` and `mecol`, the columns of
-  the part on the first line of the finding, and its label as `label`.
-  It gives the related places as `related`, an array of objects. Each
-  object holds `path`, `line`, `col`, `eline`, `ecol`, and `label`;
-  the five fields of the place are absent together for a place with no
-  file. The array is sorted by `(path, line, col, eline, ecol, label)`,
-  with the places that have no file last, by `label`. No two are
-  equal.
-- The work comes in stages. A finding of a class that has no mark yet
-  points at the whole tag line, as before.
+- A finding can mark one single-line sub-span on the start line of its
+  location, paired with a mark message (`findings#mark`).
+- A finding carries a finite set of zero or more related messages
+  (`findings#related-message`). Each related message holds a message
+  text, alone or paired with a tree and a location (including a
+  location in another tree, such as `"base"`).
+- The finding ID excludes the mark and related messages. A related
+  message under a historical path stays in the finding.
+- In JSON (`dataflow#finding-record` and `docs/designs/interchange.md`),
+  each finding carries nested `location`, `mark`, and `related`
+  structures (omitting `tree` in tree export, and keeping `tree` in
+  check streams).
+- In SARIF 2.1.0 (`docs/designs/interchange.md`), primary spans stay in
+  `physicalLocation.region`, marks map to `location.annotations`, and
+  related messages map to `relatedLocations` (writing
+  `physicalLocation` for checked-tree locations and `properties` for
+  other-tree locations).
 
 ## Alternatives considered
 
-- **Parallel flat arrays**, `related_path`, `related_line`,
-  `related_label`, and so on, of equal length. Not chosen: a reader
-  must zip the arrays, a place with no file needs a placeholder value
-  because no field can be null, and arrays of unequal length are an
-  easy defect.
-- **A separate record for each related place**, of kind `related`,
-  with the id of its finding. Not chosen: a reader must join the
-  records by id, and the related places sort apart from their finding.
+- **Parallel flat arrays (`related_path`, `related_line`,
+  `related_label`).** Not chosen: readers must zip arrays, absent
+  locations need placeholders, and mismatched lengths cause defects.
+- **Separate records of kind `related` joined by finding ID.** Not
+  chosen: readers must join separate lines.
+- **Flat mark fields and flat related objects.** Not chosen:
+  `dataflow#finding-record` gives all finding parts one nested form
+  across core analyses, plugins, and Interchange.
 
 ## Consequences
 
-`spec/jsonl.md` section 2 allows one more value: an array of flat
-objects. The record `json-handling` takes the same change at its
-revision 3. The JSON form maps onto the `relatedLocations` of SARIF
-without loss. A reader of the JSON form that does not know the new
-fields can ignore them, so `v` stays 1.
+Core analyses, built-in plugins, Interchange JSON Lines, and SARIF
+2.1.0 share one form of finding locations, single-line marks, and
+related messages, and the form keeps the coordinates of the base tree.
