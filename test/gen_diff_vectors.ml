@@ -6559,6 +6559,805 @@ let generate_dataflow ~count state =
       | 3 -> df_finding_sink_vector state
       | _ -> df_store_write_sink_vector state)
 
+let ap_persons_pool =
+  [|
+    "Ada Lovelace <ada@example.com>";
+    "Bo Chen <bo@example.com>";
+    "Cy Park <cy@example.com>";
+    "Dana Lee <dana@example.com>";
+    "Zo\xC3\xAB";
+  |]
+
+let ap_reasons_pool =
+  [|
+    "needs a clearer bound";
+    "missing security clause";
+    "entered by mistake";
+    "a\tb\x0Bc";
+    "out of scope";
+  |]
+
+let ap_hashes_pool =
+  [|
+    "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed";
+    "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3";
+    "8b5b9db0c13db24256c829aa364aa90c6d2eba318b9232a4ab9313b954d3555f";
+    "04efaf080f5a3e74e1c29d1ca6a48569382cbbcd324e8d59d2b83ef21c039f00";
+    "1111111111111111111111111111111111111111111111111111111111111111";
+    "2222222222222222222222222222222222222222222222222222222222222222";
+  |]
+
+let ap_absent_judgment_ids =
+  [|
+    "approval:00000000000000000000000000000000";
+    "approval:11111111111111111111111111111111";
+    "decline:ffffffffffffffffffffffffffffffff";
+    "decline:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  |]
+
+let ap_ext_record_ids =
+  [|
+    "acme/review:22222222222222222222222222222222";
+    "acme/audit:33333333333333333333333333333333";
+  |]
+
+let ap_sort_dedup_strings xs =
+  let cmp a b = Text.compare (decode_valid_text a) (decode_valid_text b) in
+  let rec dedup = function
+    | [] -> []
+    | [ x ] -> [ x ]
+    | a :: (b :: _ as rest) ->
+        if String.equal a b then dedup rest else a :: dedup rest
+  in
+  dedup (List.sort cmp xs)
+
+let ap_cid s =
+  match Sinter_ontology.Content_id.of_string s with
+  | Some id -> id
+  | None -> invalid_arg ("ap_cid: " ^ s)
+
+let ap_hash state =
+  if Random.State.int state 3 < 2 then pick state ap_hashes_pool
+  else String.init 64 (fun _ -> hex_digits.[Random.State.int state 16])
+
+let ap_cid_of_kind_hash kind hash_str =
+  match Sinter_hashes.Hash.validate hash_str with
+  | None -> invalid_arg "ap_cid_of_kind_hash"
+  | Some h ->
+      Sinter_ontology.Content_id.of_hash
+        (Sinter_ontology.Object_kind.core
+           (Sinter_ontology.Object_kind.of_kind_word kind))
+        h
+
+let ap_gen_persons state =
+  match Random.State.int state 5 with
+  | 0 | 1 -> None
+  | 2 -> Some []
+  | _ ->
+      let count = 1 + Random.State.int state 3 in
+      let picked = List.init count (fun _ -> pick state ap_persons_pool) in
+      Some (ap_sort_dedup_strings picked)
+
+let ap_persons_value = function
+  | None -> Sinter_ontology.Persons.unbound
+  | Some ps -> Sinter_ontology.Persons.listed (List.map decode_valid_text ps)
+
+let ap_gen_binding state =
+  let all_arr = Array.of_list Kind_word.all in
+  let words =
+    match Random.State.int state 6 with
+    | 0 -> []
+    | 1 -> Kind_word.all
+    | _ ->
+        let n = 1 + Random.State.int state 4 in
+        List.init n (fun _ -> pick state all_arr)
+  in
+  Sinter_plugin_approval.Approval_kinds.of_kind_words words
+
+let ap_with_unlisted_member state obj =
+  if Random.State.int state 4 = 0 then
+    match Sinter_ontology.Object.json obj with
+    | Sinter_json.Object members -> (
+        let extra =
+          ( decode_valid_text "note",
+            Sinter_json.string (decode_valid_text "an unlisted member") )
+        in
+        match Sinter_json.object_ (extra :: members) with
+        | Some value -> (
+            match Sinter_ontology.Object.of_json value with
+            | Some extended -> extended
+            | None -> invalid_arg "ap_with_unlisted_member: not an object")
+        | None -> obj)
+    | _ -> obj
+  else obj
+
+let ap_gen_judgments_and_voids state ~persons_opt ~targets =
+  let targets_arr = Array.of_list targets in
+  let seen = Hashtbl.create 16 in
+  let judgments = ref [] in
+  let polarity = Random.State.int state 4 in
+  let pick_author () =
+    match persons_opt with
+    | Some (_ :: _ as ps) when Random.State.int state 3 < 2 ->
+        let arr = Array.of_list ps in
+        decode_valid_text (pick state arr)
+    | _ -> decode_valid_text (pick state ap_persons_pool)
+  in
+  let j_count =
+    if Random.State.int state 8 = 0 then 0 else 1 + Random.State.int state 5
+  in
+  for _ = 1 to j_count do
+    let by = pick_author () in
+    let judges =
+      if Random.State.int state 3 < 2 then targets_arr.(0)
+      else pick state targets_arr
+    in
+    let prev = List.rev !judgments in
+    let same_target_prev =
+      List.filter
+        (fun o ->
+          match Sinter_ontology.Object.view o with
+          | Sinter_ontology.Object.Approval { judges = j; _ }
+          | Sinter_ontology.Object.Decline { judges = j; _ } ->
+              Sinter_ontology.Content_id.equal j judges
+          | _ -> false)
+        prev
+    in
+    let rev_count =
+      if prev = [] then if Random.State.int state 5 = 0 then 1 else 0
+      else
+        match Random.State.int state 6 with
+        | 0 | 1 | 2 -> 0
+        | 3 | 4 -> 1
+        | _ -> 2
+    in
+    let revises =
+      List.init rev_count (fun _ ->
+          if same_target_prev <> [] && Random.State.int state 4 < 3 then
+            Sinter_ontology.Object.content_id
+              (pick state (Array.of_list same_target_prev))
+          else if prev <> [] && Random.State.bool state then
+            Sinter_ontology.Object.content_id (pick state (Array.of_list prev))
+          else ap_cid (pick state ap_absent_judgment_ids))
+    in
+    let subject =
+      if Random.State.int state 4 = 0 then
+        Some (decode_valid_text "billing#limit")
+      else None
+    in
+    let ts =
+      if Random.State.int state 4 = 0 then
+        Some (decode_valid_text "2026-10-31T14:10:00Z")
+      else None
+    in
+    let is_approval =
+      match polarity with
+      | 0 -> true
+      | 1 -> false
+      | _ -> Random.State.bool state
+    in
+    let obj_opt =
+      if is_approval then
+        Sinter_ontology.Object.approval ~by ~judges ~revises ?subject ?ts ()
+      else
+        let reason =
+          if Random.State.bool state then
+            Some (decode_valid_text (pick state ap_reasons_pool))
+          else None
+        in
+        Sinter_ontology.Object.decline ~by ~judges ~revises ?reason ?subject ?ts
+          ()
+    in
+    match Option.map (ap_with_unlisted_member state) obj_opt with
+    | None -> ()
+    | Some obj ->
+        let key = Sinter_ontology.Object.bytes obj in
+        if not (Hashtbl.mem seen key) then (
+          Hashtbl.add seen key ();
+          judgments := obj :: !judgments)
+  done;
+  let judgments_list = List.rev !judgments in
+  let voids = ref [] in
+  let v_count =
+    if Random.State.int state 2 = 0 then 0 else 1 + Random.State.int state 2
+  in
+  for _ = 1 to v_count do
+    let by = pick_author () in
+    let reason = decode_valid_text (pick state ap_reasons_pool) in
+    let withdraws, revises =
+      match Random.State.int state 4 with
+      | 0 when judgments_list <> [] ->
+          let j = pick state (Array.of_list judgments_list) in
+          let j_revs =
+            match Sinter_ontology.Object.view j with
+            | Sinter_ontology.Object.Approval { revises; _ }
+            | Sinter_ontology.Object.Decline { revises; _ } ->
+                revises
+            | _ -> []
+          in
+          let chosen_revs =
+            if Random.State.int state 3 < 2 then j_revs
+            else if j_revs <> [] then []
+            else [ ap_cid (pick state ap_absent_judgment_ids) ]
+          in
+          (Sinter_ontology.Object.content_id j, chosen_revs)
+      | 1 ->
+          let w = ap_cid (pick state ap_absent_judgment_ids) in
+          let revs =
+            if judgments_list <> [] && Random.State.bool state then
+              [
+                Sinter_ontology.Object.content_id
+                  (pick state (Array.of_list judgments_list));
+              ]
+            else []
+          in
+          (w, revs)
+      | 2 ->
+          let w = ap_cid (pick state ap_ext_record_ids) in
+          let revs =
+            if judgments_list <> [] && Random.State.bool state then
+              [
+                Sinter_ontology.Object.content_id
+                  (pick state (Array.of_list judgments_list));
+              ]
+            else []
+          in
+          (w, revs)
+      | _ -> (ap_cid (pick state ap_absent_judgment_ids), [])
+    in
+    let ts =
+      if Random.State.int state 3 = 0 then
+        Some (decode_valid_text "2026-11-02T09:30:00Z")
+      else None
+    in
+    match
+      Option.map
+        (ap_with_unlisted_member state)
+        (Sinter_ontology.Object.void ~by ~reason ~withdraws ~revises ?ts ())
+    with
+    | None -> ()
+    | Some v ->
+        let key = Sinter_ontology.Object.bytes v in
+        if not (Hashtbl.mem seen key) then (
+          Hashtbl.add seen key ();
+          voids := v :: !voids)
+  done;
+  (judgments_list, List.rev !voids)
+
+let ap_head_slot =
+  match Sinter_findings.Slot_name.of_text (decode_valid_text "head") with
+  | Some s -> s
+  | None -> invalid_arg "ap_head_slot"
+
+let ap_acceptance_vector state =
+  let kinds_arr = Array.of_list Kind_word.all in
+  let target_count = 1 + Random.State.int state 2 in
+  let targets =
+    List.init target_count (fun _ ->
+        ap_cid_of_kind_hash (pick state kinds_arr) (ap_hash state))
+  in
+  let persons_opt = ap_gen_persons state in
+  let judgments, voids =
+    ap_gen_judgments_and_voids state ~persons_opt ~targets
+  in
+  let persons = ap_persons_value persons_opt in
+  let statements =
+    Sinter_ontology.Statements.evaluate ~persons ~objects:(judgments @ voids)
+      ~base:None
+  in
+  let accepted =
+    List.map
+      (fun j ->
+        match Sinter_plugin_approval.Judgments.acceptance statements j with
+        | Sinter_plugin_approval.Judgments.Accepted -> `Bool true
+        | Sinter_plugin_approval.Judgments.Not_accepted -> `Bool false)
+      judgments
+  in
+  let input_fields =
+    [ ("judgments", `List (List.map df_obj_json judgments)) ]
+    @ (match persons_opt with
+      | None -> []
+      | Some ps -> [ ("persons", `List (List.map (fun s -> `String s) ps)) ])
+    @
+    match voids with
+    | [] -> []
+    | vs -> [ ("voids", `List (List.map df_obj_json vs)) ]
+  in
+  `Assoc
+    [
+      ("form", `String "#acceptance-vector@r1");
+      ("group", `String "acceptance");
+      ("input", `Assoc input_fields);
+      ("values", `Assoc [ ("accepted", `List accepted) ]);
+    ]
+
+let ap_checks_vector state =
+  let kinds_arr = Array.of_list Kind_word.all in
+  let target_count = 1 + Random.State.int state 2 in
+  let targets =
+    List.init target_count (fun _ ->
+        ap_cid_of_kind_hash (pick state kinds_arr) (ap_hash state))
+  in
+  let persons_opt = ap_gen_persons state in
+  let judgments, voids =
+    ap_gen_judgments_and_voids state ~persons_opt ~targets
+  in
+  let persons = ap_persons_value persons_opt in
+  let objects = judgments @ voids in
+  let statements =
+    Sinter_ontology.Statements.evaluate ~persons ~objects ~base:None
+  in
+  let findings =
+    Sinter_plugin_approval.Judgments.check_findings ~tree:ap_head_slot
+      statements ~objects
+  in
+  let conflicts = ref [] in
+  let unaccepted = ref [] in
+  List.iter
+    (fun f ->
+      let cls =
+        Text.encode
+          (Sinter_findings.Class_slug.to_text
+             (Sinter_findings.Finding_parts.class_slug f))
+      in
+      let subj =
+        Text.encode
+          (Sinter_findings.Subject.to_text
+             (Sinter_findings.Finding_parts.subject f))
+      in
+      match cls with
+      | "statement-conflict" -> conflicts := `String subj :: !conflicts
+      | "unaccepted-statement" -> unaccepted := `String subj :: !unaccepted
+      | _ -> invalid_arg ("unexpected check finding class " ^ cls))
+    findings;
+  let input_fields =
+    [ ("judgments", `List (List.map df_obj_json judgments)) ]
+    @ (match persons_opt with
+      | None -> []
+      | Some ps -> [ ("persons", `List (List.map (fun s -> `String s) ps)) ])
+    @
+    match voids with
+    | [] -> []
+    | vs -> [ ("voids", `List (List.map df_obj_json vs)) ]
+  in
+  `Assoc
+    [
+      ("form", `String "#checks-vector@r1");
+      ("group", `String "checks");
+      ("input", `Assoc input_fields);
+      ( "values",
+        `Assoc
+          [
+            ("conflicts", `List (List.rev !conflicts));
+            ("unaccepted", `List (List.rev !unaccepted));
+          ] );
+    ]
+
+let ap_subject_name state kind =
+  match kind with
+  | Kind_word.Design -> pick state [| "billing"; "auth"; "ledger" |]
+  | Kind_word.Decision -> pick state [| "store-ref"; "use-json"; "flat-keys" |]
+  | Kind_word.Spec ->
+      pick state [| "billing#auth"; "billing#fees"; "auth"; "core#io" |]
+  | Kind_word.Req ->
+      pick state [| "billing#limit"; "billing#fee"; "billing#cap"; "auth#tok" |]
+  | Kind_word.Schema ->
+      pick state [| "billing#record"; "billing#cap"; "core#msg" |]
+  | Kind_word.Atom -> pick state [| "billing#valid"; "core#ok" |]
+  | Kind_word.Term -> pick state [| "billing#rate"; "core#slot" |]
+
+let ap_states_vector state =
+  let persons_opt = ap_gen_persons state in
+  let persons = ap_persons_value persons_opt in
+  let root_kind =
+    pick state
+      [|
+        Kind_word.Design;
+        Kind_word.Spec;
+        Kind_word.Spec;
+        Kind_word.Req;
+        Kind_word.Req;
+        Kind_word.Schema;
+        Kind_word.Atom;
+        Kind_word.Term;
+        Kind_word.Decision;
+      |]
+  in
+  let kinds =
+    let base = ap_gen_binding state in
+    if Random.State.int state 3 < 2 then
+      Sinter_plugin_approval.Approval_kinds.of_kind_words
+        (root_kind :: Sinter_plugin_approval.Approval_kinds.to_kind_words base)
+    else base
+  in
+  let root_name = ap_subject_name state root_kind in
+  let root_subj = Kind_word.to_string root_kind ^ ":" ^ root_name in
+  let root_hash = ap_hash state in
+  let root_cid = ap_cid_of_kind_hash root_kind root_hash in
+  let held_entries =
+    match root_kind with
+    | (Kind_word.Design | Kind_word.Spec) when Random.State.int state 3 < 2 ->
+        let pool =
+          match root_kind with
+          | Kind_word.Design ->
+              [|
+                Kind_word.Spec;
+                Kind_word.Req;
+                Kind_word.Schema;
+                Kind_word.Atom;
+                Kind_word.Term;
+              |]
+          | _ ->
+              [|
+                Kind_word.Req; Kind_word.Schema; Kind_word.Atom; Kind_word.Term;
+              |]
+        in
+        let seen_h = Hashtbl.create 8 in
+        Hashtbl.add seen_h (root_subj, root_hash) ();
+        let acc = ref [] in
+        let n = 1 + Random.State.int state 3 in
+        for _ = 1 to n do
+          let hk = pick state pool in
+          let hs = Kind_word.to_string hk ^ ":" ^ ap_subject_name state hk in
+          let hh = ap_hash state in
+          if not (Hashtbl.mem seen_h (hs, hh)) then (
+            Hashtbl.add seen_h (hs, hh) ();
+            acc := (hs, hh, ap_cid_of_kind_hash hk hh) :: !acc)
+        done;
+        List.rev !acc
+    | _ -> []
+  in
+  let targets = root_cid :: List.map (fun (_, _, c) -> c) held_entries in
+  let judgments, voids =
+    ap_gen_judgments_and_voids state ~persons_opt ~targets
+  in
+  let statements =
+    Sinter_ontology.Statements.evaluate ~persons ~objects:(judgments @ voids)
+      ~base:None
+  in
+  let items =
+    Array.of_list
+      ({
+         Sinter_plugin_approval.Subject_states.content_id = root_cid;
+         design = None;
+         specification = None;
+       }
+      :: List.map
+           (fun (_, _, c) ->
+             match root_kind with
+             | Kind_word.Design ->
+                 {
+                   Sinter_plugin_approval.Subject_states.content_id = c;
+                   design = Some 0;
+                   specification = None;
+                 }
+             | _ ->
+                 {
+                   Sinter_plugin_approval.Subject_states.content_id = c;
+                   design = None;
+                   specification = Some 0;
+                 })
+           held_entries)
+  in
+  let computed =
+    Sinter_plugin_approval.Subject_states.compute kinds statements items
+  in
+  let binding_json =
+    List.map
+      (fun k -> `String (Kind_word.to_string k))
+      (Sinter_plugin_approval.Approval_kinds.to_kind_words kinds)
+  in
+  let input_fields =
+    [
+      ("binding", `List binding_json);
+      ("hash", `String root_hash);
+      ("judgments", `List (List.map df_obj_json judgments));
+      ("subject", `String root_subj);
+    ]
+    @ (match held_entries with
+      | [] -> []
+      | hs ->
+          [
+            ( "held",
+              `List
+                (List.map
+                   (fun (s, h, _) ->
+                     `Assoc [ ("hash", `String h); ("subject", `String s) ])
+                   hs) );
+          ])
+    @ (match persons_opt with
+      | None -> []
+      | Some ps -> [ ("persons", `List (List.map (fun s -> `String s) ps)) ])
+    @
+    match voids with
+    | [] -> []
+    | vs -> [ ("voids", `List (List.map df_obj_json vs)) ]
+  in
+  `Assoc
+    [
+      ("form", `String "#states-vector@r1");
+      ("group", `String "states");
+      ("input", `Assoc input_fields);
+      ( "result",
+        `String (Sinter_ontology.Approval_state.to_string computed.(0).state) );
+    ]
+
+let ap_findings_vector state =
+  let kinds =
+    let base = ap_gen_binding state in
+    if Random.State.bool state then
+      Sinter_plugin_approval.Approval_kinds.of_kind_words
+        (Kind_word.Req
+        :: Sinter_plugin_approval.Approval_kinds.to_kind_words base)
+    else base
+  in
+  let pick_state kind =
+    if not (Sinter_plugin_approval.Approval_kinds.needs_approval kinds kind)
+    then Sinter_ontology.Approval_state.Approved
+    else
+      pick state
+        [|
+          Sinter_ontology.Approval_state.Approved;
+          Sinter_ontology.Approval_state.Declined;
+          Sinter_ontology.Approval_state.Neither;
+        |]
+  in
+  let subjects_rev = ref [] in
+  let add_subj kind name own_state in_force specification design =
+    let idx = List.length !subjects_rev in
+    subjects_rev :=
+      {
+        Sinter_plugin_approval.Approval_findings.kind;
+        name = decode_valid_text name;
+        own_state;
+        in_force;
+        specification;
+        design;
+        location = None;
+      }
+      :: !subjects_rev;
+    idx
+  in
+  let design_idx =
+    if Random.State.bool state then
+      Some
+        (add_subj Kind_word.Design
+           (ap_subject_name state Kind_word.Design)
+           (pick_state Kind_word.Design)
+           (Random.State.int state 4 < 3)
+           None None)
+    else None
+  in
+  let design_in_force () =
+    match design_idx with
+    | None -> true
+    | Some i ->
+        let arr = Array.of_list (List.rev !subjects_rev) in
+        arr.(i).in_force
+  in
+  let spec_indices = ref [] in
+  let spec_count = Random.State.int state 3 in
+  for _ = 1 to spec_count do
+    let d_opt =
+      match design_idx with
+      | Some d when Random.State.bool state -> Some d
+      | _ -> None
+    in
+    let parent_ok =
+      match d_opt with Some _ -> design_in_force () | None -> true
+    in
+    let in_force = parent_ok && Random.State.int state 4 < 3 in
+    let idx =
+      add_subj Kind_word.Spec
+        (ap_subject_name state Kind_word.Spec)
+        (pick_state Kind_word.Spec)
+        in_force None d_opt
+    in
+    spec_indices := (idx, in_force, d_opt) :: !spec_indices
+  done;
+  let specs_arr = Array.of_list (List.rev !spec_indices) in
+  let leaf_count = 1 + Random.State.int state 4 in
+  for _ = 1 to leaf_count do
+    let lk =
+      pick state
+        [|
+          Kind_word.Req;
+          Kind_word.Req;
+          Kind_word.Schema;
+          Kind_word.Atom;
+          Kind_word.Term;
+          Kind_word.Decision;
+        |]
+    in
+    let spec_opt, d_opt, parent_ok =
+      match lk with
+      | Kind_word.Decision -> (None, None, true)
+      | _ -> (
+          if Array.length specs_arr > 0 && Random.State.int state 3 < 2 then
+            let s_idx, s_if, s_d = pick state specs_arr in
+            (Some s_idx, s_d, s_if)
+          else
+            match design_idx with
+            | Some d when Random.State.bool state ->
+                (None, Some d, design_in_force ())
+            | _ -> (None, None, true))
+    in
+    let in_force = parent_ok && Random.State.int state 4 < 3 in
+    ignore
+      (add_subj lk (ap_subject_name state lk) (pick_state lk) in_force spec_opt
+         d_opt)
+  done;
+  let subjects_arr = Array.of_list (List.rev !subjects_rev) in
+  let req_schema_indices =
+    let acc = ref [] in
+    Array.iteri
+      (fun i (s : Sinter_plugin_approval.Approval_findings.subject) ->
+        match s.kind with
+        | Kind_word.Req | Kind_word.Schema -> acc := i :: !acc
+        | _ -> ())
+      subjects_arr;
+    Array.of_list (List.rev !acc)
+  in
+  let edge_at_pool =
+    [|
+      "src/limit.ml@L3C4";
+      "src/fee.ml@L5C4";
+      "test/limit.ml@L8C4";
+      "test/record.ml@L9C4";
+      "docs/notes.md@L5C9";
+    |]
+  in
+  let edge_word = function
+    | Sinter_ontology.Citation.Cites -> "cites"
+    | Sinter_ontology.Citation.Satisfies -> "satisfies"
+    | Sinter_ontology.Citation.Verifies -> "verifies"
+    | Sinter_ontology.Citation.Refines -> "refines"
+    | Sinter_ontology.Citation.Supersedes -> "supersedes"
+  in
+  let edge_count = Random.State.int state 6 in
+  let edges =
+    List.init edge_count (fun i ->
+        let kind =
+          pick state
+            [|
+              Sinter_ontology.Citation.Satisfies;
+              Sinter_ontology.Citation.Satisfies;
+              Sinter_ontology.Citation.Verifies;
+              Sinter_ontology.Citation.Verifies;
+              Sinter_ontology.Citation.Cites;
+              Sinter_ontology.Citation.Refines;
+              Sinter_ontology.Citation.Supersedes;
+            |]
+        in
+        let fits = Random.State.int state 4 < 3 in
+        let cited =
+          if Array.length req_schema_indices > 0 && Random.State.int state 5 < 4
+          then Some (pick state req_schema_indices)
+          else None
+        in
+        let at_str =
+          match Random.State.int state 6 with
+          | 0 | 1 -> pick state edge_at_pool
+          | 2 ->
+              Printf.sprintf
+                "req:0dc878fd2dc3c179e4b8fa1829666011 %s \
+                 pin:7692c3ad3540bb803c020b3aee66cd88"
+                (edge_word kind)
+          | _ -> Printf.sprintf "src/f%d.ml@L%dC4" (1 + (i mod 3)) (2 + i)
+        in
+        let subject =
+          match Sinter_findings.Subject.of_text (decode_valid_text at_str) with
+          | Ok s -> s
+          | Error _ -> invalid_arg ("bad subject " ^ at_str)
+        in
+        {
+          Sinter_plugin_approval.Approval_findings.kind;
+          fits;
+          subject;
+          cited;
+          location = None;
+        })
+  in
+  let computed =
+    Sinter_plugin_approval.Approval_findings.compute ~tree:ap_head_slot kinds
+      subjects_arr edges
+  in
+  let awaiting = ref [] in
+  let declined = ref [] in
+  let unapproved = ref [] in
+  List.iter
+    (fun f ->
+      let cls =
+        Text.encode
+          (Sinter_findings.Class_slug.to_text
+             (Sinter_findings.Finding_parts.class_slug f))
+      in
+      let subj =
+        Text.encode
+          (Sinter_findings.Subject.to_text
+             (Sinter_findings.Finding_parts.subject f))
+      in
+      match cls with
+      | "awaiting-approval" -> awaiting := `String subj :: !awaiting
+      | "declined" -> declined := `String subj :: !declined
+      | "unapproved-req" -> unapproved := `String subj :: !unapproved
+      | _ -> invalid_arg ("unexpected approval finding class " ^ cls))
+    computed;
+  let subject_to_json (s : Sinter_plugin_approval.Approval_findings.subject) =
+    let fields =
+      [
+        ("in-force", `Bool s.in_force);
+        ("state", `String (Sinter_ontology.Approval_state.to_string s.own_state));
+        ( "subject",
+          `String (Kind_word.to_string s.kind ^ ":" ^ Text.encode s.name) );
+      ]
+      @ (match s.specification with
+        | Some i -> [ ("spec", `Int (i + 1)) ]
+        | None -> [])
+      @
+      match s.design with
+      | Some i -> [ ("design", `Int (i + 1)) ]
+      | None -> []
+    in
+    `Assoc fields
+  in
+  let edge_to_json (e : Sinter_plugin_approval.Approval_findings.edge) =
+    let k =
+      match e.kind with
+      | Sinter_ontology.Citation.Cites -> "cites"
+      | Sinter_ontology.Citation.Satisfies -> "satisfies"
+      | Sinter_ontology.Citation.Verifies -> "verifies"
+      | Sinter_ontology.Citation.Refines -> "refines"
+      | Sinter_ontology.Citation.Supersedes -> "supersedes"
+    in
+    let fields =
+      [
+        ("at", `String (Text.encode (Sinter_findings.Subject.to_text e.subject)));
+        ("fits", `Bool e.fits);
+        ("kind", `String k);
+      ]
+      @ match e.cited with Some i -> [ ("cited", `Int (i + 1)) ] | None -> []
+    in
+    `Assoc fields
+  in
+  let binding_json =
+    List.map
+      (fun k -> `String (Kind_word.to_string k))
+      (Sinter_plugin_approval.Approval_kinds.to_kind_words kinds)
+  in
+  `Assoc
+    [
+      ("form", `String "#findings-vector@r1");
+      ("group", `String "findings");
+      ( "input",
+        `Assoc
+          [
+            ("binding", `List binding_json);
+            ("edges", `List (List.map edge_to_json edges));
+            ( "subjects",
+              `List (Array.to_list (Array.map subject_to_json subjects_arr)) );
+          ] );
+      ( "values",
+        `Assoc
+          [
+            ( "findings",
+              `Assoc
+                [
+                  ("awaiting-approval", `List (List.rev !awaiting));
+                  ("declined", `List (List.rev !declined));
+                  ("unapproved-req", `List (List.rev !unapproved));
+                ] );
+          ] );
+    ]
+
+let generate_approval ~count state =
+  List.init count (fun index ->
+      match index mod 4 with
+      | 0 -> ap_acceptance_vector state
+      | 1 -> ap_checks_vector state
+      | 2 -> ap_states_vector state
+      | _ -> ap_findings_vector state)
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
@@ -6570,6 +7369,7 @@ let designs : design list =
     { name = "object-store"; generate = generate_object_store };
     { name = "packs"; generate = generate_packs };
     { name = "dataflow"; generate = generate_dataflow };
+    { name = "approval"; generate = generate_approval };
   ]
 
 let usage =

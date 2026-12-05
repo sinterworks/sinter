@@ -54,6 +54,7 @@
   sinter_ontology
   sinter_object_store
   sinter_dataflow
+  sinter_plugin_approval
   sinter_toml
   sinter_data_forms_toml
   sinter_test_vectors
@@ -99,6 +100,7 @@
   sinter_grammars
   sinter_packs
   sinter_dataflow
+  sinter_plugin_approval
   digestif.c
   unix
   yojson))

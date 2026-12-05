@@ -69,6 +69,7 @@ let () =
       ("finding parts", Test_finding_parts.tests);
       ("object store", Test_object_store.tests);
       ("dataflow", Test_dataflow.tests);
+      ("plugin_approval", Test_plugin_approval.tests);
       ("vector reader", Test_vector_reader.tests);
       ("architecture", Test_architecture.tests);
       ("toml reader", Test_toml_reader.tests);
