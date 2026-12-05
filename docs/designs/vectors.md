@@ -630,8 +630,8 @@ punctuation characters in a
     },
     identifiers#external-namespaces@r1,
     ontology#{
-        containment@r1, declared-item@r1, finding-class@r1,
-        item-name@r1, retired-item@r1, tree@r1,
+        containment@r1, declared-item@r1, item-name@r1, retired-item@r1,
+        tree@r1,
     },
     object-store#tree-object-store@r1,
     findings#{ackable-finding@r1, finding-subject@r1, location@r1},
@@ -676,8 +676,7 @@ only the members listed in this table, and each JSON string represents a
 | `values.findings[].ackable` | boolean | `true` when the finding is `ackable` (`ackable-finding`), `false` otherwise |
 
 For a `conforming-program` under `give-retired-form-findings`,
-`values.findings` holds each `retired-form-finding` of the
-`finding-class` `retired-form` of the tree.
+`values.findings` holds each `retired-form-finding` of the tree.
 
 @example Sample lines testing
 [give-retired-form-findings](sinter:#give-retired-form-findings@r1) and
@@ -801,8 +800,8 @@ other finding of that class.
     identifiers#external-namespaces@r1,
     ontology#{
         containment@r1, declared-item@r1, edge@r1, edge-source@r1,
-        finding-class@r1, item-name@r1, retired-item@r1, test@r1,
-        tree@r1, verifies-edge@r1,
+        item-name@r1, retired-item@r1, test@r1, tree@r1,
+        verifies-edge@r1,
     },
     object-store#tree-object-store@r1,
     findings#{finding-subject@r1, location@r1},
@@ -848,8 +847,7 @@ table, and each JSON string represents a `text`.
 | `values.findings[].path` | string (optional) | valid `path` of the finding's `location` (with no span); absent when two or more valid vector files pin that schema in force |
 
 For a `conforming-program` under `give-unverified-vector-findings`,
-`values.findings` holds each `unverified-vector-finding` of the
-`finding-class` `unverified-vector` of the tree.
+`values.findings` holds each `unverified-vector-finding` of the tree.
 
 @example Sample lines testing
 [give-unverified-vector-findings](sinter:#give-unverified-vector-findings@r1)
