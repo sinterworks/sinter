@@ -80,6 +80,11 @@ input for a requirement `R` when `R` names that thing as an input of
 something `R` obliges the program to return or do, or when the program
 supplies that thing as an input for `R`.
 
+What a program returns or does includes any value, summary over several
+inputs, exit status, message, or action. A program returns a thing when
+the program produces that thing through any interface, such as a return
+value, standard output, a structured message, or an exit status.
+
 Each requirement `R` names the kind of thing as which a program takes
 each input of `R`, such as a file, a document, or a command argument.
 The design that defines that kind of thing is the **owner design** of
@@ -274,11 +279,6 @@ that requirement also binds every conforming program of that
 specification. Each obligation of the general requirements binds every
 conforming program of every design and of every specification.
 
-What a program returns or does includes any value, summary over several
-inputs, exit status, report, or action. A program returns a thing when
-the program produces that thing through any interface, such as a return
-value, standard output, a structured message, or an exit status.
-
 For anything that an obligation of a requirement obliges a conforming
 program to return or do—including an obligation to return nothing, to do
 nothing, or to return no thing of a kind—that obligation binds the
@@ -334,8 +334,8 @@ run:
   of the owner design of `I` for `R` states a report of `I` that the
   program returns while the run continues, and no other invalid input or
   missing needed part ends the run, the program must return that report
-  in place of every result that `I` would give, and must not end the
-  run.
+  in place of every result that `R` defines from `I`, and must not end
+  the run.
 - When at least one invalid input has no such continuing report, the
   program must:
   - end the run (for a part of a program, that call);
@@ -347,9 +347,10 @@ run:
     and
   - write nothing durable.
 
-When a requirement of the owner design of `I` for `R` states a report
-for `I` when `I` is invalid, that report is the report of `I` for `R`.
-A program must report no input that is valid for `R` as invalid for `R`.
+For an input `I` and a requirement `R`, when a requirement of the owner
+design of `I` for `R` states a report for `I` when `I` is invalid, that
+report is the report of `I` for `R`. A program must report no input that
+is valid for `R` as invalid for `R`.
 
 ### Reporting missing parts
 
