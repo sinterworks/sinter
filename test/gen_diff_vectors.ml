@@ -3799,6 +3799,2766 @@ let generate_packs ~count state =
       | 1 -> packs_file_grammar_vector state
       | _ -> packs_invalid_pack_vector state)
 
+let df_sinter_json_of_yojson (y : Yojson.Basic.t) : Sinter_json.t =
+  match Sinter_json.read_json_text (canonical_json_line y) with
+  | Some j -> j
+  | None -> invalid_arg "df_sinter_json_of_yojson"
+
+let df_hex_payload bytes : Yojson.Basic.t =
+  `Assoc [ ("hex", `String (hex_of_bytes bytes)) ]
+
+let df_random_bytes state max_len =
+  let len = Random.State.int state (max_len + 1) in
+  String.init len (fun _ -> Char.chr (Random.State.int state 256))
+
+let df_req_cid_str = "req:442f852e381c18d89738bdf874e3c83b"
+
+let df_req_cid =
+  match Sinter_ontology.Content_id.of_string df_req_cid_str with
+  | Some id -> id
+  | None -> invalid_arg "df_req_cid"
+
+let df_mk_opt = function Some x -> x | None -> invalid_arg "df_mk_opt"
+
+let df_appr_1 =
+  df_mk_opt
+    (Sinter_ontology.Object.approval
+       ~by:(decode_valid_text "Ada Lovelace <ada@example.com>")
+       ~judges:df_req_cid ~revises:[]
+       ~subject:(decode_valid_text "billing#cap")
+       ~ts:(decode_valid_text "2026-10-31T14:05:09Z")
+       ())
+
+let df_appr_2 =
+  df_mk_opt
+    (Sinter_ontology.Object.approval
+       ~by:(decode_valid_text "Ada Lovelace <ada@example.com>")
+       ~judges:df_req_cid
+       ~revises:[ Sinter_ontology.Object.content_id df_appr_1 ]
+       ~subject:(decode_valid_text "billing#cap")
+       ~ts:(decode_valid_text "2026-11-01T00:00:00Z")
+       ())
+
+let df_decl_1 =
+  df_mk_opt
+    (Sinter_ontology.Object.decline
+       ~by:(decode_valid_text "Bo Chen <bo@example.com>")
+       ~judges:df_req_cid
+       ~revises:[ Sinter_ontology.Object.content_id df_appr_1 ]
+       ~reason:(decode_valid_text "needs lower cap")
+       ())
+
+let df_void_a1_ada =
+  df_mk_opt
+    (Sinter_ontology.Object.void
+       ~by:(decode_valid_text "Ada Lovelace <ada@example.com>")
+       ~reason:(decode_valid_text "mistake")
+       ~withdraws:(Sinter_ontology.Object.content_id df_appr_1)
+       ~revises:[] ())
+
+let df_void_a1_bo =
+  df_mk_opt
+    (Sinter_ontology.Object.void
+       ~by:(decode_valid_text "Bo Chen <bo@example.com>")
+       ~reason:(decode_valid_text "withdrawn by reviewer")
+       ~withdraws:(Sinter_ontology.Object.content_id df_appr_1)
+       ~revises:[] ())
+
+let df_void_d1_ok =
+  df_mk_opt
+    (Sinter_ontology.Object.void
+       ~by:(decode_valid_text "Bo Chen <bo@example.com>")
+       ~reason:(decode_valid_text "withdrawn with copied revises")
+       ~withdraws:(Sinter_ontology.Object.content_id df_decl_1)
+       ~revises:[ Sinter_ontology.Object.content_id df_appr_1 ]
+       ())
+
+let df_void_d1_bad =
+  df_mk_opt
+    (Sinter_ontology.Object.void
+       ~by:(decode_valid_text "Bo Chen <bo@example.com>")
+       ~reason:(decode_valid_text "missing copied revises")
+       ~withdraws:(Sinter_ontology.Object.content_id df_decl_1)
+       ~revises:[] ())
+
+let df_ext_acme =
+  df_mk_opt
+    (Sinter_ontology.Object.of_bytes
+       "{\"kind\":\"acme/note\",\"note\":\"hello\",\"v\":1}")
+
+let df_ext_acme_v2 =
+  df_mk_opt
+    (Sinter_ontology.Object.of_bytes
+       "{\"edges\":[],\"kind\":\"acme/note\",\"v\":2}")
+
+let df_ext_other =
+  df_mk_opt
+    (Sinter_ontology.Object.of_bytes "{\"kind\":\"other/note\",\"v\":1}")
+
+let df_void_ext_acme =
+  df_mk_opt
+    (Sinter_ontology.Object.void
+       ~by:(decode_valid_text "Ada Lovelace <ada@example.com>")
+       ~reason:(decode_valid_text "remove note")
+       ~withdraws:(Sinter_ontology.Object.content_id df_ext_acme)
+       ~revises:[] ())
+
+let df_name_obj =
+  df_mk_opt (Sinter_ontology.Object.name (decode_valid_text "billing#cap"))
+
+let df_pin_obj =
+  df_mk_opt
+    (Sinter_ontology.Object.pin
+       ~name:(decode_valid_text "billing#unit")
+       ~label:(decode_valid_text "r1"))
+
+let df_obj_json o = yojson_of_sinter_json (Sinter_ontology.Object.json o)
+
+let df_cid_str o =
+  Sinter_ontology.Content_id.to_string (Sinter_ontology.Object.content_id o)
+
+let df_obj_path_str o =
+  Sinter_object_store.Object_path.to_string
+    (Sinter_object_store.Object_path.of_object o)
+
+let df_record_vector state =
+  let kind_str, record =
+    match Random.State.int state 8 with
+    | 0 ->
+        let v =
+          pick state
+            [|
+              `Int 0;
+              `Int (-9007199254740991);
+              `Int 9007199254740991;
+              `Bool true;
+              `String "plain";
+              `List [ `Int 1; `Bool false; `Assoc [ ("hex", `String "fffe") ] ];
+              `Assoc [ ("a", `Int 1); ("b", `List []) ];
+            |]
+        in
+        ("json-value", v)
+    | 1 ->
+        let v =
+          match Random.State.int state 7 with
+          | 0 -> `Assoc [ ("streams", `List []) ]
+          | 1 ->
+              `Assoc
+                [
+                  ( "streams",
+                    `List
+                      [
+                        `String "acme/notes";
+                        `String "finding";
+                        `String "raw-finding";
+                      ] );
+                ]
+          | 2 -> `Assoc [ ("streams", `List [ `String "b"; `String "a" ]) ]
+          | 3 -> `Assoc [ ("streams", `List [ `String "a"; `String "a" ]) ]
+          | 4 -> `Assoc [ ("streams", `List [ `String "active-streams" ]) ]
+          | 5 -> `Assoc [ ("streams", `List [ `String "sinter/bad" ]) ]
+          | _ -> `Assoc [ ("extra", `Int 1); ("streams", `List []) ]
+        in
+        ("active-streams", v)
+    | 2 ->
+        let src =
+          pick state [| "head"; "work_1.a-2"; "base"; "a/b"; ""; "bad slot" |]
+        in
+        let p =
+          pick state
+            [| "docs/a.md"; "a/.../b.txt"; "../secret"; "/abs"; "a\x00b"; "" |]
+        in
+        let base = [ ("path", `String p); ("source", `String src) ] in
+        let fields =
+          if Random.State.int state 5 = 0 then ("extra", `Int 1) :: base
+          else base
+        in
+        ("read-intent", `Assoc fields)
+    | 3 ->
+        let src = pick state [| "head"; "work"; "bad/slot" |] in
+        let p = pick state [| "a.bin"; "docs/a.md"; "../bad" |] in
+        let v =
+          match Random.State.int state 9 with
+          | 0 | 1 ->
+              `Assoc
+                [
+                  ("content", df_hex_payload (df_random_bytes state 8));
+                  ("path", `String p);
+                  ("source", `String src);
+                  ("status", `String "found");
+                ]
+          | 2 ->
+              `Assoc
+                [
+                  ("path", `String p);
+                  ("source", `String src);
+                  ( "status",
+                    `String
+                      (pick state
+                         [| "no-file"; "symbolic-link"; "not-a-regular-file" |])
+                  );
+                ]
+          | 3 ->
+              `Assoc
+                [
+                  ("path", `String p);
+                  ("source", `String src);
+                  ("status", `String "cannot-read");
+                ]
+          | 4 ->
+              `Assoc
+                [
+                  ("path", `String p);
+                  ("source", `String src);
+                  ("status", `String "found");
+                ]
+          | 5 ->
+              `Assoc
+                [
+                  ("content", df_hex_payload "");
+                  ("path", `String p);
+                  ("source", `String src);
+                  ("status", `String "no-file");
+                ]
+          | 6 ->
+              `Assoc
+                [
+                  ( "content",
+                    `Assoc
+                      [ ("hex", `String (pick state [| "FF"; "abc"; "0g" |])) ]
+                  );
+                  ("path", `String p);
+                  ("source", `String src);
+                  ("status", `String "found");
+                ]
+          | 7 ->
+              `Assoc
+                [
+                  ("content", `String "fffe");
+                  ("path", `String p);
+                  ("source", `String src);
+                  ("status", `String "found");
+                ]
+          | _ ->
+              `Assoc
+                [
+                  ("extra", `Int 1);
+                  ("path", `String p);
+                  ("source", `String src);
+                  ("status", `String "no-file");
+                ]
+        in
+        ("file-content", v)
+    | 4 ->
+        let obj =
+          pick state
+            [|
+              df_name_obj; df_pin_obj; df_appr_1; df_ext_acme; df_ext_acme_v2;
+            |]
+        in
+        let cid = df_cid_str obj in
+        let v =
+          match Random.State.int state 7 with
+          | 0 | 1 -> `Assoc [ ("id", `String cid); ("object", df_obj_json obj) ]
+          | 2 ->
+              `Assoc
+                [
+                  ("id", `String cid);
+                  ("object", df_obj_json obj);
+                  ("tree", `String (pick state [| "head"; "work"; "bad/slot" |]));
+                ]
+          | 3 ->
+              `Assoc
+                [
+                  ("id", `String "name:00000000000000000000000000000000");
+                  ("object", df_obj_json obj);
+                ]
+          | 4 ->
+              `Assoc
+                [
+                  ("id", `String cid);
+                  ( "object",
+                    `Assoc [ ("kind", `String "sinter/note"); ("v", `Int 1) ] );
+                ]
+          | 5 ->
+              `Assoc
+                [
+                  ("extra", `Int 1);
+                  ("id", `String cid);
+                  ("object", df_obj_json obj);
+                ]
+          | _ ->
+              `Assoc
+                [
+                  ("id", `String cid);
+                  ( "object",
+                    `Assoc
+                      [
+                        ("edges", `List []);
+                        ("kind", `String "acme/note");
+                        ("v", `Int 1);
+                      ] );
+                ]
+        in
+        ("canonical-object", v)
+    | 5 ->
+        let cls =
+          pick state
+            [|
+              "no-test"; "acme/warn"; "my-ns/check"; "sinter/bad"; "my--ns/a";
+            |]
+        in
+        let subj = pick state [| "billing#cap"; "a.md"; " leading"; "a\t" |] in
+        let msg = pick state [| "missing test"; "bad\nline"; "" |] in
+        let ack = Random.State.bool state in
+        let v =
+          match Random.State.int state 8 with
+          | 0 | 1 ->
+              `Assoc
+                [
+                  ("ackable", `Bool ack);
+                  ("class", `String cls);
+                  ("message", `String msg);
+                  ("related", `List []);
+                  ("subject", `String subj);
+                ]
+          | 2 ->
+              `Assoc
+                [
+                  ("ackable", `Bool ack);
+                  ("class", `String cls);
+                  ("location", `Assoc [ ("path", `String "docs/a.md") ]);
+                  ("message", `String msg);
+                  ("related", `List [ `Assoc [ ("message", `String "note") ] ]);
+                  ("subject", `String subj);
+                  ("tree", `String "head");
+                ]
+          | 3 ->
+              let m_end = pick state [| 5; 6 |] in
+              `Assoc
+                [
+                  ("ackable", `Bool ack);
+                  ("class", `String cls);
+                  ( "location",
+                    `Assoc
+                      [
+                        ("path", `String "a.md");
+                        ( "span",
+                          `Assoc
+                            [
+                              ( "after",
+                                `Assoc [ ("column", `Int 5); ("line", `Int 1) ]
+                              );
+                              ( "start",
+                                `Assoc [ ("column", `Int 1); ("line", `Int 1) ]
+                              );
+                            ] );
+                      ] );
+                  ( "mark",
+                    `Assoc
+                      [
+                        ("message", `String "here");
+                        ( "span",
+                          `Assoc
+                            [
+                              ( "after",
+                                `Assoc
+                                  [ ("column", `Int m_end); ("line", `Int 1) ]
+                              );
+                              ( "start",
+                                `Assoc [ ("column", `Int 1); ("line", `Int 1) ]
+                              );
+                            ] );
+                      ] );
+                  ("message", `String msg);
+                  ("related", `List []);
+                  ("subject", `String subj);
+                  ("tree", `String "head");
+                ]
+          | 4 ->
+              `Assoc
+                [
+                  ("ackable", `Bool ack);
+                  ("class", `String "no-test");
+                  ("location", `Assoc [ ("path", `String "a.md") ]);
+                  ("message", `String "no tree with location");
+                  ("related", `List []);
+                  ("subject", `String "a");
+                ]
+          | 5 ->
+              `Assoc
+                [
+                  ("ackable", `Bool ack);
+                  ("class", `String "no-test");
+                  ("message", `String "unsorted related");
+                  ( "related",
+                    `List
+                      [
+                        `Assoc [ ("message", `String "b") ];
+                        `Assoc [ ("message", `String "a") ];
+                      ] );
+                  ("subject", `String "a");
+                ]
+          | 6 ->
+              `Assoc
+                [
+                  ("ackable", `Bool ack);
+                  ("class", `String "no-test");
+                  ("message", `String "related missing tree");
+                  ( "related",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("location", `Assoc [ ("path", `String "a.md") ]);
+                            ("message", `String "x");
+                          ];
+                      ] );
+                  ("subject", `String "a");
+                ]
+          | _ ->
+              `Assoc
+                [
+                  ("ackable", `Bool ack);
+                  ("class", `String "no-test");
+                  ("extra", `Int 1);
+                  ("message", `String "extra");
+                  ("related", `List []);
+                  ("subject", `String "a");
+                ]
+        in
+        ("finding", v)
+    | 6 ->
+        let kind =
+          pick state [| "meta"; "acme/summary"; "sinter/bad"; "Bad" |]
+        in
+        let msg = pick state [| "two items checked"; ""; "a\nb" |] in
+        let base = [ ("kind", `String kind); ("message", `String msg) ] in
+        let fields =
+          match Random.State.int state 5 with
+          | 0 -> base
+          | 1 -> ("tree", `String (pick state [| "work"; "a/b" |])) :: base
+          | 2 -> ("details", `Assoc [ ("count", `Int 2) ]) :: base
+          | 3 -> ("details", `List [ `Int 1 ]) :: base
+          | _ -> ("extra", `Int 1) :: base
+        in
+        ("report", `Assoc fields)
+    | _ ->
+        let v =
+          match Random.State.int state 9 with
+          | 0 ->
+              `Assoc
+                [
+                  ("confirm", `List [ `String "approves cap" ]);
+                  ("object", df_obj_json df_appr_1);
+                  ("op", `String "object-write");
+                ]
+          | 1 ->
+              `Assoc
+                [
+                  ("confirm", `List []);
+                  ("object", df_obj_json df_appr_1);
+                  ("op", `String "object-write");
+                ]
+          | 2 ->
+              `Assoc
+                [
+                  ( "object",
+                    df_obj_json (pick state [| df_ext_acme; df_name_obj |]) );
+                  ("op", `String "object-write");
+                ]
+          | 3 ->
+              `Assoc
+                [
+                  ( "id",
+                    `String
+                      (df_cid_str (pick state [| df_appr_1; df_void_a1_ada |]))
+                  );
+                  ("op", `String "object-delete");
+                  ( "void",
+                    `String
+                      (df_cid_str (pick state [| df_void_a1_ada; df_appr_1 |]))
+                  );
+                ]
+          | 4 ->
+              `Assoc
+                [
+                  ("content", df_hex_payload (df_random_bytes state 6));
+                  ("op", `String "local-write");
+                  ("path", `String (pick state [| "ev.json"; "../escape" |]));
+                  ("slot", `String (pick state [| "sinter"; "acme"; "a/b" |]));
+                ]
+          | 5 ->
+              `Assoc
+                [
+                  ("op", `String "local-delete");
+                  ("path", `String (pick state [| "cache.bin"; "/abs" |]));
+                  ("slot", `String (pick state [| "sinter"; "acme"; "" |]));
+                ]
+          | 6 ->
+              `Assoc
+                [
+                  ("content", `String "00");
+                  ("op", `String "local-write");
+                  ("path", `String "a.bin");
+                  ("slot", `String "sinter");
+                ]
+          | 7 -> `Assoc [ ("op", `String "rename"); ("path", `String "a.bin") ]
+          | _ ->
+              `Assoc
+                [
+                  ("extra", `Int 1);
+                  ("op", `String "local-delete");
+                  ("path", `String "a.bin");
+                  ("slot", `String "sinter");
+                ]
+        in
+        ("store-write", v)
+  in
+  let sk = df_mk_opt (Sinter_dataflow.Stream_kind.of_string kind_str) in
+  let valid =
+    Sinter_dataflow.Record.validate sk (df_sinter_json_of_yojson record)
+  in
+  `Assoc
+    [
+      ("form", `String "#record-vector@r1");
+      ("group", `String "records");
+      ("input", `Assoc [ ("kind", `String kind_str); ("record", record) ]);
+      ("result", `String (if valid then "valid" else "invalid"));
+    ]
+
+let df_node_json ~name ~role ~req ~opt ~out : Yojson.Basic.t =
+  `Assoc
+    [
+      ("name", `String name);
+      ("optional-inputs", `List (List.map (fun s -> `String s) opt));
+      ("outputs", `List (List.map (fun s -> `String s) out));
+      ("required-inputs", `List (List.map (fun s -> `String s) req));
+      ("role", `String role);
+    ]
+
+let df_graph_vector state =
+  let graph : Yojson.Basic.t =
+    match Random.State.int state 16 with
+    | 0 ->
+        `Assoc
+          [ ("nodes", `List []); ("sources", `List []); ("streams", `Assoc []) ]
+    | 1 ->
+        let n = 2 + Random.State.int state 3 in
+        let streams =
+          List.init n (fun i -> (Printf.sprintf "s-%d" i, `String "json-value"))
+        in
+        let nodes =
+          List.init (n - 1) (fun i ->
+              df_node_json ~name:(Printf.sprintf "n-%d" i) ~role:"transform"
+                ~req:[ Printf.sprintf "s-%d" i ]
+                ~opt:(if i = 0 then [ "active-streams" ] else [])
+                ~out:[ Printf.sprintf "s-%d" (i + 1) ])
+        in
+        `Assoc
+          [
+            ( "nodes",
+              `List (if Random.State.bool state then List.rev nodes else nodes)
+            );
+            ("sources", `List [ `String "s-0" ]);
+            ("streams", `Assoc streams);
+          ]
+    | 2 ->
+        let out_kind =
+          pick state
+            [|
+              "json-value";
+              "read-intent";
+              "file-content";
+              "canonical-object";
+              "finding";
+            |]
+        in
+        let out_name =
+          pick state [| "core-s"; "acme/s"; "beta/s"; "finding"; "report" |]
+        in
+        let streams =
+          if out_name = "finding" || out_name = "report" then []
+          else [ (out_name, `String out_kind) ]
+        in
+        `Assoc
+          [
+            ( "nodes",
+              `List
+                [
+                  df_node_json ~name:"acme/lint" ~role:"transform" ~req:[]
+                    ~opt:[] ~out:[ out_name ];
+                ] );
+            ("sources", `List []);
+            ("streams", `Assoc streams);
+          ]
+    | 3 ->
+        `Assoc
+          [
+            ( "nodes",
+              `List
+                [
+                  df_node_json ~name:"files" ~role:"transform" ~req:[] ~opt:[]
+                    ~out:[ "files" ];
+                ] );
+            ("sources", `List []);
+            ("streams", `Assoc [ ("files", `String "file-content") ]);
+          ]
+    | 4 ->
+        let via_opt = Random.State.bool state in
+        `Assoc
+          [
+            ( "nodes",
+              `List
+                [
+                  df_node_json ~name:"loop" ~role:"transform"
+                    ~req:(if via_opt then [] else [ "s" ])
+                    ~opt:(if via_opt then [ "s" ] else [])
+                    ~out:[ "s" ];
+                ] );
+            ("sources", `List []);
+            ("streams", `Assoc [ ("s", `String "json-value") ]);
+          ]
+    | 5 ->
+        `Assoc
+          [
+            ( "nodes",
+              `List
+                [
+                  df_node_json ~name:"a" ~role:"transform" ~req:[ "s2" ] ~opt:[]
+                    ~out:[ "s1" ];
+                  df_node_json ~name:"b" ~role:"transform" ~req:[ "s1" ] ~opt:[]
+                    ~out:[ "s2" ];
+                ] );
+            ("sources", `List []);
+            ( "streams",
+              `Assoc
+                [ ("s1", `String "json-value"); ("s2", `String "json-value") ]
+            );
+          ]
+    | 6 ->
+        let sink = pick state [| "finding"; "report"; "store-write" |] in
+        `Assoc
+          [
+            ( "nodes",
+              `List
+                [
+                  df_node_json ~name:"hr" ~role:"host-reader" ~req:[] ~opt:[]
+                    ~out:[ sink ];
+                ] );
+            ("sources", `List []);
+            ("streams", `Assoc []);
+          ]
+    | 7 ->
+        let sink = pick state [| "finding"; "report"; "store-write" |] in
+        let opt = Random.State.bool state in
+        `Assoc
+          [
+            ( "nodes",
+              `List
+                [
+                  df_node_json ~name:"r" ~role:"transform"
+                    ~req:(if opt then [] else [ sink ])
+                    ~opt:(if opt then [ sink ] else [])
+                    ~out:[];
+                ] );
+            ("sources", `List []);
+            ("streams", `Assoc []);
+          ]
+    | 8 ->
+        `Assoc
+          [
+            ( "nodes",
+              `List
+                [
+                  df_node_json ~name:"dup" ~role:"transform" ~req:[] ~opt:[]
+                    ~out:[];
+                  df_node_json ~name:"dup" ~role:"transform" ~req:[] ~opt:[]
+                    ~out:[];
+                ] );
+            ("sources", `List []);
+            ("streams", `Assoc []);
+          ]
+    | 9 ->
+        `Assoc
+          [
+            ( "nodes",
+              `List
+                [
+                  df_node_json ~name:"c" ~role:"transform" ~req:[ "missing" ]
+                    ~opt:[] ~out:[];
+                ] );
+            ("sources", `List []);
+            ("streams", `Assoc [ ("missing", `String "json-value") ]);
+          ]
+    | 10 ->
+        `Assoc
+          [
+            ( "nodes",
+              `List
+                [
+                  df_node_json ~name:"w" ~role:"transform" ~req:[] ~opt:[]
+                    ~out:[ "cfg" ];
+                ] );
+            ("sources", `List [ `String "cfg" ]);
+            ("streams", `Assoc [ ("cfg", `String "json-value") ]);
+          ]
+    | 11 ->
+        `Assoc
+          [
+            ( "nodes",
+              `List
+                [
+                  df_node_json ~name:"discover" ~role:"host-reader" ~req:[]
+                    ~opt:[] ~out:[ "paths" ];
+                  df_node_json ~name:"select" ~role:"transform" ~req:[ "paths" ]
+                    ~opt:[] ~out:[ "intents" ];
+                  df_node_json ~name:"fetch" ~role:"host-reader"
+                    ~req:[ "intents" ] ~opt:[] ~out:[ "files" ];
+                  df_node_json ~name:"check" ~role:"transform" ~req:[ "files" ]
+                    ~opt:[ "absent" ] ~out:[ "finding" ];
+                ] );
+            ("sources", `List []);
+            ( "streams",
+              `Assoc
+                [
+                  ("files", `String "file-content");
+                  ("intents", `String "read-intent");
+                  ("paths", `String "json-value");
+                ] );
+          ]
+    | 12 ->
+        `Assoc
+          [
+            ("nodes", `List []);
+            ("sources", `List []);
+            ( "streams",
+              `Assoc
+                [
+                  ( pick state [| "finding"; "active-streams"; "sinter/x" |],
+                    `String "json-value" );
+                ] );
+          ]
+    | 13 ->
+        `Assoc
+          [
+            ("nodes", `List []);
+            ("sources", `List []);
+            ( "streams",
+              `Assoc
+                [
+                  ( "s",
+                    `String
+                      (pick state
+                         [| "report"; "store-write"; "active-streams" |]) );
+                ] );
+          ]
+    | 14 ->
+        `Assoc
+          [
+            ( "nodes",
+              `List
+                [
+                  df_node_json ~name:"n" ~role:"transform" ~req:[ "s" ]
+                    ~opt:[ "s" ] ~out:[];
+                ] );
+            ("sources", `List [ `String "s" ]);
+            ("streams", `Assoc [ ("s", `String "json-value") ]);
+          ]
+    | _ ->
+        `Assoc
+          [
+            ( "nodes",
+              `List
+                [
+                  df_node_json ~name:"a" ~role:"transform" ~req:[ "in" ] ~opt:[]
+                    ~out:[ "s1"; "s2" ];
+                  df_node_json ~name:"b" ~role:"transform" ~req:[ "s1" ] ~opt:[]
+                    ~out:[ "s3" ];
+                  df_node_json ~name:"c" ~role:"transform" ~req:[ "s2" ] ~opt:[]
+                    ~out:[ "s3" ];
+                  df_node_json ~name:"d" ~role:"transform" ~req:[ "s3" ] ~opt:[]
+                    ~out:[ "report" ];
+                ] );
+            ("sources", `List [ `String "in" ]);
+            ( "streams",
+              `Assoc
+                [
+                  ("in", `String "json-value");
+                  ("s1", `String "json-value");
+                  ("s2", `String "json-value");
+                  ("s3", `String "json-value");
+                ] );
+          ]
+  in
+  let valid =
+    Result.is_ok
+      (Sinter_dataflow.Graph_descriptor.of_json
+         (df_sinter_json_of_yojson graph))
+  in
+  `Assoc
+    [
+      ("form", `String "#graph-vector@r1");
+      ("group", `String "graphs");
+      ("input", graph);
+      ("result", `String (if valid then "valid" else "invalid"));
+    ]
+
+let df_finding_sink_vector state =
+  let count = Random.State.int state 5 in
+  let make_em () =
+    let prod =
+      pick state
+        [| "c1"; "c2"; "acme/lint"; "acme/other"; "beta/lint"; "sinter/bad" |]
+    in
+    let cls =
+      pick state [| "no-test"; "stale-doc"; "acme/warn"; "beta/warn" |]
+    in
+    let subj = pick state [| "billing#cap"; "billing#due" |] in
+    let msg = pick state [| "missing test"; "other message" |] in
+    let ack = Random.State.bool state in
+    let base =
+      [
+        ("ackable", `Bool ack);
+        ("class", `String cls);
+        ("message", `String msg);
+        ("related", `List []);
+        ("subject", `String subj);
+      ]
+    in
+    let rec_json =
+      match Random.State.int state 5 with
+      | 0 -> `Assoc base
+      | 1 | 2 -> `Assoc (("tree", `String "head") :: base)
+      | 3 -> `Assoc (("tree", `String "base") :: base)
+      | _ ->
+          `Assoc
+            [
+              ("ackable", `Bool true);
+              ("class", `String cls);
+              ("message", `String msg);
+              ("subject", `String subj);
+            ]
+    in
+    `Assoc [ ("producer", `String prod); ("record", rec_json) ]
+  in
+  let emissions = List.init count (fun _ -> make_em ()) in
+  let eval =
+    List.fold_left
+      (fun acc em ->
+        match (acc, em) with
+        | Error _, _ -> acc
+        | Ok sink, `Assoc [ ("producer", `String p); ("record", r) ] -> (
+            match
+              ( Sinter_dataflow.Node_name.of_string p,
+                Sinter_findings.Finding_parts.of_json
+                  (df_sinter_json_of_yojson r) )
+            with
+            | Some producer, Ok f ->
+                Sinter_dataflow.Finding_sink.add sink ~producer f
+            | _ ->
+                Error
+                  (Sinter_dataflow.Run_fault.Invalid_input
+                     { what = "emission"; detail = "bad" }))
+        | _ -> invalid_arg "df_finding_sink_vector")
+      (Ok Sinter_dataflow.Finding_sink.empty) emissions
+  in
+  let result, values =
+    match eval with
+    | Ok sink ->
+        let fs =
+          List.map
+            (fun f ->
+              yojson_of_sinter_json (Sinter_findings.Finding_parts.to_json f))
+            (Sinter_dataflow.Finding_sink.findings sink)
+        in
+        ("ok", `Assoc [ ("findings", `List fs) ])
+    | Error _ -> ("failed", `Assoc [])
+  in
+  `Assoc
+    [
+      ("form", `String "#finding-sink-vector@r1");
+      ("group", `String "finding-sink");
+      ("input", `Assoc [ ("emissions", `List emissions) ]);
+      ("result", `String result);
+      ("values", values);
+    ]
+
+module Df_fake_fs = struct
+  type entry =
+    | Regular of string
+    | Dir
+    | Symlink
+    | Other
+    | Read_error
+    | Write_refused
+
+  let nodes : (string list, entry) Hashtbl.t = Hashtbl.create 32
+  let written_store : (string, string) Hashtbl.t = Hashtbl.create 16
+  let written_local : (string, string) Hashtbl.t = Hashtbl.create 16
+  let deleted_store : string list ref = ref []
+  let deleted_local : string list ref = ref []
+
+  let reset entries =
+    Hashtbl.reset nodes;
+    Hashtbl.reset written_store;
+    Hashtbl.reset written_local;
+    deleted_store := [];
+    deleted_local := [];
+    List.iter (fun (k, v) -> Hashtbl.replace nodes k v) entries
+
+  let is_prefix a b =
+    let rec go = function
+      | [], _ :: _ -> true
+      | x :: xs, y :: ys when String.equal x y -> go (xs, ys)
+      | _ -> false
+    in
+    go (a, b)
+
+  let is_implicit_dir names =
+    Hashtbl.fold (fun k _ acc -> acc || is_prefix names k) nodes false
+
+  let proper_ancestors names =
+    let rec go pref = function
+      | [] | [ _ ] -> []
+      | x :: rest ->
+          let next = pref @ [ x ] in
+          next :: go next rest
+    in
+    go [] names
+
+  let parent_of names =
+    match List.rev names with [] | [ _ ] -> [] | _ :: rev -> List.rev rev
+
+  let inspect ~root:_ names =
+    let open Sinter_file_read.Store_fs in
+    if names = [] then Error Invalid_names
+    else
+      let rec check_anc = function
+        | [] -> `Continue
+        | a :: rest -> (
+            match Hashtbl.find_opt nodes a with
+            | Some (Dir | Write_refused) -> check_anc rest
+            | Some Read_error -> `Result (Ok Cannot_read)
+            | Some (Regular _ | Symlink | Other) ->
+                `Result (Ok (Blocked_ancestor a))
+            | None ->
+                if is_implicit_dir a then check_anc rest
+                else `Result (Ok Missing))
+      in
+      match check_anc (proper_ancestors names) with
+      | `Result r -> r
+      | `Continue -> (
+          match Hashtbl.find_opt nodes names with
+          | Some (Regular b) -> Ok (Regular b)
+          | Some Dir -> Ok Directory
+          | Some Symlink -> Ok Symbolic_link
+          | Some Other -> Ok Other_kind
+          | Some Read_error -> Ok Cannot_read
+          | Some Write_refused ->
+              if is_implicit_dir names then Ok Directory else Ok (Regular "")
+          | None -> if is_implicit_dir names then Ok Directory else Ok Missing)
+
+  let ensure_dir ~root:_ names =
+    let open Sinter_file_read.Store_fs in
+    match names with
+    | ".sinter" :: _ ->
+        let rec step pref = function
+          | [] -> Ok ()
+          | x :: rest -> (
+              let cur = pref @ [ x ] in
+              match Hashtbl.find_opt nodes cur with
+              | Some (Dir | Write_refused) -> step cur rest
+              | Some (Regular _ | Symlink | Other | Read_error) ->
+                  Error (Ancestor_not_directory cur)
+              | None ->
+                  if is_implicit_dir cur then (
+                    Hashtbl.replace nodes cur Dir;
+                    step cur rest)
+                  else if
+                    pref <> []
+                    && Hashtbl.find_opt nodes pref = Some Write_refused
+                  then Error (System { names = cur; error = Unix.EACCES })
+                  else (
+                    Hashtbl.replace nodes cur Dir;
+                    step cur rest))
+        in
+        step [] names
+    | _ -> Error Not_in_store
+
+  let write_new_object ~root names bytes =
+    let open Sinter_file_read.Store_fs in
+    match names with
+    | ".sinter" :: "objects" :: _ :: _ -> (
+        let parent = parent_of names in
+        match ensure_dir ~root parent with
+        | Error e -> Error e
+        | Ok () -> (
+            if Hashtbl.find_opt nodes parent = Some Write_refused then
+              Error (System { names; error = Unix.EACCES })
+            else
+              match Hashtbl.find_opt nodes names with
+              | Some Write_refused ->
+                  Error (System { names; error = Unix.EACCES })
+              | Some _ -> Error Target_exists
+              | None ->
+                  if is_implicit_dir names then Error Target_exists
+                  else (
+                    Hashtbl.replace nodes names (Regular bytes);
+                    Hashtbl.replace written_store (String.concat "/" names)
+                      bytes;
+                    Ok ())))
+    | _ -> Error Not_in_store
+
+  let write_local_file ~root names bytes =
+    let open Sinter_file_read.Store_fs in
+    match names with
+    | ".sinter" :: "local" :: _ :: _ -> (
+        let parent = parent_of names in
+        match ensure_dir ~root parent with
+        | Error e -> Error e
+        | Ok () -> (
+            if Hashtbl.find_opt nodes parent = Some Write_refused then
+              Error (System { names; error = Unix.EACCES })
+            else
+              match Hashtbl.find_opt nodes names with
+              | Some Write_refused ->
+                  Error (System { names; error = Unix.EACCES })
+              | Some (Dir | Symlink | Other | Read_error) ->
+                  Error Target_not_regular
+              | Some (Regular _) | None ->
+                  if is_implicit_dir names then Error Target_not_regular
+                  else (
+                    Hashtbl.replace nodes names (Regular bytes);
+                    Hashtbl.replace written_local (String.concat "/" names)
+                      bytes;
+                    Ok ())))
+    | _ -> Error Not_in_store
+
+  let delete_regular_file ~root:_ names =
+    let open Sinter_file_read.Store_fs in
+    match names with
+    | ".sinter" :: area :: _ -> (
+        let rec check_anc = function
+          | [] -> Ok ()
+          | a :: rest -> (
+              match Hashtbl.find_opt nodes a with
+              | Some (Dir | Write_refused) -> check_anc rest
+              | Some (Regular _ | Symlink | Other | Read_error) ->
+                  Error (Ancestor_not_directory a)
+              | None ->
+                  if is_implicit_dir a then check_anc rest
+                  else Error (Ancestor_missing a))
+        in
+        let parent = parent_of names in
+        match check_anc (proper_ancestors names) with
+        | Error e -> Error e
+        | Ok () -> (
+            match Hashtbl.find_opt nodes names with
+            | Some Write_refused ->
+                Error (System { names; error = Unix.EACCES })
+            | Some (Regular _) ->
+                if Hashtbl.find_opt nodes parent = Some Write_refused then
+                  Error (System { names; error = Unix.EACCES })
+                else (
+                  Hashtbl.remove nodes names;
+                  let p = String.concat "/" names in
+                  if String.equal area "objects" then
+                    deleted_store := p :: !deleted_store
+                  else if String.equal area "local" then
+                    deleted_local := p :: !deleted_local;
+                  Ok ())
+            | Some (Dir | Symlink | Other | Read_error) ->
+                Error Target_not_regular
+            | None ->
+                if is_implicit_dir names then Error Target_not_regular
+                else Error Target_missing))
+    | _ -> Error Not_in_store
+end
+
+module Df_sink = Sinter_dataflow.Store_write_sink.Make (Df_fake_fs)
+module Df_run = Sinter_dataflow.Run.Make (Df_fake_fs)
+
+let df_eval_execution (graph_y : Yojson.Basic.t) (sources_y : Yojson.Basic.t)
+    (slots_y : Yojson.Basic.t) (transforms_y : Yojson.Basic.t) =
+  let open Sinter_dataflow in
+  let j_assoc = function
+    | `Assoc xs -> xs
+    | _ -> invalid_arg "expected assoc"
+  in
+  let j_list = function `List xs -> xs | _ -> invalid_arg "expected list" in
+  let j_str = function `String s -> s | _ -> invalid_arg "expected string" in
+  let fail = ("failed", `Assoc []) in
+  match Graph_descriptor.of_json (df_sinter_json_of_yojson graph_y) with
+  | Error _ -> fail
+  | Ok gd -> (
+      let parse_slot entry =
+        let fields = j_assoc entry in
+        match List.assoc_opt "error" fields with
+        | Some (`String "read-error") ->
+            Source_slot.make
+              ~read:(fun p ->
+                Error (Run_fault.Read_error { path = Some p; detail = "err" }))
+              ~paths:(fun () ->
+                Error (Run_fault.Read_error { path = None; detail = "err" }))
+        | _ ->
+            let tbl = Hashtbl.create 8 in
+            let ps = ref [] in
+            List.iter
+              (fun (k, v) ->
+                let p = os_valid_path k in
+                ps := p :: !ps;
+                let fs = j_assoc v in
+                let st =
+                  match j_str (List.assoc "status" fs) with
+                  | "found" ->
+                      let hex =
+                        j_str
+                          (List.assoc "hex" (j_assoc (List.assoc "content" fs)))
+                      in
+                      let b =
+                        df_mk_opt
+                          (Sinter_json.Hex_bytes.decode (decode_valid_text hex))
+                      in
+                      Ok (Record.Found b)
+                  | "no-file" -> Ok Record.No_file
+                  | "symbolic-link" -> Ok Record.Symbolic_link
+                  | "not-a-regular-file" -> Ok Record.Not_a_regular_file
+                  | "read-error" ->
+                      Error
+                        (Run_fault.Read_error { path = Some p; detail = "err" })
+                  | _ -> invalid_arg "bad slot status"
+                in
+                Hashtbl.replace tbl k st)
+              fields;
+            let sorted = List.sort Path.compare !ps in
+            Source_slot.make
+              ~read:(fun p ->
+                let k = Text.encode (Path.to_text p) in
+                Option.value (Hashtbl.find_opt tbl k)
+                  ~default:(Ok Record.No_file))
+              ~paths:(fun () -> Ok sorted)
+      in
+      let parsed_slots =
+        List.fold_left
+          (fun acc (k, v) ->
+            match
+              (acc, Sinter_findings.Slot_name.of_text (decode_valid_text k))
+            with
+            | Ok lst, Some sl -> Ok ((sl, parse_slot v) :: lst)
+            | _ -> Error ())
+          (Ok []) (j_assoc slots_y)
+      in
+      let parsed_sources =
+        List.fold_left
+          (fun acc (k, v) ->
+            match (acc, Stream_name.of_string k, v) with
+            | Ok lst, Some sn, `List items ->
+                Ok ((sn, List.map df_sinter_json_of_yojson items) :: lst)
+            | _ -> Error ())
+          (Ok []) (j_assoc sources_y)
+      in
+      match (parsed_slots, parsed_sources) with
+      | Error (), _ | _, Error () -> fail
+      | Ok slots, Ok sources -> (
+          let transforms = j_assoc transforms_y in
+          let nodes =
+            List.map
+              (fun nd ->
+                match Node_descriptor.role nd with
+                | Node_descriptor.Host_reader ->
+                    let ins =
+                      Node_descriptor.required_inputs nd
+                      @ Node_descriptor.optional_inputs nd
+                    in
+                    let is_br =
+                      List.exists
+                        (fun s ->
+                          Graph_descriptor.kind_of gd s
+                          = Some Stream_kind.Read_intent)
+                        ins
+                    in
+                    if is_br then Node.byte_reader nd
+                    else
+                      let out_s = List.hd (Node_descriptor.outputs nd) in
+                      Node.discovery
+                        (module struct
+                          type state = unit
+
+                          let descriptor = nd
+                          let init () = Ok ()
+                          let on_record () ~stream:_ _ ~emit:_ = Ok ()
+
+                          let finish () ~paths ~emit =
+                            List.iter
+                              (fun (sl, ps) ->
+                                let y =
+                                  `Assoc
+                                    [
+                                      ( "paths",
+                                        `List
+                                          (List.map
+                                             (fun p ->
+                                               `String
+                                                 (Text.encode (Path.to_text p)))
+                                             (List.sort Path.compare ps)) );
+                                      ( "source",
+                                        `String
+                                          (Text.encode
+                                             (Sinter_findings.Slot_name.to_text
+                                                sl)) );
+                                    ]
+                                in
+                                emit out_s
+                                  (Record.json (df_sinter_json_of_yojson y)))
+                              paths;
+                            Ok ()
+                        end)
+                | Node_descriptor.Transform ->
+                    let n_str = Node_name.to_string (Node_descriptor.name nd) in
+                    let cases =
+                      match List.assoc_opt n_str transforms with
+                      | None -> []
+                      | Some obj -> j_list (List.assoc "cases" (j_assoc obj))
+                    in
+                    let decl_ins =
+                      Node_descriptor.required_inputs nd
+                      @ Node_descriptor.optional_inputs nd
+                    in
+                    Node.transform
+                      (module struct
+                        type state = (string, Sinter_json.t list) Hashtbl.t
+
+                        let descriptor = nd
+
+                        let init () =
+                          let tbl = Hashtbl.create 4 in
+                          List.iter
+                            (fun s ->
+                              Hashtbl.replace tbl (Stream_name.to_string s) [])
+                            decl_ins;
+                          Ok tbl
+
+                        let on_record tbl ~stream r ~emit:_ =
+                          let k = Stream_name.to_string stream in
+                          let prev =
+                            Option.value (Hashtbl.find_opt tbl k) ~default:[]
+                          in
+                          Hashtbl.replace tbl k (Record.to_json r :: prev);
+                          Ok tbl
+
+                        let finish tbl ~emit =
+                          let sort_j =
+                            List.sort Sinter_json.compare_canonical
+                          in
+                          let matches c =
+                            let wh = j_assoc (List.assoc "when" (j_assoc c)) in
+                            List.for_all
+                              (fun s ->
+                                let k = Stream_name.to_string s in
+                                let got =
+                                  sort_j
+                                    (Option.value (Hashtbl.find_opt tbl k)
+                                       ~default:[])
+                                in
+                                let exp =
+                                  sort_j
+                                    (List.map df_sinter_json_of_yojson
+                                       (j_list (List.assoc k wh)))
+                                in
+                                List.equal Sinter_json.equal got exp)
+                              decl_ins
+                          in
+                          match List.find_opt matches cases with
+                          | None -> invalid_arg ("no case for " ^ n_str)
+                          | Some c -> (
+                              let cf = j_assoc c in
+                              match List.assoc_opt "fault" cf with
+                              | Some (`Bool true) ->
+                                  Error
+                                    (Run_fault.Invalid_input
+                                       { what = "transform"; detail = "fault" })
+                              | _ -> (
+                                  match List.assoc_opt "emit" cf with
+                                  | None -> Ok ()
+                                  | Some e ->
+                                      List.iter
+                                        (fun (sn_str, items) ->
+                                          let sn =
+                                            df_mk_opt
+                                              (Stream_name.of_string sn_str)
+                                          in
+                                          let kind =
+                                            Option.value
+                                              (Graph_descriptor.kind_of gd sn)
+                                              ~default:Stream_kind.Json_value
+                                          in
+                                          List.iter
+                                            (fun it ->
+                                              let j =
+                                                df_sinter_json_of_yojson it
+                                              in
+                                              let r =
+                                                match Record.of_json kind j with
+                                                | Some r -> r
+                                                | None -> Record.json j
+                                              in
+                                              emit sn r)
+                                            (j_list items))
+                                        (j_assoc e);
+                                      Ok ()))
+                      end))
+              (Graph_descriptor.nodes gd)
+          in
+          match
+            Graph.make
+              ~streams:(Graph_descriptor.streams gd)
+              ~sources:(Graph_descriptor.sources gd)
+              nodes
+          with
+          | Error _ -> fail
+          | Ok g -> (
+              match
+                Df_run.run g ~sources:(List.rev sources) ~slots:(List.rev slots)
+                  ~store:None
+              with
+              | Error _ -> fail
+              | Ok outcome ->
+                  let fs =
+                    List.map
+                      (fun f ->
+                        yojson_of_sinter_json
+                          (Sinter_findings.Finding_parts.to_json f))
+                      outcome.findings
+                  in
+                  let rs =
+                    List.map
+                      (fun r -> yojson_of_sinter_json (Report_record.to_json r))
+                      outcome.reports
+                  in
+                  ( "ok",
+                    `Assoc [ ("findings", `List fs); ("reports", `List rs) ] )))
+      )
+
+let df_execution_vector state =
+  let graph, sources, slots, transforms =
+    match Random.State.int state 11 with
+    | 0 ->
+        let msg = pick state [| "missing test"; "stale" |] in
+        let finding_y =
+          `Assoc
+            [
+              ("ackable", `Bool true);
+              ("class", `String "no-test");
+              ("message", `String msg);
+              ("related", `List []);
+              ("subject", `String "billing#cap");
+              ("tree", `String "head");
+            ]
+        in
+        let rep_y =
+          `Assoc [ ("kind", `String "meta"); ("message", `String "ok") ]
+        in
+        let g =
+          `Assoc
+            [
+              ( "nodes",
+                `List
+                  [
+                    df_node_json ~name:"check" ~role:"transform" ~req:[ "cfg" ]
+                      ~opt:[] ~out:[ "finding"; "report" ];
+                  ] );
+              ("sources", `List [ `String "cfg" ]);
+              ("streams", `Assoc [ ("cfg", `String "json-value") ]);
+            ]
+        in
+        let src_val = `Assoc [ ("enabled", `Bool (Random.State.bool state)) ] in
+        let t =
+          `Assoc
+            [
+              ( "check",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ( "emit",
+                                `Assoc
+                                  [
+                                    ("finding", `List [ finding_y; finding_y ]);
+                                    ("report", `List [ rep_y ]);
+                                  ] );
+                              ("when", `Assoc [ ("cfg", `List [ src_val ]) ]);
+                            ];
+                        ] );
+                  ] );
+            ]
+        in
+        (g, `Assoc [ ("cfg", `List [ src_val ]) ], `Assoc [], t)
+    | 1 ->
+        let g =
+          `Assoc
+            [
+              ( "nodes",
+                `List
+                  [
+                    df_node_json ~name:"p1" ~role:"transform" ~req:[ "src" ]
+                      ~opt:[] ~out:[ "items" ];
+                    df_node_json ~name:"p2" ~role:"transform" ~req:[ "src" ]
+                      ~opt:[] ~out:[ "items" ];
+                    df_node_json ~name:"c" ~role:"transform" ~req:[ "items" ]
+                      ~opt:[] ~out:[ "report" ];
+                  ] );
+              ("sources", `List [ `String "src" ]);
+              ( "streams",
+                `Assoc
+                  [
+                    ("items", `String "json-value");
+                    ("src", `String "json-value");
+                  ] );
+            ]
+        in
+        let item = `Assoc [ ("k", `Int (Random.State.int state 5)) ] in
+        let t =
+          `Assoc
+            [
+              ( "c",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ( "emit",
+                                `Assoc
+                                  [
+                                    ( "report",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ("kind", `String "count");
+                                              ("message", `String "two");
+                                            ];
+                                        ] );
+                                  ] );
+                              ( "when",
+                                `Assoc [ ("items", `List [ item; item ]) ] );
+                            ];
+                        ] );
+                  ] );
+              ( "p1",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ("emit", `Assoc [ ("items", `List [ item ]) ]);
+                              ("when", `Assoc [ ("src", `List [ `Int 1 ]) ]);
+                            ];
+                        ] );
+                  ] );
+              ( "p2",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ("emit", `Assoc [ ("items", `List [ item ]) ]);
+                              ("when", `Assoc [ ("src", `List [ `Int 1 ]) ]);
+                            ];
+                        ] );
+                  ] );
+            ]
+        in
+        (g, `Assoc [ ("src", `List [ `Int 1 ]) ], `Assoc [], t)
+    | 2 ->
+        let b = df_random_bytes state 4 in
+        let file_status =
+          match Random.State.int state 5 with
+          | 0 ->
+              `Assoc
+                [ ("content", df_hex_payload b); ("status", `String "found") ]
+          | 1 -> `Assoc [ ("status", `String "symbolic-link") ]
+          | 2 -> `Assoc [ ("status", `String "not-a-regular-file") ]
+          | 3 -> `Assoc [ ("status", `String "read-error") ]
+          | _ -> `Assoc [ ("status", `String "no-file") ]
+        in
+        let expected_fc =
+          match file_status with
+          | `Assoc [ ("content", c); ("status", `String "found") ] ->
+              `Assoc
+                [
+                  ("content", c);
+                  ("path", `String "a.bin");
+                  ("source", `String "head");
+                  ("status", `String "found");
+                ]
+          | `Assoc [ ("status", `String st) ] ->
+              `Assoc
+                [
+                  ("path", `String "a.bin");
+                  ("source", `String "head");
+                  ("status", `String st);
+                ]
+          | _ -> invalid_arg "unexpected status"
+        in
+        let g =
+          `Assoc
+            [
+              ( "nodes",
+                `List
+                  [
+                    df_node_json ~name:"hr" ~role:"host-reader" ~req:[ "ri" ]
+                      ~opt:[] ~out:[ "fc" ];
+                    df_node_json ~name:"c" ~role:"transform" ~req:[ "fc" ]
+                      ~opt:[] ~out:[ "report" ];
+                  ] );
+              ("sources", `List [ `String "ri" ]);
+              ( "streams",
+                `Assoc
+                  [
+                    ("fc", `String "file-content"); ("ri", `String "read-intent");
+                  ] );
+            ]
+        in
+        let intent =
+          `Assoc [ ("path", `String "a.bin"); ("source", `String "head") ]
+        in
+        let t =
+          `Assoc
+            [
+              ( "c",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ( "emit",
+                                `Assoc
+                                  [
+                                    ( "report",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ("kind", `String "read");
+                                              ("message", `String "done");
+                                            ];
+                                        ] );
+                                  ] );
+                              ("when", `Assoc [ ("fc", `List [ expected_fc ]) ]);
+                            ];
+                        ] );
+                  ] );
+            ]
+        in
+        ( g,
+          `Assoc [ ("ri", `List [ intent; intent ]) ],
+          `Assoc [ ("head", `Assoc [ ("a.bin", file_status) ]) ],
+          t )
+    | 3 ->
+        let select_bad = Random.State.bool state in
+        let chosen = if select_bad then "secret.bin" else "docs/a.md" in
+        let g =
+          `Assoc
+            [
+              ( "nodes",
+                `List
+                  [
+                    df_node_json ~name:"discover" ~role:"host-reader" ~req:[]
+                      ~opt:[] ~out:[ "paths" ];
+                    df_node_json ~name:"select" ~role:"transform"
+                      ~req:[ "paths" ] ~opt:[] ~out:[ "intents" ];
+                    df_node_json ~name:"fetch" ~role:"host-reader"
+                      ~req:[ "intents" ] ~opt:[] ~out:[ "files" ];
+                    df_node_json ~name:"check" ~role:"transform"
+                      ~req:[ "files" ] ~opt:[] ~out:[ "report" ];
+                  ] );
+              ("sources", `List []);
+              ( "streams",
+                `Assoc
+                  [
+                    ("files", `String "file-content");
+                    ("intents", `String "read-intent");
+                    ("paths", `String "json-value");
+                  ] );
+            ]
+        in
+        let slots =
+          `Assoc
+            [
+              ( "work",
+                `Assoc
+                  [
+                    ( "docs/a.md",
+                      `Assoc
+                        [
+                          ("content", df_hex_payload "hi");
+                          ("status", `String "found");
+                        ] );
+                    ("secret.bin", `Assoc [ ("status", `String "read-error") ]);
+                  ] );
+            ]
+        in
+        let t =
+          `Assoc
+            [
+              ( "check",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ( "emit",
+                                `Assoc
+                                  [
+                                    ( "report",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ("kind", `String "ok");
+                                              ("message", `String "read good");
+                                            ];
+                                        ] );
+                                  ] );
+                              ( "when",
+                                `Assoc
+                                  [
+                                    ( "files",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ("content", df_hex_payload "hi");
+                                              ("path", `String "docs/a.md");
+                                              ("source", `String "work");
+                                              ("status", `String "found");
+                                            ];
+                                        ] );
+                                  ] );
+                            ];
+                        ] );
+                  ] );
+              ( "select",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ( "emit",
+                                `Assoc
+                                  [
+                                    ( "intents",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ("path", `String chosen);
+                                              ("source", `String "work");
+                                            ];
+                                        ] );
+                                  ] );
+                              ( "when",
+                                `Assoc
+                                  [
+                                    ( "paths",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ( "paths",
+                                                `List
+                                                  [
+                                                    `String "docs/a.md";
+                                                    `String "secret.bin";
+                                                  ] );
+                                              ("source", `String "work");
+                                            ];
+                                        ] );
+                                  ] );
+                            ];
+                        ] );
+                  ] );
+            ]
+        in
+        (g, `Assoc [], slots, t)
+    | 4 ->
+        let cls = pick state [| "acme/warn"; "no-test"; "beta/warn" |] in
+        let f =
+          `Assoc
+            [
+              ("ackable", `Bool true);
+              ("class", `String cls);
+              ("message", `String "m");
+              ("related", `List []);
+              ("subject", `String "s");
+              ("tree", `String "head");
+            ]
+        in
+        let g =
+          `Assoc
+            [
+              ( "nodes",
+                `List
+                  [
+                    df_node_json ~name:"acme/lint" ~role:"transform" ~req:[]
+                      ~opt:[] ~out:[ "raw" ];
+                    df_node_json ~name:"fwd" ~role:"transform" ~req:[ "raw" ]
+                      ~opt:[] ~out:[ "finding" ];
+                  ] );
+              ("sources", `List []);
+              ("streams", `Assoc [ ("raw", `String "finding") ]);
+            ]
+        in
+        let t =
+          `Assoc
+            [
+              ( "acme/lint",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ("emit", `Assoc [ ("raw", `List [ f ]) ]);
+                              ("when", `Assoc []);
+                            ];
+                        ] );
+                  ] );
+              ( "fwd",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ("emit", `Assoc [ ("finding", `List [ f ]) ]);
+                              ("when", `Assoc [ ("raw", `List [ f ]) ]);
+                            ];
+                        ] );
+                  ] );
+            ]
+        in
+        (g, `Assoc [], `Assoc [], t)
+    | 5 ->
+        let kind = pick state [| "acme/info"; "meta"; "beta/info" |] in
+        let g =
+          `Assoc
+            [
+              ( "nodes",
+                `List
+                  [
+                    df_node_json ~name:"acme/lint" ~role:"transform" ~req:[]
+                      ~opt:[] ~out:[ "report" ];
+                  ] );
+              ("sources", `List []);
+              ("streams", `Assoc []);
+            ]
+        in
+        let t =
+          `Assoc
+            [
+              ( "acme/lint",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ( "emit",
+                                `Assoc
+                                  [
+                                    ( "report",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ("kind", `String kind);
+                                              ("message", `String "hi");
+                                            ];
+                                        ] );
+                                  ] );
+                              ("when", `Assoc []);
+                            ];
+                        ] );
+                  ] );
+            ]
+        in
+        (g, `Assoc [], `Assoc [], t)
+    | 6 ->
+        let g =
+          `Assoc
+            [
+              ( "nodes",
+                `List
+                  [
+                    df_node_json ~name:"c" ~role:"transform"
+                      ~req:[ "active-streams" ] ~opt:[ "opt" ] ~out:[ "report" ];
+                  ] );
+              ("sources", `List []);
+              ("streams", `Assoc []);
+            ]
+        in
+        let t =
+          `Assoc
+            [
+              ( "c",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ( "emit",
+                                `Assoc
+                                  [
+                                    ( "report",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ("kind", `String "meta");
+                                              ("message", `String "seen");
+                                            ];
+                                        ] );
+                                  ] );
+                              ( "when",
+                                `Assoc
+                                  [
+                                    ( "active-streams",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ( "streams",
+                                                `List [ `String "report" ] );
+                                            ];
+                                        ] );
+                                    ("opt", `List []);
+                                  ] );
+                            ];
+                        ] );
+                  ] );
+            ]
+        in
+        (g, `Assoc [], `Assoc [], t)
+    | 7 ->
+        let g =
+          `Assoc
+            [
+              ( "nodes",
+                `List
+                  [
+                    df_node_json ~name:"good" ~role:"transform" ~req:[] ~opt:[]
+                      ~out:[ "report" ];
+                    df_node_json ~name:"bad" ~role:"transform" ~req:[] ~opt:[]
+                      ~out:[];
+                  ] );
+              ("sources", `List []);
+              ("streams", `Assoc []);
+            ]
+        in
+        let t =
+          `Assoc
+            [
+              ( "bad",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc [ ("fault", `Bool true); ("when", `Assoc []) ];
+                        ] );
+                  ] );
+              ( "good",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ( "emit",
+                                `Assoc
+                                  [
+                                    ( "report",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ("kind", `String "meta");
+                                              ("message", `String "withheld");
+                                            ];
+                                        ] );
+                                  ] );
+                              ("when", `Assoc []);
+                            ];
+                        ] );
+                  ] );
+            ]
+        in
+        (g, `Assoc [], `Assoc [], t)
+    | 8 ->
+        let g =
+          `Assoc
+            [
+              ( "nodes",
+                `List
+                  [
+                    df_node_json ~name:"w" ~role:"transform" ~req:[] ~opt:[]
+                      ~out:[ "store-write" ];
+                  ] );
+              ("sources", `List []);
+              ("streams", `Assoc []);
+            ]
+        in
+        let t =
+          `Assoc
+            [
+              ( "w",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ( "emit",
+                                `Assoc
+                                  [
+                                    ( "store-write",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ("op", `String "local-delete");
+                                              ("path", `String "a.txt");
+                                              ("slot", `String "sinter");
+                                            ];
+                                        ] );
+                                  ] );
+                              ("when", `Assoc []);
+                            ];
+                        ] );
+                  ] );
+            ]
+        in
+        (g, `Assoc [], `Assoc [], t)
+    | 9 ->
+        let o = pick state [| df_ext_acme; df_ext_other; df_name_obj |] in
+        let envelope =
+          `Assoc [ ("id", `String (df_cid_str o)); ("object", df_obj_json o) ]
+        in
+        let g =
+          `Assoc
+            [
+              ( "nodes",
+                `List
+                  [
+                    df_node_json ~name:"acme/lint" ~role:"transform" ~req:[]
+                      ~opt:[] ~out:[ "objs" ];
+                    df_node_json ~name:"fwd" ~role:"transform" ~req:[ "objs" ]
+                      ~opt:[] ~out:[ "report" ];
+                  ] );
+              ("sources", `List []);
+              ("streams", `Assoc [ ("objs", `String "canonical-object") ]);
+            ]
+        in
+        let t =
+          `Assoc
+            [
+              ( "acme/lint",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ("emit", `Assoc [ ("objs", `List [ envelope ]) ]);
+                              ("when", `Assoc []);
+                            ];
+                        ] );
+                  ] );
+              ( "fwd",
+                `Assoc
+                  [
+                    ( "cases",
+                      `List
+                        [
+                          `Assoc
+                            [
+                              ( "emit",
+                                `Assoc
+                                  [
+                                    ( "report",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ("kind", `String "seen");
+                                              ("message", `String "object");
+                                            ];
+                                        ] );
+                                  ] );
+                              ("when", `Assoc [ ("objs", `List [ envelope ]) ]);
+                            ];
+                        ] );
+                  ] );
+            ]
+        in
+        (g, `Assoc [], `Assoc [], t)
+    | _ ->
+        let g =
+          `Assoc
+            [
+              ("nodes", `List []);
+              ("sources", `List [ `String "cfg" ]);
+              ("streams", `Assoc [ ("cfg", `String "read-intent") ]);
+            ]
+        in
+        let sources =
+          match Random.State.int state 4 with
+          | 0 -> `Assoc []
+          | 1 -> `Assoc [ ("cfg", `Int 1) ]
+          | 2 ->
+              `Assoc
+                [
+                  ( "cfg",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("path", `String "/abs"); ("source", `String "head");
+                          ];
+                      ] );
+                ]
+          | _ -> `Assoc [ ("cfg", `List []); ("extra", `List []) ]
+        in
+        (g, sources, `Assoc [], `Assoc [])
+  in
+  let result, values = df_eval_execution graph sources slots transforms in
+  `Assoc
+    [
+      ("form", `String "#execution-vector@r1");
+      ("group", `String "execution");
+      ( "input",
+        `Assoc
+          [
+            ("graph", graph);
+            ("source-slots", slots);
+            ("sources", sources);
+            ("transforms", transforms);
+          ] );
+      ("result", `String result);
+      ("values", values);
+    ]
+
+let df_run_after_read_error target emissions =
+  let open Sinter_dataflow in
+  let name s = df_mk_opt (Stream_name.of_string s) in
+  let ri = name "ri" in
+  let fc = name "fc" in
+  let transform node_name outputs finish =
+    Node.transform
+      (module struct
+        type state = unit
+
+        let descriptor =
+          df_mk_opt
+            (Node_descriptor.make ~name:node_name ~role:Transform
+               ~required_inputs:[] ~optional_inputs:[] ~outputs)
+
+        let init () = Ok ()
+        let on_record () ~stream:_ _ ~emit:_ = Ok ()
+
+        let finish () ~emit =
+          finish emit;
+          Ok ()
+      end)
+  in
+  let producers = List.sort_uniq Node_name.compare (List.map fst emissions) in
+  let emitters =
+    List.map
+      (fun producer ->
+        transform producer [ Stream_name.store_write ] (fun emit ->
+            List.iter
+              (fun (p, intent) ->
+                if Node_name.equal p producer then
+                  emit Stream_name.store_write (Record.store_write intent))
+              emissions))
+      producers
+  in
+  let work =
+    df_mk_opt (Sinter_findings.Slot_name.of_text (decode_valid_text "work"))
+  in
+  let trigger =
+    transform
+      (df_mk_opt (Node_name.of_string "read-trigger"))
+      [ ri ]
+      (fun emit ->
+        emit ri (Record.read_intent ~source:work (os_valid_path "a.md")))
+  in
+  let fetch =
+    Node.byte_reader
+      (df_mk_opt
+         (Node_descriptor.make
+            ~name:(df_mk_opt (Node_name.of_string "fetch"))
+            ~role:Host_reader ~required_inputs:[ ri ] ~optional_inputs:[]
+            ~outputs:[ fc ]))
+  in
+  let slot =
+    Source_slot.make
+      ~read:(fun path ->
+        Error
+          (Run_fault.Read_error
+             { path = Some path; detail = "the system cannot read the file" }))
+      ~paths:(fun () -> Ok [])
+  in
+  match
+    Graph.make
+      ~streams:[ (ri, Stream_kind.Read_intent); (fc, Stream_kind.File_content) ]
+      ~sources:[]
+      (emitters @ [ trigger; fetch ])
+  with
+  | Error _ -> ("ok", `Assoc [])
+  | Ok g -> (
+      match
+        Df_run.run g ~sources:[] ~slots:[ (work, slot) ] ~store:(Some target)
+      with
+      | Error (Run_fault.Read_error _) -> ("failed", `Assoc [])
+      | _ -> ("ok", `Assoc []))
+
+let df_store_write_sink_vector state =
+  let ( files_y,
+        base_y,
+        persons_y,
+        agent_exec,
+        person_confirmed,
+        prior_read_err,
+        emissions_y ) =
+    match Random.State.int state 11 with
+    | 0 -> (`Assoc [], None, None, false, false, false, [])
+    | 1 ->
+        let confirmed = Random.State.bool state in
+        let agent = Random.State.bool state in
+        let existing_same = Random.State.bool state in
+        let files =
+          if existing_same then
+            `Assoc
+              [
+                ( df_obj_path_str df_appr_1,
+                  `Assoc
+                    [
+                      ( "content",
+                        `String (Sinter_ontology.Object.bytes df_appr_1) );
+                      ("status", `String "found");
+                    ] );
+              ]
+          else `Assoc []
+        in
+        let ems =
+          [
+            `Assoc
+              [
+                ( "intent",
+                  `Assoc
+                    [
+                      ("confirm", `List [ `String "approves cap" ]);
+                      ( "object",
+                        df_obj_json
+                          (if existing_same then df_appr_1
+                           else pick state [| df_appr_1; df_appr_2 |]) );
+                      ("op", `String "object-write");
+                    ] );
+                ("producer", `String "writer");
+              ];
+          ]
+        in
+        (files, None, None, agent, confirmed, false, ems)
+    | 2 ->
+        let ts =
+          pick state
+            [|
+              "2024-02-29T00:00:00Z";
+              "2000-02-29T23:59:59Z";
+              "2026-02-29T12:00:00Z";
+              "1900-02-29T12:00:00Z";
+              "2026-10-31t14:05:09Z";
+              "2026-10-31T14:05:60Z";
+              "2026-04-31T00:00:00Z";
+            |]
+        in
+        let o =
+          df_mk_opt
+            (Sinter_ontology.Object.approval
+               ~by:(decode_valid_text "Ada Lovelace <ada@example.com>")
+               ~judges:df_req_cid ~revises:[] ~ts:(decode_valid_text ts) ())
+        in
+        ( `Assoc [],
+          None,
+          None,
+          false,
+          true,
+          false,
+          [
+            `Assoc
+              [
+                ( "intent",
+                  `Assoc
+                    [
+                      ("object", df_obj_json o); ("op", `String "object-write");
+                    ] );
+                ("producer", `String "writer");
+              ];
+          ] )
+    | 3 ->
+        let prod = pick state [| "acme/w"; "other/w"; "writer" |] in
+        let target_obj = pick state [| df_ext_acme; df_ext_other |] in
+        let with_confirm = Random.State.bool state in
+        let confirmed = Random.State.bool state in
+        let base_fields =
+          [ ("object", df_obj_json target_obj); ("op", `String "object-write") ]
+        in
+        let fields =
+          if with_confirm then
+            ("confirm", `List [ `String "ext item" ]) :: base_fields
+          else base_fields
+        in
+        ( `Assoc [],
+          None,
+          None,
+          Random.State.bool state,
+          confirmed,
+          false,
+          [ `Assoc [ ("intent", `Assoc fields); ("producer", `String prod) ] ]
+        )
+    | 4 ->
+        let in_base = Random.State.bool state in
+        let good_void = Random.State.bool state in
+        let v = if good_void then df_void_d1_ok else df_void_d1_bad in
+        let files =
+          if in_base then `Assoc []
+          else
+            `Assoc
+              [
+                ( df_obj_path_str df_decl_1,
+                  `Assoc
+                    [
+                      ( "content",
+                        `String (Sinter_ontology.Object.bytes df_decl_1) );
+                      ("status", `String "found");
+                    ] );
+              ]
+        in
+        let base =
+          if in_base then
+            Some
+              (`Assoc
+                 [
+                   ( df_obj_path_str df_decl_1,
+                     `String (Sinter_ontology.Object.bytes df_decl_1) );
+                   ( ".sinter/objects/aa/aa000000000000000000000000000000.json",
+                     `String "corrupt unrelated" );
+                 ])
+          else None
+        in
+        ( files,
+          base,
+          None,
+          false,
+          true,
+          false,
+          [
+            `Assoc
+              [
+                ( "intent",
+                  `Assoc
+                    [
+                      ("object", df_obj_json v); ("op", `String "object-write");
+                    ] );
+                ("producer", `String "writer");
+              ];
+          ] )
+    | 5 ->
+        let same_batch = Random.State.bool state in
+        let persons =
+          match Random.State.int state 3 with
+          | 0 -> None
+          | 1 -> Some (`List [ `String "Ada Lovelace <ada@example.com>" ])
+          | _ -> Some (`List [ `String "Bo Chen <bo@example.com>" ])
+        in
+        let files =
+          let a1_entry =
+            ( df_obj_path_str df_appr_1,
+              `Assoc
+                [
+                  ("content", `String (Sinter_ontology.Object.bytes df_appr_1));
+                  ("status", `String "found");
+                ] )
+          in
+          if same_batch then `Assoc [ a1_entry ]
+          else
+            `Assoc
+              [
+                a1_entry;
+                ( df_obj_path_str df_void_a1_ada,
+                  `Assoc
+                    [
+                      ( "content",
+                        `String (Sinter_ontology.Object.bytes df_void_a1_ada) );
+                      ("status", `String "found");
+                    ] );
+              ]
+        in
+        let del =
+          `Assoc
+            [
+              ( "intent",
+                `Assoc
+                  [
+                    ("id", `String (df_cid_str df_appr_1));
+                    ("op", `String "object-delete");
+                    ("void", `String (df_cid_str df_void_a1_ada));
+                  ] );
+              ("producer", `String "writer");
+            ]
+        in
+        let ems =
+          if same_batch then
+            [
+              `Assoc
+                [
+                  ( "intent",
+                    `Assoc
+                      [
+                        ("object", df_obj_json df_void_a1_ada);
+                        ("op", `String "object-write");
+                      ] );
+                  ("producer", `String "writer");
+                ];
+              del;
+            ]
+          else if Random.State.bool state then
+            [
+              del;
+              `Assoc
+                [
+                  ( "intent",
+                    `Assoc
+                      [
+                        ("id", `String (df_cid_str df_appr_1));
+                        ("op", `String "object-delete");
+                        ("void", `String (df_cid_str df_void_a1_bo));
+                      ] );
+                  ("producer", `String "w2");
+                ];
+            ]
+          else [ del ]
+        in
+        let files =
+          if same_batch then files
+          else
+            match files with
+            | `Assoc xs ->
+                `Assoc
+                  (( df_obj_path_str df_void_a1_bo,
+                     `Assoc
+                       [
+                         ( "content",
+                           `String (Sinter_ontology.Object.bytes df_void_a1_bo)
+                         );
+                         ("status", `String "found");
+                       ] )
+                  :: xs)
+            | other -> other
+        in
+        (files, None, persons, false, true, false, ems)
+    | 6 ->
+        let prod = pick state [| "writer"; "acme/w" |] in
+        let slot = pick state [| "sinter"; "acme"; "other" |] in
+        let bytes = df_random_bytes state 6 in
+        let conflict = Random.State.int state 4 in
+        let em1 =
+          `Assoc
+            [
+              ( "intent",
+                `Assoc
+                  [
+                    ("content", df_hex_payload bytes);
+                    ("op", `String "local-write");
+                    ("path", `String "dir");
+                    ("slot", `String slot);
+                  ] );
+              ("producer", `String prod);
+            ]
+        in
+        let ems =
+          match conflict with
+          | 0 -> [ em1 ]
+          | 1 ->
+              [
+                em1;
+                `Assoc
+                  [
+                    ( "intent",
+                      `Assoc
+                        [
+                          ("op", `String "local-delete");
+                          ("path", `String "dir");
+                          ("slot", `String slot);
+                        ] );
+                    ("producer", `String prod);
+                  ];
+              ]
+          | 2 ->
+              [
+                em1;
+                `Assoc
+                  [
+                    ( "intent",
+                      `Assoc
+                        [
+                          ("content", df_hex_payload "xx");
+                          ("op", `String "local-write");
+                          ("path", `String "dir/child");
+                          ("slot", `String slot);
+                        ] );
+                    ("producer", `String prod);
+                  ];
+              ]
+          | _ ->
+              [
+                em1;
+                `Assoc
+                  [
+                    ( "intent",
+                      `Assoc
+                        [
+                          ("content", df_hex_payload (bytes ^ "diff"));
+                          ("op", `String "local-write");
+                          ("path", `String "dir");
+                          ("slot", `String slot);
+                        ] );
+                    ("producer", `String prod);
+                  ];
+              ]
+        in
+        (`Assoc [], None, None, true, false, false, ems)
+    | 7 ->
+        let exists = Random.State.bool state in
+        let refused_parent = Random.State.bool state in
+        let files =
+          let l =
+            (if refused_parent then
+               [
+                 ( ".sinter/local/sinter",
+                   `Assoc [ ("status", `String "write-refused") ] );
+               ]
+             else [])
+            @
+            if exists then
+              [
+                ( ".sinter/local/sinter/f.txt",
+                  `Assoc
+                    [ ("content", `String "old"); ("status", `String "found") ]
+                );
+              ]
+            else []
+          in
+          `Assoc l
+        in
+        let ems =
+          [
+            `Assoc
+              [
+                ( "intent",
+                  `Assoc
+                    [
+                      ("op", `String "local-delete");
+                      ("path", `String "f.txt");
+                      ("slot", `String "sinter");
+                    ] );
+                ("producer", `String "writer");
+              ];
+          ]
+        in
+        (files, None, None, false, false, false, ems)
+    | 8 ->
+        let blocker =
+          pick state
+            [|
+              (".sinter", `Assoc [ ("status", `String "symbolic-link") ]);
+              ( ".sinter/objects",
+                `Assoc [ ("content", `String "f"); ("status", `String "found") ]
+              );
+              (".sinter/objects", `Assoc [ ("status", `String "read-error") ]);
+              (".sinter/objects", `Assoc [ ("status", `String "write-refused") ]);
+              ( df_obj_path_str df_appr_1,
+                `Assoc
+                  [ ("content", `String "diff"); ("status", `String "found") ]
+              );
+            |]
+        in
+        ( `Assoc [ blocker ],
+          None,
+          None,
+          false,
+          true,
+          false,
+          [
+            `Assoc
+              [
+                ( "intent",
+                  `Assoc
+                    [
+                      ("object", df_obj_json df_appr_1);
+                      ("op", `String "object-write");
+                    ] );
+                ("producer", `String "writer");
+              ];
+          ] )
+    | 9 ->
+        let files =
+          `Assoc
+            [
+              ( df_obj_path_str df_ext_acme,
+                `Assoc
+                  [
+                    ( "content",
+                      `String (Sinter_ontology.Object.bytes df_ext_acme) );
+                    ("status", `String "found");
+                  ] );
+              ( df_obj_path_str df_void_ext_acme,
+                `Assoc
+                  [
+                    ( "content",
+                      `String (Sinter_ontology.Object.bytes df_void_ext_acme) );
+                    ("status", `String "found");
+                  ] );
+            ]
+        in
+        let prod = pick state [| "acme/w"; "other/w" |] in
+        ( files,
+          None,
+          None,
+          false,
+          false,
+          false,
+          [
+            `Assoc
+              [
+                ( "intent",
+                  `Assoc
+                    [
+                      ("id", `String (df_cid_str df_ext_acme));
+                      ("op", `String "object-delete");
+                      ("void", `String (df_cid_str df_void_ext_acme));
+                    ] );
+                ("producer", `String prod);
+              ];
+          ] )
+    | _ ->
+        let prod, slot =
+          pick state [| ("writer", "sinter"); ("acme/w", "acme") |]
+        in
+        let ems =
+          List.init (Random.State.int state 3) (fun i ->
+              `Assoc
+                [
+                  ( "intent",
+                    `Assoc
+                      [
+                        ("content", df_hex_payload (df_random_bytes state 4));
+                        ("op", `String "local-write");
+                        ("path", `String (Printf.sprintf "f%d" i));
+                        ("slot", `String slot);
+                      ] );
+                  ("producer", `String prod);
+                ])
+        in
+        (`Assoc [], None, None, false, false, true, ems)
+  in
+  let decode_bytes_y = function
+    | `String s -> s
+    | `Assoc [ ("hex", `String h) ] ->
+        df_mk_opt (Sinter_json.Hex_bytes.decode (decode_valid_text h))
+    | _ -> invalid_arg "decode_bytes_y"
+  in
+  let j_assoc = function
+    | `Assoc xs -> xs
+    | _ -> invalid_arg "expected assoc"
+  in
+  let j_str = function `String s -> s | _ -> invalid_arg "expected str" in
+  let fake_entries =
+    List.map
+      (fun (k, v) ->
+        let fs = j_assoc v in
+        let e =
+          match j_str (List.assoc "status" fs) with
+          | "found" ->
+              Df_fake_fs.Regular (decode_bytes_y (List.assoc "content" fs))
+          | "directory" -> Df_fake_fs.Dir
+          | "symbolic-link" -> Df_fake_fs.Symlink
+          | "not-a-regular-file" -> Df_fake_fs.Other
+          | "read-error" -> Df_fake_fs.Read_error
+          | "write-refused" -> Df_fake_fs.Write_refused
+          | _ -> invalid_arg "bad status"
+        in
+        (String.split_on_char '/' k, e))
+      (j_assoc files_y)
+  in
+  let base_store =
+    Option.map
+      (fun by ->
+        List.fold_left
+          (fun acc (k, v) ->
+            match
+              Sinter_object_store.Store_file.classify (os_valid_path k)
+                (decode_bytes_y v)
+            with
+            | Sinter_object_store.Store_file.Valid o ->
+                Sinter_object_store.Store.add acc o
+            | _ -> acc)
+          Sinter_object_store.Store.empty (j_assoc by))
+      base_y
+  in
+  let persons =
+    match persons_y with
+    | None -> Sinter_ontology.Persons.unbound
+    | Some (`List ps) ->
+        Sinter_ontology.Persons.listed
+          (List.map (fun p -> decode_valid_text (j_str p)) ps)
+    | _ -> invalid_arg "bad persons"
+  in
+  let target : Sinter_dataflow.Store_write_sink.target =
+    {
+      root = "r";
+      base = base_store;
+      persons;
+      agent_execution = agent_exec;
+      confirm = (fun _ -> person_confirmed);
+    }
+  in
+  Df_fake_fs.reset fake_entries;
+  let parsed_ems =
+    List.fold_left
+      (fun acc em ->
+        match (acc, em) with
+        | Ok lst, `Assoc [ ("intent", iy); ("producer", `String p) ] -> (
+            match
+              ( Sinter_dataflow.Node_name.of_string p,
+                Sinter_dataflow.Store_write_intent.of_json
+                  (df_sinter_json_of_yojson iy) )
+            with
+            | Some pn, Some intent -> Ok ((pn, intent) :: lst)
+            | _ -> Error ())
+        | _ -> Error ())
+      (Ok []) emissions_y
+  in
+  let result, values =
+    match parsed_ems with
+    | Ok rev_ems when prior_read_err ->
+        df_run_after_read_error target (List.rev rev_ems)
+    | _ -> (
+        match parsed_ems with
+        | Error () -> ("failed", `Assoc [])
+        | Ok rev_ems -> (
+            match Df_sink.evaluate target (List.rev rev_ems) with
+            | Error _ -> ("failed", `Assoc [])
+            | Ok outcome ->
+                let ws = ref [] in
+                let ds = ref [] in
+                let wl = ref [] in
+                let dl = ref [] in
+                List.iter
+                  (fun (p, st) ->
+                    let ps = Text.encode (Path.to_text p) in
+                    match (Sinter_object_store.Store_layout.area p, st) with
+                    | ( Sinter_object_store.Store_layout.Store,
+                        Sinter_object_store.Store_write.Create ) ->
+                        ws :=
+                          ( ps,
+                            df_hex_payload
+                              (Hashtbl.find Df_fake_fs.written_store ps) )
+                          :: !ws
+                    | ( Sinter_object_store.Store_layout.Store,
+                        Sinter_object_store.Store_write.Delete ) ->
+                        ds := `String ps :: !ds
+                    | ( Sinter_object_store.Store_layout.Local,
+                        ( Sinter_object_store.Store_write.Create
+                        | Sinter_object_store.Store_write.Replace ) ) ->
+                        wl :=
+                          ( ps,
+                            df_hex_payload
+                              (Hashtbl.find Df_fake_fs.written_local ps) )
+                          :: !wl
+                    | ( Sinter_object_store.Store_layout.Local,
+                        Sinter_object_store.Store_write.Delete ) ->
+                        dl := `String ps :: !dl
+                    | _ -> ())
+                  outcome.steps;
+                let conf =
+                  List.map
+                    (fun m ->
+                      `String (Text.encode (Sinter_findings.Message.to_text m)))
+                    outcome.confirm_items
+                in
+                ( "ok",
+                  `Assoc
+                    [
+                      ("confirm", `List conf);
+                      ("deleted-local-files", `List (List.rev !dl));
+                      ("deleted-store-files", `List (List.rev !ds));
+                      ("written-local-files", `Assoc !wl);
+                      ("written-store-files", `Assoc !ws);
+                    ] )))
+  in
+  let input_fields =
+    [ ("emissions", `List emissions_y); ("files", files_y) ]
+    @ (match base_y with Some b -> [ ("base", b) ] | None -> [])
+    @ (match persons_y with Some p -> [ ("persons", p) ] | None -> [])
+    @ (if agent_exec then [ ("agent-execution", `Bool true) ] else [])
+    @ (if person_confirmed then [ ("person-confirmed", `Bool true) ] else [])
+    @ if prior_read_err then [ ("read-error", `Bool true) ] else []
+  in
+  `Assoc
+    [
+      ("form", `String "#store-write-sink-vector@r1");
+      ("group", `String "store-write-sink");
+      ("input", `Assoc input_fields);
+      ("result", `String result);
+      ("values", values);
+    ]
+
+let generate_dataflow ~count state =
+  List.init count (fun index ->
+      match index mod 5 with
+      | 0 -> df_record_vector state
+      | 1 -> df_graph_vector state
+      | 2 -> df_execution_vector state
+      | 3 -> df_finding_sink_vector state
+      | _ -> df_store_write_sink_vector state)
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
@@ -3809,6 +6569,7 @@ let designs : design list =
     { name = "findings"; generate = generate_findings };
     { name = "object-store"; generate = generate_object_store };
     { name = "packs"; generate = generate_packs };
+    { name = "dataflow"; generate = generate_dataflow };
   ]
 
 let usage =

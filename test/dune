@@ -53,6 +53,7 @@
   sinter_json
   sinter_ontology
   sinter_object_store
+  sinter_dataflow
   sinter_toml
   sinter_data_forms_toml
   sinter_test_vectors
@@ -97,6 +98,7 @@
   sinter_pack_descriptor
   sinter_grammars
   sinter_packs
+  sinter_dataflow
   digestif.c
   unix
   yojson))
