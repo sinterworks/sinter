@@ -22,7 +22,7 @@ static value open_at(int directory, value name, int flags) {
   CAMLparam1(name);
   caml_unix_check_path(name, "openat");
   char *copy = caml_stat_strdup(String_val(name));
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   int handle = openat(directory, copy, flags);
   int error = handle == -1 ? errno : 0;
   caml_leave_blocking_section();
@@ -53,7 +53,7 @@ CAMLprim value sinter_file_read_kind_at(value directory, value name) {
   caml_unix_check_path(name, "fstatat");
   int fd = Int_val(directory);
   char *copy = caml_stat_strdup(String_val(name));
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   int outcome = fstatat(fd, copy, &status, AT_SYMLINK_NOFOLLOW);
   int error = outcome == -1 ? errno : 0;
   caml_leave_blocking_section();

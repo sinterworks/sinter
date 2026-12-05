@@ -112,20 +112,29 @@ projects depend on. The rules:
 - A C stub that runs a blocking system call, a directory walk, or work
   whose time grows with its input (such as a compilation or a run of a
   WebAssembly module or a pattern) releases the OCaml runtime lock with
-  `caml_enter_blocking_section` and `caml_leave_blocking_section` in the
-  same function as that call. Each blocking section has one leave call
-  that runs on every path. Before the stub enters a blocking section, it
-  copies the data of each OCaml `value` input into memory that the stub
-  owns, such as a C local or a `malloc` buffer; a pointer into the OCaml
-  heap, such as the result of `String_val`, does not count as a copy.
-  Inside the blocking section, the stub calls no OCaml runtime function,
-  reads or writes no OCaml `value`, and does not return, raise, or jump
-  out with `goto` or `longjmp`. When a system call fails inside the
-  blocking section, the stub saves `errno` into a C local before it
-  leaves the blocking section and before it frees C allocations. The
-  legacy code at the root of `lib/` and under `lib/bridge/`,
-  `lib/embed/`, and `lib/markdown/` is exempt from this rule until that
-  code retires.
+  `caml_enter_blocking_section` or
+  `caml_enter_blocking_section_no_pending`, paired with
+  `caml_leave_blocking_section` in the same function as that call. Each
+  blocking section has one leave call that runs on every path. When the
+  stub holds C allocations or the busy state of a handle before a
+  blocking section, the stub enters the section with
+  `caml_enter_blocking_section_no_pending`. Then a pending signal
+  handler cannot raise an exception before the stub frees its
+  allocations. The stub keeps no pointer from `Data_custom_val` across a
+  blocking section or an OCaml allocation. Instead, the stub computes
+  the pointer again from the rooted `value`, or the custom block holds a
+  pointer to `malloc` memory. Before the stub enters a blocking section,
+  it copies the data of each OCaml `value` input into memory that the
+  stub owns, such as a C local or a `malloc` buffer; a pointer into the
+  OCaml heap, such as the result of `String_val`, does not count as a
+  copy. Inside the blocking section, the stub calls no OCaml runtime
+  function, reads or writes no OCaml `value`, and does not return,
+  raise, or jump out with `goto` or `longjmp`. When a system call fails
+  inside the blocking section, the stub saves `errno` into a C local
+  before it leaves the blocking section and before it frees C
+  allocations. The legacy code at the root of `lib/` and under
+  `lib/bridge/`, `lib/embed/`, and `lib/markdown/` is exempt from this
+  rule until that code retires.
 - Data from outside the process (a file, standard input, the bridge's
   buffer, a wasm module) is decoded and validated in one module. The
   rest of the code sees typed values.

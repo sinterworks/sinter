@@ -594,6 +594,10 @@ let c_blocking_sections source =
       let j = next stop in
       j < n && text.[j] = '('
     in
+    let is_enter word =
+      String.equal word "caml_enter_blocking_section"
+      || String.equal word "caml_enter_blocking_section_no_pending"
+    in
     let rec go depth enter_line acc = function
       | [] ->
           let acc =
@@ -603,8 +607,7 @@ let c_blocking_sections source =
           in
           List.rev acc
       | (start, word, stop) :: rest ->
-          if String.equal word "caml_enter_blocking_section" && is_call stop
-          then
+          if is_enter word && is_call stop then
             let line = line_of text start in
             let acc =
               if depth > 0 then
@@ -911,6 +914,16 @@ let checker_cases =
              \  return Val_int(r);\n\
               }\n");
         Alcotest.(check (list (pair int string)))
+          "clean stub with no_pending" []
+          (c_blocking_sections
+             "CAMLprim value f(value d, value p) {\n\
+             \  int fd = Int_val(d);\n\
+             \  caml_enter_blocking_section_no_pending();\n\
+             \  int r = openat(fd, \"a\", 0);\n\
+             \  caml_leave_blocking_section();\n\
+             \  return Val_int(r);\n\
+              }\n");
+        Alcotest.(check (list (pair int string)))
           "non-stub C file" []
           (c_blocking_sections
              "int helper(int fd) { return openat(fd, \"a\", 0); }\n"));
@@ -962,6 +975,20 @@ let checker_cases =
              \  caml_leave_blocking_section();\n\
              \  caml_enter_blocking_section();\n\
              \  caml_enter_blocking_section();\n\
+             \  caml_leave_blocking_section();\n\
+              }\n");
+        Alcotest.(check (list (pair int string)))
+          "unbalanced and forbidden with no_pending"
+          [
+            (3, "Int_val inside blocking section");
+            (4, "nested caml_enter_blocking_section");
+            (2, "unclosed caml_enter_blocking_section");
+          ]
+          (c_blocking_sections
+             "CAMLprim value h(value d) {\n\
+             \  caml_enter_blocking_section_no_pending();\n\
+             \  int fd = Int_val(d);\n\
+             \  caml_enter_blocking_section_no_pending();\n\
              \  caml_leave_blocking_section();\n\
               }\n"));
   ]

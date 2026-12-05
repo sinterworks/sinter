@@ -21,7 +21,7 @@ CAMLprim value sinter_store_fs_mkdir_at(value directory, value name) {
   caml_unix_check_path(name, "mkdirat");
   int fd = Int_val(directory);
   char *copy = caml_stat_strdup(String_val(name));
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   int outcome = mkdirat(fd, copy, 0777);
   int error = outcome == -1 ? errno : 0;
   caml_leave_blocking_section();
@@ -37,7 +37,7 @@ CAMLprim value sinter_store_fs_create_at(value directory, value name) {
   caml_unix_check_path(name, "openat");
   int fd = Int_val(directory);
   char *copy = caml_stat_strdup(String_val(name));
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   int handle =
       openat(fd, copy,
              O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_NOCTTY | O_CLOEXEC,
@@ -63,7 +63,7 @@ CAMLprim value sinter_store_fs_rename_at(value directory, value source,
     caml_stat_free(from);
     caml_raise_out_of_memory();
   }
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   int outcome = renameat(fd, from, fd, to);
   int error = outcome == -1 ? errno : 0;
   caml_leave_blocking_section();
@@ -80,7 +80,7 @@ CAMLprim value sinter_store_fs_unlink_at(value directory, value name) {
   caml_unix_check_path(name, "unlinkat");
   int fd = Int_val(directory);
   char *copy = caml_stat_strdup(String_val(name));
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   int outcome = unlinkat(fd, copy, 0);
   int error = outcome == -1 ? errno : 0;
   caml_leave_blocking_section();
