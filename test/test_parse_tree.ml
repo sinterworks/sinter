@@ -210,7 +210,10 @@ let slice_cases =
           (slice_of "{}" [ node 0 4 0 3; node 1 3 2 3 ] 1);
         Alcotest.(check string)
           "a text that ends with a line feed" "0-3"
-          (slice_of "{}\n" [ node 0 4 0 3 ] 0));
+          (slice_of "{}\n" [ node 0 4 0 3 ] 0);
+        Alcotest.(check string)
+          "past the end of a text that ends with a line feed" "none"
+          (slice_of "{}\n" [ node 0 4 0 4 ] 0));
     case "the slice of a node leaves out the byte order mark" (fun () ->
         let subject = "\xef\xbb\xbfab" in
         let nodes =
@@ -290,6 +293,16 @@ let encloses_cases =
         Alcotest.(check bool)
           "an empty node at the end of a sibling" true (e 3 4);
         Alcotest.(check bool) "an empty node" false (e 4 3));
+    case "a node without a valid slice neither encloses nor is enclosed"
+      (fun () ->
+        let t =
+          decoded "\xc3\xa9"
+            (record [ node 0 4 0 3; node 1 3 1 2; node 1 3 0 2 ])
+        in
+        let e a b = Parse_tree.encloses t (nth t a) (nth t b) in
+        Alcotest.(check bool) "valid to invalid" false (e 0 1);
+        Alcotest.(check bool) "invalid to valid" false (e 1 2);
+        Alcotest.(check bool) "invalid to invalid" false (e 1 1));
     case "File_parse.encloses follows the same three conditions" (fun () ->
         let s from to_ = { Text.from; to_ } in
         let e a sa b sb =
@@ -471,11 +484,8 @@ let property_cases =
                     (fun (a, sa) ->
                       List.for_all
                         (fun (b, sb) ->
-                          match (sa, sb) with
-                          | Some _, Some _ ->
-                              Parse_tree.encloses t (nth t a) (nth t b)
-                              = reference_encloses (a, sa) (b, sb)
-                          | _ -> true)
+                          Parse_tree.encloses t (nth t a) (nth t b)
+                          = reference_encloses (a, sa) (b, sb))
                         slices)
                     slices));
     QCheck_alcotest.to_alcotest ~speed_level:`Quick

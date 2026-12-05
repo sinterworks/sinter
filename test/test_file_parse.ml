@@ -311,6 +311,23 @@ let definition_cases =
         in
         Alcotest.(check int) "definitions" 1 (List.length nodes.definitions);
         Alcotest.(check int) "decorations" 1 (List.length nodes.decorations));
+    case "a pattern whose role capture is not first extracts the role node"
+      (fun () ->
+        let subject = "fn a() {}\n" in
+        let nodes =
+          parsed rust
+            (queries rust
+               ~definition:
+                 "(function_item name: (identifier) @name body: (block) \
+                  @definition)\n"
+               "(line_comment) @comment")
+            subject
+        in
+        Alcotest.(check (list string))
+          "definitions" [ "{}" ]
+          (List.map
+             (fun (d : F.definition_node) -> slice_text subject d.slice)
+             nodes.definitions));
   ]
 
 let key_name =
@@ -538,17 +555,46 @@ let failure_cases =
         let q =
           F.make_queries g ~comment:(compiled g Comment "(_) @comment") ()
         in
-        match F.parse g q (text "abc") with
+        (match F.parse g q (text "abc") with
         | Ok Parse_failure -> ()
         | Ok (Parsed _) -> Alcotest.fail "parsed"
-        | Error (Stopped Wasm_fuel) -> ()
+        | Error (Stopped s) -> Alcotest.failf "stopped at %s" (stop_text s)
+        | Error (Engine_fault m) -> Alcotest.fail m);
+        let cancel_g =
+          grammar_of "t"
+            (G.grammar
+               {
+                 G.base with
+                 table_size = 2;
+                 fields =
+                   "(func $cancel (param i32) (result i32) (i32.const 1)) \
+                    (elem (global.get $tb) func $lex $cancel)";
+                 lex_body =
+                   "(i32.store (i32.add (local.get 0) (i32.const 1328)) \
+                    (i32.add (global.get $tb) (i32.const 1))) (i32.const 0)";
+               })
+        in
+        let cancel_q =
+          F.make_queries cancel_g
+            ~comment:(compiled cancel_g Comment "(_) @comment")
+            ()
+        in
+        match F.parse cancel_g cancel_q (text "abc") with
+        | Ok Parse_failure -> ()
+        | Ok (Parsed _) -> Alcotest.fail "cancelled parse parsed"
         | Error (Stopped s) -> Alcotest.failf "stopped at %s" (stop_text s)
         | Error (Engine_fault m) -> Alcotest.fail m);
     case "a role node whose symbol name is not valid UTF-8 is a parse failure"
       (fun () ->
         let g = Lazy.force patched_json in
-        let run comment subject =
-          let q = F.make_queries g ~comment:(compiled g Comment comment) () in
+        let run ?definition ?test comment subject =
+          let q =
+            F.make_queries g
+              ~comment:(compiled g Comment comment)
+              ?definition:(Option.map (compiled g Definition) definition)
+              ?test:(Option.map (compiled g Test) test)
+              ()
+          in
           match F.parse g q (text subject) with
           | Ok Parse_failure -> "failure"
           | Ok (Parsed nodes) ->
@@ -565,11 +611,104 @@ let failure_cases =
           "an untagged role capture" "failure"
           (run "(array (_) @untagged)" "[1]");
         Alcotest.(check string)
+          "a definition role capture" "failure"
+          (run ~definition:"(array (_) @definition)" "(comment) @comment" "[1]");
+        Alcotest.(check string)
+          "a test role capture" "failure"
+          (run ~test:"(array (_) @case)" "(comment) @comment" "[1]");
+        Alcotest.(check string)
           "another capture" "parsed 1"
           (run "(array (_) @_x) @comment" "[1]");
         Alcotest.(check string)
           "no such node in the text" "parsed 1"
           (run "(array (_) @comment)" "[\"a\"]"));
+    case "a captured node with no valid slice is a parse failure" (fun () ->
+        let le16 n =
+          String.init 2 (fun k -> Char.chr ((n lsr (8 * k)) land 0xff))
+        in
+        let parse_table =
+          String.concat ""
+            (List.map le16 [ 0; 0; 0; 0; 1; 3; 3; 0; 0; 5; 0; 0 ])
+        in
+        let parse_actions =
+          "\x00\x00\x00\x00\x00\x00\x00\x00"
+          ^ "\x01\x01\x00\x00\x00\x00\x00\x00"
+          ^ "\x00\x00\x02\x00\x00\x00\x00\x00"
+          ^ "\x01\x01\x00\x00\x00\x00\x00\x00"
+          ^ "\x01\x01\x02\x00\x00\x00\x00\x00"
+          ^ "\x01\x01\x00\x00\x00\x00\x00\x00"
+          ^ "\x02\x00\x00\x00\x00\x00\x00\x00"
+        in
+        let symbol_metadata = "\x00\x00\x00\x01\x01\x00\x01\x01\x00" in
+        let public_symbol_map = String.concat "" (List.map le16 [ 0; 1; 2 ]) in
+        let lex_modes =
+          String.concat "" (List.map le16 [ 0; 0; 0; 0; 1; 0; 1; 0 ])
+        in
+        let extra_data =
+          parse_table ^ parse_actions ^ symbol_metadata ^ public_symbol_map
+          ^ lex_modes
+        in
+        let esc bytes =
+          String.concat ""
+            (List.init (String.length bytes) (fun k ->
+                 Printf.sprintf "\\%02x" (Char.code bytes.[k])))
+        in
+        let base_off = 768 in
+        let pt_off = base_off in
+        let pa_off = pt_off + String.length parse_table in
+        let sm_off = pa_off + String.length parse_actions in
+        let psm_off = sm_off + String.length symbol_metadata in
+        let lm_off = psm_off + String.length public_symbol_map in
+        let g =
+          grammar_of "t"
+            (G.grammar
+               {
+                 G.base with
+                 symbols = [ "end"; "tok"; "root" ];
+                 memory_size = 2048;
+                 fields = Printf.sprintf "(data \"%s\")" (esc extra_data);
+                 lex_body =
+                   "(if (result i32) (i32.eqz (local.get 1)) (then \
+                    (i32.store16 offset=4 (local.get 0) (i32.const 1)) \
+                    (i32.store offset=32 (local.get 0) (i32.const 1)) \
+                    (i32.store offset=56 (local.get 0) (i32.const 1)) \
+                    (i32.const 1)) (else (i32.store16 offset=4 (local.get 0) \
+                    (i32.const 0)) (i32.store offset=32 (local.get 0) \
+                    (i32.const 3)) (i32.store offset=44 (local.get 0) \
+                    (i32.const 3)) (i32.store offset=56 (local.get 0) \
+                    (i32.const 3)) (i32.const 1)))";
+                 postlude =
+                   Printf.sprintf
+                     "(memory.init 1 (i32.add (global.get $mb) (i32.const %d)) \
+                      (i32.const 0) (i32.const %d)) (i32.store offset=12 \
+                      (global.get $mb) (i32.const 2)) (i32.store offset=20 \
+                      (global.get $mb) (i32.const 4)) (i32.store offset=24 \
+                      (global.get $mb) (i32.const 4)) (i32.store offset=28 \
+                      (global.get $mb) (i32.const 1)) (i32.store offset=40 \
+                      (global.get $mb) (i32.add (global.get $mb) (i32.const \
+                      %d))) (i32.store offset=52 (global.get $mb) (i32.add \
+                      (global.get $mb) (i32.const %d))) (i32.store offset=72 \
+                      (global.get $mb) (i32.add (global.get $mb) (i32.const \
+                      %d))) (i32.store offset=76 (global.get $mb) (i32.add \
+                      (global.get $mb) (i32.const %d))) (i32.store offset=88 \
+                      (global.get $mb) (i32.add (global.get $mb) (i32.const \
+                      %d)))"
+                     base_off (String.length extra_data) pt_off pa_off sm_off
+                     psm_off lm_off;
+               })
+        in
+        let q =
+          F.make_queries g ~comment:(compiled g Comment "(tok) @comment") ()
+        in
+        (match F.parse g q (text "ab") with
+        | Ok (Parsed nodes) ->
+            Alcotest.(check int) "valid boundary" 1 (List.length nodes.comments)
+        | Ok Parse_failure -> Alcotest.fail "valid boundary failed"
+        | Error _ -> Alcotest.fail "valid boundary errored");
+        match F.parse g q (text "\xc3\xa9") with
+        | Ok Parse_failure -> ()
+        | Ok (Parsed _) -> Alcotest.fail "mid-character slice parsed"
+        | Error _ -> Alcotest.fail "mid-character slice errored");
   ]
 
 (* @verifies packs#{end-parses@r1, isolate-grammars@r1}
@@ -616,7 +755,51 @@ let use_cases =
               fun () -> F.make_queries j ~comment:rust_comment () );
             ("a grammar of rust", fun () -> F.make_queries r ~comment ());
           ];
-        ignore (F.make_queries j ~comment ~definition ~test ()));
+        ignore (F.make_queries j ~comment ~definition ~test ());
+        let rust_queries = F.make_queries r ~comment:rust_comment () in
+        match F.parse j rust_queries (text "[1]") with
+        | exception Invalid_argument _ -> ()
+        | _ ->
+            Alcotest.fail "parse with another grammar's queries did not raise");
+    case "default file parse limits scale with text and all present query bytes"
+      (fun () ->
+        let g =
+          grammar_of "t"
+            (G.grammar
+               {
+                 G.base with
+                 lex_body =
+                   "(drop (memory.grow (i32.sub (i32.const 4097) \
+                    (memory.size)))) (i32.const 0)";
+               })
+        in
+        let pad n = String.make n ' ' in
+        let q_comment = compiled g Comment (pad 20) in
+        let q_def = compiled g Definition (pad 20) in
+        let q_test = compiled g Test (pad 20) in
+        let check_boundary what q text_bytes =
+          (match
+             F.parse g q (text (String.make (text_bytes - 1) 'a' ^ "\n"))
+           with
+          | Error (Stopped Wasm_memory) -> ()
+          | Ok _ -> Alcotest.fail (what ^ ": 63 bytes succeeded")
+          | Error (Stopped s) ->
+              Alcotest.failf "%s 63: stopped at %s" what (stop_text s)
+          | Error (Engine_fault m) -> Alcotest.fail m);
+          match F.parse g q (text (String.make text_bytes 'a' ^ "\n")) with
+          | Error (Stopped Wasm_memory) ->
+              Alcotest.fail (what ^ ": 64 bytes stopped at memory")
+          | Ok _ | Error _ -> ()
+        in
+        check_boundary "comment only"
+          (F.make_queries g ~comment:q_comment ())
+          43;
+        check_boundary "comment + def"
+          (F.make_queries g ~comment:q_comment ~definition:q_def ())
+          23;
+        check_boundary "comment + test"
+          (F.make_queries g ~comment:q_comment ~test:q_test ())
+          23);
     case "parse and parse_indexed give the same nodes" (fun () ->
         let q = queries json ~test:suites_and_cases json_comment_query in
         let subject = text "// a\n{\"m\": {\"n\": 1}}" in
@@ -645,7 +828,7 @@ let rec gen_value depth =
               ^ "}")
             (Gen.list_size (Gen.int_range 0 3)
                (Gen.pair
-                  (Gen.oneof_list [ "k"; "\xc3\xa9"; "" ])
+                  (Gen.oneof_list [ "k"; "\xc3\xa9"; "a\\nb"; "" ])
                   (gen_value (depth - 1)))) );
         ( 1,
           Gen.map
@@ -687,18 +870,21 @@ let reference subject =
       all
   in
   let pairs = List.filter (fun n -> type_of n = Some "pair") all in
+  let objects = List.filter (fun n -> type_of n = Some "object") all in
+  let arrays = List.filter (fun n -> type_of n = Some "array") all in
   let key_name n =
     match Parse_tree.children tree n with
     | key :: _ ->
         List.filter_map
           (fun c ->
-            if type_of c = Some "string_content" then
-              Some
-                (F.Text_piece
-                   (Option.get
-                      (Text.sub (text subject)
-                         (Option.get (Parse_tree.slice tree c)))))
-            else None)
+            let slice_text_of c =
+              Option.get
+                (Text.sub (text subject) (Option.get (Parse_tree.slice tree c)))
+            in
+            match type_of c with
+            | Some "string_content" -> Some (F.Text_piece (slice_text_of c))
+            | Some "escape_sequence" -> Some (F.Placeholder (slice_text_of c))
+            | _ -> None)
           (Parse_tree.children tree key)
     | [] -> []
   in
@@ -726,7 +912,10 @@ let reference subject =
           List.map index enclosing ))
       pairs
   in
-  (comments, tests)
+  ( comments,
+    List.map (fun (n : Parse_tree.node) -> (n :> int)) objects,
+    List.map (fun (n : Parse_tree.node) -> (n :> int)) arrays,
+    tests )
 
 let extraction_follows_the_terms =
   QCheck_alcotest.to_alcotest ~speed_level:`Quick
@@ -739,16 +928,27 @@ let extraction_follows_the_terms =
        (fun subject ->
          let q =
            queries json
-             ~test:"(pair key: (string (string_content)? @name)) @case"
+             ~definition:"(object) @definition\n(array) @decoration\n"
+             ~test:
+               "(pair key: (string [(string_content) @name (escape_sequence) \
+                @placeholder]*)) @case"
              json_comment_query
          in
          let nodes = parsed json q subject in
          check_against_tree json subject nodes;
-         let comments, tests = reference subject in
+         let comments, definitions, decorations, tests = reference subject in
          List.map
            (fun (c : F.comment_node) -> (c.node_order, c.tagged))
            nodes.comments
          = comments
+         && List.map
+              (fun (d : F.definition_node) -> d.node_order)
+              nodes.definitions
+            = definitions
+         && List.map
+              (fun (d : F.decoration_node) -> d.node_order)
+              nodes.decorations
+            = decorations
          && List.length nodes.tests = List.length tests
          && List.for_all2
               (fun (t : F.test_node) (order, kind, own, path, enclosing) ->
@@ -758,6 +958,110 @@ let extraction_follows_the_terms =
                 && t.enclosing_suites = enclosing)
               nodes.tests tests))
 
+let word n = String.init 4 (fun k -> Char.chr ((n lsr (8 * k)) land 0xff))
+
+let encode_matches matches =
+  let body =
+    word 1
+    ^ word (List.length matches)
+    ^ String.concat ""
+        (List.map
+           (fun (pat, caps) ->
+             word pat
+             ^ word (List.length caps)
+             ^ String.concat "" (List.map (fun (c, n) -> word c ^ word n) caps))
+           matches)
+  in
+  word (4 + String.length body) ^ body
+
+let decode_matches_cases =
+  [
+    case
+      "decode_matches decodes error, match limit, valid, and malformed records"
+      (fun () ->
+        (match
+           F.decode_matches
+             (word 8 ^ word 0)
+             ~pattern_count:1 ~capture_count:1 ~node_count:1
+         with
+        | Some Exec_error -> ()
+        | _ -> Alcotest.fail "Exec_error");
+        (match
+           F.decode_matches
+             (word 8 ^ word 2)
+             ~pattern_count:1 ~capture_count:1 ~node_count:1
+         with
+        | Some Exec_match_limit -> ()
+        | _ -> Alcotest.fail "Exec_match_limit");
+        let valid = encode_matches [ (1, [ (2, 3) ]) ] in
+        (match
+           F.decode_matches valid ~pattern_count:2 ~capture_count:3
+             ~node_count:4
+         with
+        | Some (Exec_ok [ { pattern_index = 1; captures = [ (2, 3) ] } ]) -> ()
+        | _ -> Alcotest.fail "valid boundary match");
+        List.iter
+          (fun (what, r, p, c, n) ->
+            Alcotest.(check bool)
+              what true
+              (Option.is_none
+                 (F.decode_matches r ~pattern_count:p ~capture_count:c
+                    ~node_count:n)))
+          [
+            ("empty", "", 1, 1, 1);
+            ("3 bytes", "abc", 1, 1, 1);
+            ("4 bytes", word 4, 1, 1, 1);
+            ("7 bytes", word 7 ^ "abc", 1, 1, 1);
+            ("declared mismatch", word 12 ^ word 0, 1, 1, 1);
+            ("status 0 wrong length", word 12 ^ word 0 ^ word 0, 1, 1, 1);
+            ("status 2 wrong length", word 12 ^ word 2 ^ word 0, 1, 1, 1);
+            ("unknown status", word 8 ^ word 3, 1, 1, 1);
+            ("status 1 missing count", word 8 ^ word 1, 1, 1, 1);
+            ("pattern at boundary", encode_matches [ (2, []) ], 2, 1, 1);
+            ("capture at boundary", encode_matches [ (0, [ (2, 0) ]) ], 1, 2, 1);
+            ("node at boundary", encode_matches [ (0, [ (0, 2) ]) ], 1, 1, 2);
+            ( "truncated match header",
+              word 16 ^ word 1 ^ word 1 ^ word 0,
+              1,
+              1,
+              1 );
+            ( "truncated capture pair",
+              word 24 ^ word 1 ^ word 1 ^ word 0 ^ word 1 ^ word 0,
+              1,
+              1,
+              1 );
+            ( "trailing bytes",
+              word (String.length valid + 4)
+              ^ String.sub valid 4 (String.length valid - 4)
+              ^ word 0,
+              2,
+              3,
+              4 );
+          ]);
+    QCheck_alcotest.to_alcotest ~speed_level:`Quick
+      (QCheck2.Test.make ~count:500
+         ~name:"decode_matches never raises on any bytes"
+         ~print:(fun s -> Printf.sprintf "%S" s)
+         Gen.(
+           oneof
+             [
+               string_size (int_range 0 80);
+               map
+                 (fun ws ->
+                   let body = String.concat "" (List.map word ws) in
+                   word (4 + String.length body) ^ body)
+                 (list_size (int_range 0 20)
+                    (oneof [ int_range 0 8; int_range 0 0xffff_ffff ]));
+             ])
+         (fun bytes ->
+           match
+             F.decode_matches bytes ~pattern_count:4 ~capture_count:4
+               ~node_count:10
+           with
+           | Some _ | None -> true));
+  ]
+
 let tests =
   comment_cases @ definition_cases @ test_cases @ failure_cases @ use_cases
+  @ decode_matches_cases
   @ [ extraction_follows_the_terms ]

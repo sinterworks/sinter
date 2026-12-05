@@ -60,6 +60,7 @@ let invalid_text = function
   | Query.Not_utf_8 _ -> "not UTF-8"
   | Tree_sitter { kind; byte_offset } ->
       Printf.sprintf "tree-sitter %s at %d" (ts_kind_text kind) byte_offset
+  | Trap msg -> "trap: " ^ msg
   | Unknown_predicate p -> "unknown predicate " ^ p
   | Invalid_predicate_arguments p -> "invalid arguments of " ^ p
   | Invalid_pattern { pattern; detail } ->
@@ -236,12 +237,26 @@ let invalid_cases =
           "(pair nosuchfield: (string)) @comment";
         refused "capture" json Comment (ts Capture)
           "((comment) @comment (#eq? @nope \"x\"))");
-    case "a pattern that no tree can match may be refused as a structure"
-      (fun () ->
+    case "a pattern that no tree can match is refused as a structure" (fun () ->
         match compile rust Comment "(identifier (identifier)) @comment" with
         | Error e when ts Structure e -> ()
-        | Ok _ -> ()
+        | Ok _ -> Alcotest.fail "compiled impossible structure"
         | Error e -> Alcotest.failf "gave %s" (compile_error_text e));
+    case "a trap while inspecting a query gives Invalid Trap" (fun () ->
+        let bad_fields =
+          grammar_of "t"
+            (G.grammar
+               {
+                 G.base with
+                 postlude =
+                   "(i32.store offset=32 (global.get $mb) (i32.const 1)) \
+                    (i32.store offset=60 (global.get $mb) (i32.const -16))";
+               })
+        in
+        match Query.compile bad_fields Comment "(_ f: (_)) @comment" with
+        | Error (Invalid (Trap _)) -> ()
+        | Ok _ -> Alcotest.fail "compiled with wild field table"
+        | Error e -> Alcotest.fail (compile_error_text e));
     case "the byte offset of a tree-sitter error lies inside the query"
       (fun () ->
         let source = "(comment) @comment\n(no_such_node) @comment" in
@@ -316,16 +331,23 @@ let invalid_cases =
             (Definition, "(pair) @definition @label.x", "label.x");
             (Test, "(pair) @case @body", "body");
             (Test, "(pair) @case @label.", "label.");
+            (Test, "(pair) @case @label.-", "label.-");
+            (Test, "(pair) @case @label.0", "label.0");
+            (Test, "(pair) @case @label.9", "label.9");
+            (Test, "(pair) @case @label.0a", "label.0a");
             (Test, "(pair) @case @label.X", "label.X");
             (Test, "(pair) @case @label.1x", "label.1x");
             (Test, "(pair) @case @label.a_b", "label.a_b");
+            (Test, "(pair) @case @label.a_", "label.a_");
+            (Test, "(pair) @case @label.a.b", "label.a.b");
             (Test, "(pair) @case @labels.a", "labels.a");
           ]);
     case "a test query file may hold label captures and placeholders" (fun () ->
         ignore
           (compiled json Test
              "(pair key: (string (string_content) @placeholder) value: (_) \
-              @label.a-1 @label.z) @case"));
+              @label.a @label.z @label.a0 @label.z9 @label.a-1 @label.aa \
+              @label.az @label.a-) @case"));
     case "each pattern needs exactly one role with the quantifier one"
       (fun () ->
         List.iter
@@ -410,6 +432,36 @@ let limit_cases =
         match compile ~limits:big json Comment (source 65_536) with
         | Error (Stopped Too_many_patterns) -> ()
         | Ok _ -> Alcotest.fail "65,536 patterns are valid"
+        | Error e -> Alcotest.fail (compile_error_text e));
+    case "the default query limits scale with the exact byte length" (fun () ->
+        let big =
+          match
+            Limits.make ~fuel:1_000_000_000 ~memory:(5_000 * 65_536)
+              ~table:1_048_576
+          with
+          | Ok l -> l
+          | Error _ -> assert false
+        in
+        let g =
+          match
+            Grammar.decide ~limits:big (Lazy.force core) (name "t")
+              (G.grammar
+                 {
+                   G.base with
+                   prelude =
+                     "(drop (memory.grow (i32.sub (i32.const 4097) \
+                      (memory.size))))";
+                 })
+          with
+          | Ok g -> g
+          | Error _ -> Alcotest.fail "grow grammar not usable"
+        in
+        (match Query.compile g Comment (String.make 63 ' ') with
+        | Error (Stopped Wasm_memory) -> ()
+        | Ok _ -> Alcotest.fail "63-byte query succeeded"
+        | Error e -> Alcotest.fail (compile_error_text e));
+        match Query.compile g Comment (String.make 64 ' ') with
+        | Ok _ -> ()
         | Error e -> Alcotest.fail (compile_error_text e));
   ]
 
@@ -599,30 +651,179 @@ let regexp_cases =
 let regexp_limit_cases =
   [
     case "a match predicate that backtracks without end stops" (fun () ->
-        let query =
-          compiled json Comment
-            "((string (string_content) @_c) @comment (#match? @_c \"^(a+)+$\"))"
-        in
-        let queries =
-          File_parse.make_queries (Lazy.force json) ~comment:query ()
-        in
         let subject = text ("[\"" ^ String.make 30 'a' ^ "!\"]") in
-        (match
-           File_parse.parse ~pattern_steps:0 (Lazy.force json) queries subject
-         with
-        | Error (Stopped Pattern_steps) -> ()
-        | Ok _ -> Alcotest.fail "an outcome"
-        | Error (Stopped s) -> Alcotest.failf "stopped at %s" (stop_text s)
-        | Error (Engine_fault m) -> Alcotest.fail m);
-        match
-          File_parse.parse ~pattern_memory:0 (Lazy.force json) queries subject
-        with
-        | Error (Stopped Pattern_memory) -> ()
-        | Ok _ -> Alcotest.fail "an outcome"
-        | Error (Stopped s) -> Alcotest.failf "stopped at %s" (stop_text s)
-        | Error (Engine_fault m) -> Alcotest.fail m);
+        List.iter
+          (fun pred ->
+            let query =
+              compiled json Comment
+                (Printf.sprintf
+                   "((string (string_content) @_c) @comment (%s @_c \
+                    \"^(a+)+$\"))"
+                   pred)
+            in
+            let queries =
+              File_parse.make_queries (Lazy.force json) ~comment:query ()
+            in
+            (match
+               File_parse.parse ~pattern_steps:0 (Lazy.force json) queries
+                 subject
+             with
+            | Error (Stopped Pattern_steps) -> ()
+            | Ok _ -> Alcotest.fail (pred ^ ": an outcome")
+            | Error (Stopped s) ->
+                Alcotest.failf "%s: stopped at %s" pred (stop_text s)
+            | Error (Engine_fault m) -> Alcotest.fail m);
+            match
+              File_parse.parse ~pattern_memory:0 (Lazy.force json) queries
+                subject
+            with
+            | Error (Stopped Pattern_memory) -> ()
+            | Ok _ -> Alcotest.fail (pred ^ ": an outcome")
+            | Error (Stopped s) ->
+                Alcotest.failf "%s: stopped at %s" pred (stop_text s)
+            | Error (Engine_fault m) -> Alcotest.fail m)
+          [ "#match?"; "#not-match?"; "#any-match?"; "#any-not-match?" ]);
+  ]
+
+let word n = String.init 4 (fun k -> Char.chr ((n lsr (8 * k)) land 0xff))
+
+let encode_strings ss =
+  String.concat "" (List.map (fun s -> word (String.length s) ^ s) ss)
+
+let encode_inspect_ok ~pattern_count ~capture_names ~string_values ~quantifiers
+    ~steps =
+  let body =
+    word 1 ^ word pattern_count
+    ^ word (List.length capture_names)
+    ^ word (List.length string_values)
+    ^ encode_strings capture_names
+    ^ encode_strings string_values
+    ^ quantifiers
+    ^ String.concat ""
+        (List.map
+           (fun ps ->
+             word (List.length ps)
+             ^ String.concat "" (List.map (fun (t, v) -> word t ^ word v) ps))
+           steps)
+  in
+  word (4 + String.length body) ^ body
+
+let decode_inspect_cases =
+  [
+    case "decode_inspect decodes errors, too many patterns, and valid records"
+      (fun () ->
+        List.iter
+          (fun (code, expected) ->
+            let r = word 16 ^ word 0 ^ word code ^ word 7 in
+            match Query.decode_inspect r with
+            | Some (Inspect_error (kind, 7)) when kind = expected -> ()
+            | _ -> Alcotest.failf "code %d" code)
+          [
+            (1, Query.Syntax);
+            (2, Node_type);
+            (3, Field);
+            (4, Capture);
+            (5, Structure);
+            (6, Language);
+          ];
+        Alcotest.(check bool)
+          "error code 0" true
+          (Option.is_none
+             (Query.decode_inspect (word 16 ^ word 0 ^ word 0 ^ word 0)));
+        Alcotest.(check bool)
+          "error code 7" true
+          (Option.is_none
+             (Query.decode_inspect (word 16 ^ word 0 ^ word 7 ^ word 0)));
+        Alcotest.(check bool)
+          "status 0 wrong length" true
+          (Option.is_none (Query.decode_inspect (word 12 ^ word 0 ^ word 1)));
+        (match Query.decode_inspect (word 8 ^ word 2) with
+        | Some Inspect_too_many_patterns -> ()
+        | _ -> Alcotest.fail "status 2");
+        Alcotest.(check bool)
+          "status 2 wrong length" true
+          (Option.is_none (Query.decode_inspect (word 12 ^ word 2 ^ word 0)));
+        let max_pats =
+          encode_inspect_ok ~pattern_count:65_535 ~capture_names:[]
+            ~string_values:[] ~quantifiers:""
+            ~steps:(List.init 65_535 (fun _ -> []))
+        in
+        (match Query.decode_inspect max_pats with
+        | Some (Inspect_ok { pattern_count = 65_535; _ }) -> ()
+        | _ -> Alcotest.fail "65,535 patterns");
+        let valid =
+          encode_inspect_ok ~pattern_count:1 ~capture_names:[ "comment" ]
+            ~string_values:[ "eq?"; "x" ] ~quantifiers:"\x03"
+            ~steps:[ [ (2, 0); (1, 0); (2, 1); (0, 0) ] ]
+        in
+        (match Query.decode_inspect valid with
+        | Some (Inspect_ok { pattern_count = 1; _ }) -> ()
+        | _ -> Alcotest.fail "valid record");
+        List.iter
+          (fun (what, r) ->
+            Alcotest.(check bool)
+              what true
+              (Option.is_none (Query.decode_inspect r)))
+          [
+            ("empty", "");
+            ("3 bytes", "abc");
+            ("4 bytes", word 4);
+            ("7 bytes", word 7 ^ "abc");
+            ("declared mismatch", word 10 ^ word 2);
+            ("unknown status", word 8 ^ word 3);
+            ( "65,536 patterns",
+              encode_inspect_ok ~pattern_count:65_536 ~capture_names:[]
+                ~string_values:[] ~quantifiers:""
+                ~steps:(List.init 65_536 (fun _ -> [])) );
+            ( "capture string short by one byte",
+              word 24 ^ word 1 ^ word 0 ^ word 1 ^ word 0 ^ word 1 );
+            ( "truncated capture string",
+              word 24 ^ word 1 ^ word 0 ^ word 1 ^ word 0 ^ word 10 );
+            ( "truncated string table",
+              word 24 ^ word 1 ^ word 0 ^ word 0 ^ word 1 ^ word 10 );
+            ( "non-UTF-8 predicate string",
+              encode_inspect_ok ~pattern_count:0 ~capture_names:[]
+                ~string_values:[ "\xff" ] ~quantifiers:"" ~steps:[] );
+            ( "truncated quantifiers",
+              word 28 ^ word 1 ^ word 1 ^ word 1 ^ word 0 ^ word 0 ^ word 0 );
+            ( "out-of-bounds capture step",
+              encode_inspect_ok ~pattern_count:1 ~capture_names:[ "c" ]
+                ~string_values:[] ~quantifiers:"\x03"
+                ~steps:[ [ (1, 1) ] ] );
+            ( "out-of-bounds string step",
+              encode_inspect_ok ~pattern_count:1 ~capture_names:[ "c" ]
+                ~string_values:[ "eq?" ] ~quantifiers:"\x03"
+                ~steps:[ [ (2, 1) ] ] );
+            ( "unknown step type",
+              encode_inspect_ok ~pattern_count:1 ~capture_names:[ "c" ]
+                ~string_values:[] ~quantifiers:"\x03"
+                ~steps:[ [ (3, 0) ] ] );
+            ( "truncated step pair",
+              word 28 ^ word 1 ^ word 1 ^ word 0 ^ word 0 ^ word 1 ^ word 0 );
+            ( "trailing bytes",
+              word (String.length valid + 4)
+              ^ String.sub valid 4 (String.length valid - 4)
+              ^ word 0 );
+          ]);
+    QCheck_alcotest.to_alcotest ~speed_level:`Quick
+      (QCheck2.Test.make ~count:500
+         ~name:"decode_inspect never raises on any bytes"
+         ~print:(fun s -> Printf.sprintf "%S" s)
+         QCheck2.Gen.(
+           oneof
+             [
+               string_size (int_range 0 80);
+               map
+                 (fun ws ->
+                   let body = String.concat "" (List.map word ws) in
+                   word (4 + String.length body) ^ body)
+                 (list_size (int_range 0 20)
+                    (oneof [ int_range 0 8; int_range 0 0xffff_ffff ]));
+             ])
+         (fun bytes ->
+           match Query.decode_inspect bytes with Some _ | None -> true));
   ]
 
 let tests =
   valid_cases @ invalid_cases @ limit_cases @ predicate_cases @ regexp_cases
-  @ regexp_limit_cases
+  @ regexp_limit_cases @ decode_inspect_cases

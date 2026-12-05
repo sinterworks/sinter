@@ -3638,10 +3638,18 @@ let packs_queries =
 
 let packs_minimal_module = "\x00asm\x01\x00\x00\x00"
 
+let packs_wrong_sig_module =
+  "\x00asm\x01\x00\x00\x00\x01\x04\x01\x60\x00\x00\x03\x02\x01\x00\x07\x11\x01\x0dtree_sitter_x\x00\x00\x0a\x04\x01\x02\x00\x0b"
+
 let packs_invalid_pack_vector state =
   let wasm =
     pick state
-      [| "not wasm"; packs_minimal_module; packs_minimal_module ^ "\x00" |]
+      [|
+        "not wasm";
+        packs_minimal_module;
+        packs_minimal_module ^ "\x00";
+        packs_wrong_sig_module;
+      |]
   in
   let wasm_hash = (Sinter_hashes.Hash.compute wasm :> string) in
   let names = [| "x"; "y"; "tsx" |] in

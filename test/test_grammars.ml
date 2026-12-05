@@ -54,6 +54,7 @@ let stop_text = function
 let invalid_text = function
   | Grammar.Not_a_module _ -> "not a module"
   | No_memory_information _ -> "no memory information"
+  | Unsatisfiable_memory_information _ -> "unsatisfiable memory information"
   | Import_not_given { module_name; name } ->
       Printf.sprintf "import not given: %s.%s" module_name name
   | No_language_export -> "no language export"
@@ -157,11 +158,14 @@ let given_functions_with_types_on_wasm32 =
 
 let core_cases =
   [
+    case "the default stack of a core is 1 MiB" (fun () ->
+        Alcotest.(check int) "default_stack" 1_048_576 Core.default_stack);
     case "a core with a stack that is not positive raises Invalid_argument"
       (fun () ->
         raises_invalid_argument "stack 0" (fun () -> Core.create ~stack:0 ());
         raises_invalid_argument "stack -1" (fun () ->
-            Core.create ~stack:(-1) ()));
+            Core.create ~stack:(-1) ());
+        match Core.create ~stack:1 () with Ok _ | Error _ -> ());
     case "a core compiles with a stack of 2 MiB" (fun () ->
         match Core.create ~stack:(2 * 1_048_576) () with
         | Ok _ -> ()
@@ -861,7 +865,31 @@ let module_cases =
           (Import_not_given { module_name = "env"; name = "memory" })
           (with_no_own_bytes
              "(module (import \"env\" \"memory\" (func)) (func (export \
-              \"tree_sitter_t\") (result i32) (i32.const 0)))"));
+              \"tree_sitter_t\") (result i32) (i32.const 0)))");
+        refused "a memory with a small maximum"
+          (Import_not_given { module_name = "env"; name = "memory" })
+          (with_no_own_bytes
+             "(module (import \"env\" \"memory\" (memory 1 1)) (func (export \
+              \"tree_sitter_t\") (result i32) (i32.const 0)))");
+        refused "a memory with a large maximum"
+          (Import_not_given { module_name = "env"; name = "memory" })
+          (with_no_own_bytes
+             "(module (import \"env\" \"memory\" (memory 1 1000)) (func \
+              (export \"tree_sitter_t\") (result i32) (i32.const 0)))");
+        refused "a table with a small maximum"
+          (Import_not_given
+             { module_name = "env"; name = "__indirect_function_table" })
+          (with_no_own_bytes
+             "(module (import \"env\" \"memory\" (memory 0)) (import \"env\" \
+              \"__indirect_function_table\" (table 1 1 funcref)) (func (export \
+              \"tree_sitter_t\") (result i32) (i32.const 0)))");
+        refused "a table with a large maximum"
+          (Import_not_given
+             { module_name = "env"; name = "__indirect_function_table" })
+          (with_no_own_bytes
+             "(module (import \"env\" \"memory\" (memory 0)) (import \"env\" \
+              \"__indirect_function_table\" (table 1 1000 funcref)) (func \
+              (export \"tree_sitter_t\") (result i32) (i32.const 0)))"));
     case "a grammar with no language export of its name and type is refused"
       (fun () ->
         refused "another name" ~g:"u" No_language_export (G.grammar G.base);
@@ -1051,17 +1079,36 @@ let own_cases =
    A grammar with a memory alignment of 5 or more or a table alignment of 1 or
    more is usable and places its own bytes and own elements at multiples of
    their alignments; when the required bytes or elements with alignment room
-   exceed the instance limits or 4,294,967,295, the decision stops with
-   Stopped Wasm_memory or Stopped Wasm_table. *)
+   exceed the instance limits, the decision stops with Stopped Wasm_memory or
+   Stopped Wasm_table, and when the total exceeds 4,294,967,295, the grammar is
+   invalid. *)
 let own_stop_cases =
   [
     case
       "a memory alignment of 5 or more places the own bytes at a multiple of \
        its alignment" (fun () ->
+        let size = 64 in
+        let before =
+          reported
+            {
+              (G.report "(global.get $mb)") with
+              memory_size = size;
+              memory_alignment = 0;
+            }
+        in
         List.iter
           (fun a ->
             let mask = (1 lsl a) - 1 in
-            let size = 64 in
+            let expected_base = (before + mask) land lnot mask in
+            Alcotest.(check int)
+              (Printf.sprintf "memory base for alignment 2^%d" a)
+              expected_base
+              (reported
+                 {
+                   (G.report "(global.get $mb)") with
+                   memory_size = size;
+                   memory_alignment = a;
+                 });
             Alcotest.(check int)
               (Printf.sprintf "memory alignment 2^%d" a)
               0
@@ -1123,8 +1170,8 @@ let own_stop_cases =
                  }))
           [ 1; 2; 3; 4 ]);
     case
-      "an alignment whose room passes the limits or 2^32 - 1 stops at memory \
-       or table" (fun () ->
+      "an alignment whose room passes the limits stops, and one past 2^32 - 1 \
+       is invalid" (fun () ->
         let small = limits ~fuel:50_000_000 ~memory:(8 lsl 20) ~table:1_000 in
         refused_as "memory alignment 24 under 8 MiB" ~limits:small
           (Grammar.Stopped Wasm_memory)
@@ -1132,45 +1179,42 @@ let own_stop_cases =
         refused_as "table alignment 12 under 1,000 elements" ~limits:small
           (Stopped Wasm_table)
           (G.grammar { G.base with table_alignment = 12 });
+        refused_as "table size 0 with alignment 32 stops at table"
+          (Stopped Wasm_table)
+          (G.grammar { G.base with table_size = 0; table_alignment = 32 });
         let big = limits ~fuel:max_int ~memory:max_int ~table:max_int in
+        let unsatisfiable = function
+          | Grammar.Invalid (Unsatisfiable_memory_information _) -> true
+          | _ -> false
+        in
         List.iter
-          (fun (what, expected, spec) ->
+          (fun (what, spec) ->
             List.iter
-              (fun limits -> refused_as what ?limits expected (G.grammar spec))
+              (fun limits ->
+                refused_by what ?limits unsatisfiable (G.grammar spec))
               [ None; Some big ])
           [
             ( "memory size 1 with alignment 32",
-              Grammar.Stopped Wasm_memory,
               { G.base with memory_size = 1; memory_alignment = 32 } );
             ( "memory size 0 with alignment 33",
-              Stopped Wasm_memory,
               { G.base with memory_size = 0; memory_alignment = 33 } );
             ( "memory size 2^32 - 1 with alignment 1",
-              Stopped Wasm_memory,
               { G.base with memory_size = 0xFFFF_FFFF; memory_alignment = 1 } );
-            ( "memory alignment 40",
-              Stopped Wasm_memory,
-              { G.base with memory_alignment = 40 } );
+            ("memory alignment 40", { G.base with memory_alignment = 40 });
+            ("memory alignment 61", { G.base with memory_alignment = 61 });
+            ( "memory size 1 with alignment 62",
+              { G.base with memory_size = 1; memory_alignment = 62 } );
             ( "memory alignment 2^32 - 1",
-              Stopped Wasm_memory,
               { G.base with memory_alignment = 0xFFFF_FFFF } );
             ( "table size 1 with alignment 32",
-              Stopped Wasm_table,
               { G.base with table_size = 1; table_alignment = 32 } );
             ( "table size 0 with alignment 33",
-              Stopped Wasm_table,
               { G.base with table_size = 0; table_alignment = 33 } );
             ( "table size 2^32 - 1 with alignment 1",
-              Stopped Wasm_table,
               { G.base with table_size = 0xFFFF_FFFF; table_alignment = 1 } );
-            ( "table alignment 61",
-              Stopped Wasm_table,
-              { G.base with table_alignment = 61 } );
-            ( "table alignment 62",
-              Stopped Wasm_table,
-              { G.base with table_alignment = 62 } );
+            ("table alignment 61", { G.base with table_alignment = 61 });
+            ("table alignment 62", { G.base with table_alignment = 62 });
             ( "table alignment 2^32 - 1",
-              Stopped Wasm_table,
               { G.base with table_alignment = 0xFFFF_FFFF } );
           ]);
     case "own bytes of 2^32 - 1 in all give no address and trap" (fun () ->
@@ -1258,37 +1302,85 @@ let limit_cases =
     case
       "the default limits of a query or a parse refuse a negative length and \
        clamp a huge one" (fun () ->
+        let max_fuel_n = (max_int - 1_000_000_000) / 100_000 in
+        let max_mem_n = (max_int - 268_435_456) / 1_024 in
         List.iter
           (fun (what, f) ->
             raises_invalid_argument (what ^ " -1") (fun () -> f (-1));
             raises_invalid_argument (what ^ " min_int") (fun () -> f min_int);
             let fields l = [ Limits.fuel l; Limits.memory l; Limits.table l ] in
-            let at n = fields (f n) in
-            List.iter
-              (fun n ->
-                if List.exists (fun v -> v < 0) (at n) then
-                  Alcotest.failf "%s %d: a negative bound" what n)
-              [ 0; 1; 1_000; max_int / 1024; max_int / 2; max_int - 1; max_int ];
-            let sizes =
-              [
-                0; 1; 10; 1_000; 1_000_000; max_int / 4096; max_int / 2; max_int;
-              ]
-            in
-            let rec rising = function
-              | a :: (b :: _ as rest) ->
-                  List.for_all2 ( <= ) (at a) (at b) && rising rest
-              | _ -> true
-            in
-            if not (rising sizes) then
-              Alcotest.failf "%s: the bounds fall as the length grows" what;
-            Alcotest.(check bool)
-              (what ^ ": at least the default fuel of a decision for no bytes")
-              true
-              (Limits.fuel (f 0) > 0))
+            Alcotest.(check (list int))
+              (what ^ " 0")
+              [ 1_000_000_000; 268_435_456; 1_048_576 ]
+              (fields (f 0));
+            Alcotest.(check (list int))
+              (what ^ " 1")
+              [ 1_000_100_000; 268_436_480; 1_048_576 ]
+              (fields (f 1));
+            Alcotest.(check (list int))
+              (what ^ " 2")
+              [ 1_000_200_000; 268_437_504; 1_048_576 ]
+              (fields (f 2));
+            Alcotest.(check int)
+              (what ^ " fuel max un-clamped")
+              (1_000_000_000 + (100_000 * max_fuel_n))
+              (Limits.fuel (f max_fuel_n));
+            Alcotest.(check int)
+              (what ^ " fuel clamped") max_int
+              (Limits.fuel (f (max_fuel_n + 1)));
+            Alcotest.(check int)
+              (what ^ " memory max un-clamped")
+              (268_435_456 + (1_024 * max_mem_n))
+              (Limits.memory (f max_mem_n));
+            Alcotest.(check int)
+              (what ^ " memory clamped") max_int
+              (Limits.memory (f (max_mem_n + 1)));
+            Alcotest.(check (list int))
+              (what ^ " max_int")
+              [ max_int; max_int; 1_048_576 ]
+              (fields (f max_int)))
           [
             ("query_default", fun n -> Limits.query_default ~byte_length:n);
             ("parse_default", fun n -> Limits.parse_default ~byte_length:n);
           ]);
+    case "a core with a small native stack stops recursion with Wasm_stack"
+      (fun () ->
+        let small_core =
+          match Core.create ~stack:65_536 () with
+          | Ok c -> c
+          | Error m -> Alcotest.failf "small core: %s" m
+        in
+        let deep =
+          G.grammar
+            {
+              G.base with
+              fields = "(func $rec (call $rec))";
+              prelude = "(call $rec)";
+            }
+        in
+        match Grammar.decide small_core (name "t") deep with
+        | Error (Stopped Wasm_stack) -> ()
+        | Ok _ -> Alcotest.fail "usable"
+        | Error e -> Alcotest.fail (decide_error_text e));
+    case "the default parse limits scale with the exact byte length" (fun () ->
+        let g =
+          usable "t"
+            (G.grammar
+               {
+                 G.base with
+                 lex_body =
+                   "(drop (memory.grow (i32.sub (i32.const 4097) \
+                    (memory.size)))) (i32.const 0)";
+               })
+        in
+        (match Grammar.parse g (text (String.make 62 'a' ^ "\n")) with
+        | Error (Stopped Wasm_memory) -> ()
+        | Error e -> Alcotest.failf "63 bytes: %s" (parse_error_text e)
+        | Ok _ -> Alcotest.fail "63 bytes succeeded");
+        match Grammar.parse g (text (String.make 63 'a' ^ "\n")) with
+        | Error (Stopped Wasm_memory) ->
+            Alcotest.fail "64 bytes stopped at memory"
+        | Ok _ | Error _ -> ());
     case "a parse text of 2^32 bytes or more is too long" (fun () ->
         Alcotest.(check (list bool))
           "2^32 - 1, 2^32, 2^32 + 1" [ false; true; true ]
@@ -1478,7 +1570,7 @@ let parse_cases =
           usable "t" (G.grammar { G.base with lex_body = "unreachable" })
         in
         match Grammar.parse ~limits:small_limits g (text "abc") with
-        | Error (Parse_failed (Trap _) | Stopped Wasm_fuel) -> ()
+        | Error (Parse_failed (Trap _)) -> ()
         | Error e -> Alcotest.fail (parse_error_text e)
         | Ok _ -> Alcotest.fail "a tree");
     case "a parse in which the core instance traps gives no tree" (fun () ->

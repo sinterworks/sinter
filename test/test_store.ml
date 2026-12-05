@@ -638,11 +638,6 @@ let release_cases =
               if not observed then attempt rest
         in
         attempt spin_fuels);
-    (* @verifies packs#{isolate-grammars@r1, end-parses@r1}
-       While one thread runs code in a store, the OCaml runtime lock is free,
-       so another thread of the same domain runs and its use of the store is
-       busy; a stub that kept the lock would block that thread until the code
-       ended, and no use would be busy. *)
     case
       "a use from another thread of the same domain while the store runs code \
        is busy" (fun () ->
@@ -689,6 +684,135 @@ let release_cases =
               if not observed then attempt rest
         in
         attempt spin_fuels);
+    case
+      "a minor collection and compaction during a blocking call leave store \
+       and instance usable" (fun () ->
+        let saved_gc = Gc.get () in
+        Fun.protect
+          ~finally:(fun () -> Gc.set saved_gc)
+          (fun () ->
+            Gc.set { saved_gc with custom_minor_max_size = 2_000_000 };
+            Gc.minor ();
+            let rec attempt_store = function
+              | [] -> Alcotest.fail "no store spin ran during GC"
+              | fuel :: rest ->
+                  let observed =
+                    with_store ~limits:(limits ~fuel ~memory:page ~table:10)
+                      (fun store ->
+                        let i = instantiate store (Lazy.force spinner) [] in
+                        let started = Atomic.make false in
+                        let finished = Atomic.make false in
+                        let result = ref (Ok ()) in
+                        let other =
+                          Thread.create
+                            (fun () ->
+                              Atomic.set started true;
+                              Fun.protect
+                                ~finally:(fun () -> Atomic.set finished true)
+                                (fun () -> result := spin_when_free store i))
+                            ()
+                        in
+                        while not (Atomic.get started) do
+                          Thread.yield ()
+                        done;
+                        let rec wait_busy () =
+                          match Store.memory_size store i "memory" with
+                          | Error Busy -> true
+                          | Ok _ ->
+                              if Atomic.get finished then false
+                              else (
+                                Thread.yield ();
+                                wait_busy ())
+                          | Error f -> Alcotest.fail (failure_text f)
+                        in
+                        let saw_busy = wait_busy () in
+                        if saw_busy then (
+                          Gc.minor ();
+                          Gc.compact ());
+                        Thread.join other;
+                        (match !result with
+                        | Error (Stopped Fuel) -> ()
+                        | Error f ->
+                            Alcotest.failf "the spin: %s" (failure_text f)
+                        | Ok () -> Alcotest.fail "the spin ended");
+                        Alcotest.(check int)
+                          "store memory_size after GC" page
+                          (ok "memory_size"
+                             (Store.memory_size store i "memory"));
+                        saw_busy)
+                  in
+                  if not observed then attempt_store rest
+            in
+            attempt_store spin_fuels;
+            Gc.minor ();
+            let rec attempt_instance = function
+              | [] -> Alcotest.fail "no instance spin ran during GC"
+              | fuel :: rest -> (
+                  match
+                    Instance.create (Lazy.force spinner)
+                      (limits ~fuel ~memory:page ~table:10)
+                  with
+                  | Error f -> Alcotest.fail (failure_text f)
+                  | Ok inst ->
+                      let observed =
+                        Fun.protect
+                          ~finally:(fun () -> Instance.release inst)
+                          (fun () ->
+                            let started = Atomic.make false in
+                            let finished = Atomic.make false in
+                            let result = ref (Ok ()) in
+                            let rec spin_inst () =
+                              match
+                                Instance.invoke inst "spin" []
+                                  Instance.Result_type.Nothing
+                              with
+                              | Error Busy ->
+                                  Thread.yield ();
+                                  spin_inst ()
+                              | r -> r
+                            in
+                            let other =
+                              Thread.create
+                                (fun () ->
+                                  Atomic.set started true;
+                                  Fun.protect
+                                    ~finally:(fun () ->
+                                      Atomic.set finished true)
+                                    (fun () -> result := spin_inst ()))
+                                ()
+                            in
+                            while not (Atomic.get started) do
+                              Thread.yield ()
+                            done;
+                            let rec wait_busy () =
+                              match Instance.memory_size inst "memory" with
+                              | Error Busy -> true
+                              | Ok _ ->
+                                  if Atomic.get finished then false
+                                  else (
+                                    Thread.yield ();
+                                    wait_busy ())
+                              | Error f -> Alcotest.fail (failure_text f)
+                            in
+                            let saw_busy = wait_busy () in
+                            if saw_busy then (
+                              Gc.minor ();
+                              Gc.compact ());
+                            Thread.join other;
+                            (match !result with
+                            | Error (Stopped Fuel) -> ()
+                            | Error f ->
+                                Alcotest.failf "the spin: %s" (failure_text f)
+                            | Ok () -> Alcotest.fail "the spin ended");
+                            Alcotest.(check int)
+                              "instance memory_size after GC" page
+                              (ok "memory_size"
+                                 (Instance.memory_size inst "memory"));
+                            saw_busy)
+                      in
+                      if not observed then attempt_instance rest)
+            in
+            attempt_instance spin_fuels));
     case "a release while another domain uses the store waits for that use"
       (fun () ->
         let rec attempt = function

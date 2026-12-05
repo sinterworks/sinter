@@ -142,6 +142,13 @@ let map_cases =
             ( "a path twice with other kinds",
               [ ("a", Directory); ("a", Symlink) ] );
             ("a file above a path", [ ("a", File ""); ("a/b", File "") ]);
+            ( "a file above a path followed by more entries",
+              [
+                ("a", File "");
+                ("a/b", File "");
+                ("c/d", File "");
+                ("z", File "");
+              ] );
             ("a link above a path", [ ("a/b", File ""); ("a", Symlink) ]);
             ( "another file above a path",
               [ ("a", Not_regular); ("a/b/c", Directory) ] );
@@ -183,6 +190,8 @@ let map_cases =
             ([ "n" ], "not a regular file");
             ([ "n"; "f" ], "absent");
             ([ "o"; "f" ], "file omitted");
+            ([ "o" ], "not a regular file");
+            ([], "not a regular file");
             ([ "x" ], "file ");
             ([ "x"; "y" ], "absent");
             ([ "f"; "g" ], "absent");
@@ -664,6 +673,8 @@ let entry_cases =
                 ([ "nothing" ], "absent");
                 ([ "nothing"; "more" ], "absent");
                 ([ "pack.toml"; "more" ], "absent");
+                ([ "" ], "absent");
+                ([ "a/b" ], "absent");
               ];
             if not (Files_tree.effective_root ()) then begin
               let dir = Filename.concat root "queries" in
@@ -717,7 +728,7 @@ let entry_cases =
           map
             [
               ("pack.toml", Source.File (descriptor ()));
-              ("grammars/json.wasm", Not_regular);
+              ("grammars/json.wasm/child", File "");
               ("queries", Symlink);
             ]
         in
@@ -731,6 +742,26 @@ let entry_cases =
             | Error (Invalid (Grammar_not_regular _)) -> ()
             | Ok () -> Alcotest.fail "json is valid"
             | Error e -> Alcotest.fail (error_text e)));
+    case "a logical source with a real grammar and queries validates and parses"
+      (fun () ->
+        let source =
+          map
+            [
+              ("pack.toml", Source.File (descriptor ()));
+              ("grammars/json.wasm", File (Lazy.force json_wasm));
+              ("queries/json/tags.scm", File comment_query);
+              ("queries/json/definitions.scm", File "(object) @definition\n");
+              ("queries/json/tests.scm", File test_query);
+            ]
+        in
+        match
+          Pack.validate_source (Lazy.force core) source [ grammar_name "json" ]
+        with
+        | Error e -> Alcotest.fail (error_text e)
+        | Ok pack ->
+            Alcotest.(check string)
+              "parsed from logical map" "parsed 1 comments 1 tests"
+              (parse_text pack "a.json" "// c\n{\"k\": 1}"));
   ]
 
 let lazy_cases =
@@ -787,6 +818,25 @@ let lazy_cases =
             Alcotest.(check string)
               "a parse" "parsed 0 comments 0 tests"
               (parse_text pack "a.json" "[1]")));
+    case "an invalid grammar stays invalid in the cache" (fun () ->
+        in_pack (fun root ->
+            Sys.remove (Filename.concat root "grammars/json.wasm");
+            let pack = opened root in
+            Alcotest.(check string)
+              "first" "missing grammar json"
+              (validated pack [ "json" ]);
+            write
+              (Filename.concat root "grammars/json.wasm")
+              (Lazy.force json_wasm);
+            Alcotest.(check string)
+              "cached invalid" "missing grammar json"
+              (validated pack [ "json" ]);
+            Alcotest.(check string)
+              "cached invalid on parse" "missing grammar json"
+              (parse_text pack "a.json" "[1]");
+            Alcotest.(check string)
+              "a fresh pack sees the restored grammar" "valid"
+              (validated_at root [ "json" ])));
   ]
 
 (* @verifies packs#{end-parses@r1, parse-files@r1}
