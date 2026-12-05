@@ -4,7 +4,7 @@
 (library
  (name sinter_test_vectors)
  (public_name sinter.test_vectors)
- (libraries sinter_text sinter_json_lines)
+ (libraries sinter_text sinter_json)
  (instrumentation
   (backend bisect_ppx))
  (instrumentation

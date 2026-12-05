@@ -1,7 +1,7 @@
 (* SPDX-License-Identifier: Apache-2.0 *)
 (* Copyright 2026 The Sinter Authors *)
 
-(** SHA-256 hashes, as the specification [hashes] of the design [data-forms=v1]
+(** SHA-256 hashes, as the specification [hashes] of the design [data-forms@r1]
     defines them.
 
     The hash of a byte sequence is the hex text of the digest of 32 bytes that

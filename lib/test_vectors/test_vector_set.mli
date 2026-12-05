@@ -2,7 +2,7 @@
 (* Copyright 2026 The Sinter Authors *)
 
 (** Test-vector sets, as the specification [test-vectors] of the design
-    [data-forms=v1] defines them.
+    [data-forms@r1] defines them.
 
     A byte sequence is an OCaml [string]. The lines of a byte sequence are its
     parts that each end with the byte 0x0A, in their order. When bytes follow
@@ -15,16 +15,15 @@
     byte sequence is a test-vector set of zero vector lines. *)
 
 open Sinter_text
-open Sinter_json_lines
 
 type vector = private {
   form : string;  (** the value of [form], a form pin *)
   group : string;  (** the value of [group], a group name *)
-  input : Json.t;  (** the value of [input] *)
+  input : Sinter_json.t;  (** the value of [input] *)
   result : Text.t option;
       (** the value of [result], or [None] when the object has no member
           [result] *)
-  values : Json.t option;
+  values : Sinter_json.t option;
       (** the value of [values], or [None] when the object has no member
           [values] *)
   note : Text.t option;
@@ -39,7 +38,7 @@ type vector = private {
 
 type t = private {
   vectors : vector list;  (** the objects of the vector lines, in their order *)
-  objects : Json.t list;
+  objects : Sinter_json.t list;
       (** the objects of the vector lines, as JSON values, in their order *)
 }
 (** A test-vector set. The two fields describe the same lines: element [k] of

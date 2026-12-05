@@ -17,7 +17,6 @@
  pack_descriptor
  packs
  tag_inputs
- test_vectors
  tree_inputs
  tree_items
  wildmatch)

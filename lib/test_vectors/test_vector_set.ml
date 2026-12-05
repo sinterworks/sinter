@@ -2,20 +2,19 @@
 (* Copyright 2026 The Sinter Authors *)
 
 open Sinter_text
-open Sinter_json_lines
 module Schemas = Map.Make (String)
 
 type vector = {
   form : string;
   group : string;
-  input : Json.t;
+  input : Sinter_json.t;
   result : Text.t option;
-  values : Json.t option;
+  values : Sinter_json.t option;
   note : Text.t option;
   needs : string list;
 }
 
-type t = { vectors : vector list; objects : Json.t list }
+type t = { vectors : vector list; objects : Sinter_json.t list }
 
 type error =
   | Unterminated of int
@@ -29,7 +28,7 @@ let is_upper c = c >= 'A' && c <= 'Z'
 let is_lower_or_digit c = is_lower c || is_digit c
 let is_alnum c = is_lower c || is_upper c || is_digit c
 
-(* @satisfies data-forms#read-test-vector-set=v1
+(* @satisfies data-forms#read-test-vector-set@r1
    A group name starts with a lower-case letter, and its parts between `-` are
    each one or more lower-case letters or digits. *)
 let is_group_name text =
@@ -39,7 +38,7 @@ let is_group_name text =
        (fun part -> part <> "" && String.for_all is_lower_or_digit part)
        (String.split_on_char '-' text)
 
-(* @satisfies data-forms#read-test-vector-set=v1
+(* @satisfies data-forms#read-test-vector-set@r1
    A segment of a form pin is runs of one or more letters or digits, with one
    `-`, `_`, or `.` between each two runs. *)
 let is_segment text =
@@ -48,32 +47,33 @@ let is_segment text =
     (String.split_on_char '-'
        (String.map (function '_' | '.' -> '-' | c -> c) text))
 
-(* @satisfies data-forms#read-test-vector-set=v1
-   A byte of the label of a form pin is a printable ASCII byte other than `#`,
-   `*`, `,`, `/`, `=`, `@`, `[`, `]`, `{`, and `}`. *)
+(* @satisfies data-forms#read-test-vector-set@r1
+   A byte of the label of a form pin is a printable ASCII byte other than the
+   double quote, the backslash, `#`, `*`, `,`, `/`, `=`, `@`, `[`, `]`, `{`,
+   and `}`. *)
 let is_label_byte c =
-  c >= '!' && c <= '~' && not (String.contains "#*,/=@[]{}" c)
+  c >= '!' && c <= '~' && not (String.contains "\"#*,/=@[\\]{}" c)
 
-(* @satisfies data-forms#read-test-vector-set=v1
-   A form pin is `#`, then a segment, then `=`, then one or more label bytes.
-   No label byte is `=`, so the first `=` ends the segment. The schema part
+(* @satisfies data-forms#read-test-vector-set@r1
+   A form pin is `#`, then a segment, then `@`, then one or more label bytes.
+   No segment byte is `@`, so the first `@` ends the segment. The schema part
    name is the segment. *)
 let schema_part_name form =
   let n = String.length form in
   if n = 0 || form.[0] <> '#' then None
   else
-    match String.index_opt form '=' with
+    match String.index_opt form '@' with
     | None -> None
-    | Some equals ->
-        let segment = String.sub form 1 (equals - 1)
-        and label = String.sub form (equals + 1) (n - equals - 1) in
+    | Some at ->
+        let segment = String.sub form 1 (at - 1)
+        and label = String.sub form (at + 1) (n - at - 1) in
         if
           is_segment segment && label <> ""
           && String.for_all is_label_byte label
         then Some segment
         else None
 
-let string_of (value : Json.t) =
+let string_of (value : Sinter_json.t) =
   match value with
   | String text -> Some text
   | Integer _ | Boolean _ | Array _ | Object _ -> None
@@ -89,11 +89,11 @@ let form_of value =
     (fun text ->
       Option.map (fun schema -> (text, schema)) (schema_part_name text))
 
-(* @satisfies data-forms#read-test-vector-set=v1
+(* @satisfies data-forms#read-test-vector-set@r1
    The value of `needs` is an array of one or more group names, each after the
    one before it in key order. Group names hold only ASCII bytes, so the order
    of their bytes is their key order. *)
-let needs_of (value : Json.t) =
+let needs_of (value : Sinter_json.t) =
   let rec names last found = function
     | [] -> Some (List.rev found)
     | element :: rest -> (
@@ -111,12 +111,12 @@ let optional find value =
   | None -> Some None
   | Some value -> Option.map Option.some (find value)
 
-(* @satisfies data-forms#read-test-vector-set=v1
+(* @satisfies data-forms#read-test-vector-set@r1
    A vector object has `form`, `group`, and `input`, has `result` or `values`
    or both, can have `needs` and `note`, and has no other member. The members
    of an object stand in key order, so one pass over them in that order finds
    each member and rejects every other key. *)
-let vector_object (value : Json.t) =
+let vector_object (value : Sinter_json.t) =
   match value with
   | String _ | Integer _ | Boolean _ | Array _ -> None
   | Object members -> (
@@ -166,7 +166,7 @@ let vector_object (value : Json.t) =
                 schema )
       | _ -> None)
 
-(* @satisfies data-forms#read-test-vector-set=v1
+(* @satisfies data-forms#read-test-vector-set@r1
    All vector lines with the same group have the same schema part name in their
    form. *)
 let same_schema schemas group schema =
@@ -175,7 +175,7 @@ let same_schema schemas group schema =
   | Some earlier when String.equal earlier schema -> Some schemas
   | Some _ -> None
 
-(* @satisfies data-forms#{read-test-vector-set=v1, give-objects-of-test-vector-sets=v1}
+(* @satisfies data-forms#read-test-vector-set@r1
    read gives a set only when each line is the canonical byte sequence of a
    vector object, then 0x0A, and the lines of each group share one schema part
    name; the set then holds the object of each line once, in the order of the
@@ -186,7 +186,7 @@ let read bytes =
         Ok { vectors = List.rev vectors; objects = List.rev objects }
     | [ _ ] -> Error (Unterminated number)
     | line :: rest -> (
-        match Json.read line with
+        match Sinter_json.read line with
         | None -> Error (Not_canonical number)
         | Some value -> (
             match vector_object value with
