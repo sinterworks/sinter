@@ -708,11 +708,10 @@ let grammar_of descriptor path =
     (D.file_grammar descriptor (path_of path))
 
 (* @verifies packs#give-file-grammars@r1
-   The two examples of the term file-grammar hold: a glob with a folder does
-   not match the last path segment, a glob with a leading ** does, and the
-   first grammar in order wins. A last path segment that is not a valid
-   one-segment path, such as one that starts with a space or a tab, has no
-   file grammar. *)
+   The examples of the term file-grammar hold: a glob with a folder does not
+   match the last path segment, a glob with a leading ** does, the first
+   grammar in order wins, and a last path segment that starts with a space or
+   a tab still matches as a one-segment sequence. *)
 let file_grammar_examples () =
   let d = descriptor_with [ ("a", [ "src/*.x" ]); ("b", [ "**/a.x" ]) ] in
   Alcotest.(check (option string)) "src/a.x" (Some "b") (grammar_of d "src/a.x");
@@ -727,7 +726,7 @@ let file_grammar_examples () =
   List.iter
     (fun path ->
       Alcotest.(check (option string))
-        (String.escaped path) None (grammar_of d path))
+        (String.escaped path) (Some "a") (grammar_of d path))
     [ "a/ b"; "a/\tb"; "a/b/\tc" ];
   Alcotest.(check (option string)) "a/b c" (Some "a") (grammar_of d "a/b c");
   let d = descriptor_with [ ("x", [ "a*a" ]) ] in

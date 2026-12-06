@@ -44,6 +44,13 @@ val segments : t -> Sinter_text.Text.t list
     numbers: the parts of the text of [glob], except that the empty last part of
     a text that ends with [/] is the glob segment [**]. *)
 
+val matches_segments : t -> Sinter_text.Text.t list -> bool
+(** [matches_segments glob segments] is [true] when the sequence [segments]
+    matches [glob] under the glob-matching rules of [files#glob-match@r1], and
+    [false] otherwise. Unlike {!matches}, this accepts a one-segment sequence
+    holding the last segment of a valid path even when that segment starts with
+    U+0020 or U+0009 (as [packs#file-grammar@r1] requires). *)
+
 val matches : t -> Path.t -> bool
 (** [matches glob path] is [true] when [path] matches [glob], and [false]
     otherwise. The path segments of [path] must divide into one group for each

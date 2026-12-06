@@ -76,7 +76,6 @@ val find_grammar : t -> Grammar_name.t -> grammar option
 val file_grammar : t -> Sinter_paths.Path.t -> grammar option
 (** [file_grammar descriptor path] is [Some grammar] when [grammar] is the file
     grammar of [path]: the first grammar of [descriptor], in the order of
-    {!grammars}, that has a file-name glob matching the last path segment of
-    [path] taken as a one-segment valid path. It is [None] when no grammar has
-    such a glob or when the last path segment is not a valid one-segment path.
-*)
+    {!grammars}, that has a file-name glob matching the one-segment sequence
+    holding only the last path segment of [path] (including a segment starting
+    with U+0020 or U+0009). It is [None] when no grammar has such a glob. *)

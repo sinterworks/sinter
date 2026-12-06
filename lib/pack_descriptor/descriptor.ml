@@ -214,15 +214,16 @@ let find_grammar descriptor name =
     descriptor.grammars
 
 (* @satisfies packs#give-file-grammars@r1
-   File-grammar lookup matches each grammar's globs in order against the last
-   path segment taken as a one-segment valid path and returns [None] when no
-   grammar matches. *)
+   File-grammar lookup matches each grammar's globs in order against the
+   one-segment sequence holding only the last path segment (including segments
+   starting with U+0020 or U+0009) and returns [None] when no grammar matches. *)
 let file_grammar descriptor path =
-  let last = List.nth_opt (List.rev (Path.segments path)) 0 in
   Option.bind
-    (Option.bind last (fun last -> Result.to_option (Path.of_text last)))
+    (List.nth_opt (List.rev (Path.segments path)) 0)
     (fun last ->
       List.find_opt
         (fun grammar ->
-          List.exists (fun glob -> Glob.matches glob last) grammar.globs)
+          List.exists
+            (fun glob -> Glob.matches_segments glob [ last ])
+            grammar.globs)
         descriptor.grammars)

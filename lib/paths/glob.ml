@@ -111,8 +111,8 @@ let segment_matches pattern name =
    `**` takes zero or more, and each other glob segment takes one path segment
    that matches it. Each glob segment updates the set of reachable division
    points once, so the time stays polynomial. *)
-let matches glob path =
-  let names = Array.of_list (List.map Text.encode (Path.segments path)) in
+let matches_segments glob segments =
+  let names = Array.of_list (List.map Text.encode segments) in
   let count = Array.length names in
   let last = Array.length glob.segments - 1 in
   let reached = Array.make (count + 1) false in
@@ -135,3 +135,5 @@ let matches glob path =
           reached.(0) <- false)
     glob.segments;
   reached.(count)
+
+let matches glob path = matches_segments glob (Path.segments path)
