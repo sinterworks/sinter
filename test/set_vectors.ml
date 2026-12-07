@@ -126,7 +126,15 @@ let lines (vectors : t) name =
     (fun (_, (vector : Test_vector_set.vector)) -> vector.group = name)
     (List.mapi (fun index vector -> (index + 1, vector)) (set vectors).vectors)
 
-let group (vectors : t) ~name ~form give =
+let print_skips skips =
+  String.concat "; "
+    (List.map
+       (fun (number, needs) ->
+         Printf.sprintf "the vector of line %d needs %s" number
+           (String.concat ", " needs))
+       skips)
+
+let group (vectors : t) ~name ~form ?(needs = []) ?(skipped = []) give =
   let run () =
     let held = lines vectors name in
     List.iter
@@ -134,17 +142,44 @@ let group (vectors : t) ~name ~form give =
         if vector.form <> form then
           Alcotest.failf "the vector of line %d of %s has the form %s, not %s"
             line name vector.form form;
-        if vector.needs <> [] then
-          Alcotest.failf
-            "the vector of line %d of %s needs %s, and Set_vectors runs no \
-             vector with needs; use Vectors"
-            line name
-            (String.concat ", " vector.needs))
+        List.iter
+          (fun need ->
+            if not (List.mem_assoc need needs) then
+              Alcotest.failf
+                "the vector of line %d of %s needs %s, which is not declared \
+                 in needs"
+                line name need)
+          vector.needs)
       held;
     match held with
     | [] -> Alcotest.failf "group %s holds no vector" name
     | held -> (
-        match List.filter_map (check_vector give) held with
+        let skips =
+          List.filter_map
+            (fun (line, (vector : Test_vector_set.vector)) ->
+              match
+                List.filter
+                  (fun need -> List.assoc_opt need needs = Some false)
+                  vector.needs
+              with
+              | [] -> None
+              | unmet -> Some (line, unmet))
+            held
+        in
+        List.iter
+          (fun (line, unmet) ->
+            Printf.printf
+              "the vector of line %d of %s is skipped: it needs %s\n" line name
+              (String.concat ", " unmet))
+          skips;
+        if skips <> skipped then
+          Alcotest.failf "the group %s skips %s, not %s" name
+            (if skips = [] then "no vector" else print_skips skips)
+            (if skipped = [] then "no vector" else print_skips skipped);
+        let active =
+          List.filter (fun (line, _) -> not (List.mem_assoc line skips)) held
+        in
+        match List.filter_map (check_vector give) active with
         | [] -> ()
         | failures -> Alcotest.fail (String.concat "\n" failures))
   in

@@ -6,15 +6,7 @@
 (test
  (name test_sinter)
  (modes exe)
- (modules
-  :standard
-  \
-  changes_model
-  gen_diff_vectors
-  test_branch_names
-  test_commit_graphs
-  test_git_model
-  test_wildmatch)
+ (modules :standard \ gen_diff_vectors)
  (deps
   %{exe:../bin/main.exe}
   %{exe:../bench/generate.exe}
@@ -43,6 +35,7 @@
   sinter_dataflow
   sinter_plugin_approval
   sinter_plugin_junit
+  sinter_changes
   sinter_toml
   sinter_data_forms_toml
   sinter_test_vectors
@@ -98,6 +91,7 @@
   sinter_documents_extract
   sinter_documents
   sinter_revisions
+  sinter_changes
   documents_vectors
   digestif.c
   unix

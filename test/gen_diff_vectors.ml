@@ -9450,6 +9450,1181 @@ let generate_junit ~count state =
       | 2 -> junit_outcome_vector state
       | _ -> junit_finding_vector state)
 
+let ch_byte_payload_json bytes =
+  match Text.decode bytes with
+  | Ok _ -> `String bytes
+  | Error _ -> `Assoc [ ("hex", `String (hex_of_bytes bytes)) ]
+
+let ch_compare_text_bytes a b =
+  Text.compare (decode_valid_text a) (decode_valid_text b)
+
+let ch_sort_unique_text_bytes xs = List.sort_uniq ch_compare_text_bytes xs
+
+let ch_branch_of s =
+  match Sinter_changes.Branch_name.of_text (decode_valid_text s) with
+  | Ok b -> b
+  | Error _ -> invalid_arg ("invalid generated branch name: " ^ s)
+
+let ch_branch_names_vector state =
+  let candidates =
+    [|
+      "main";
+      "release/2.0";
+      "topic/sub-1";
+      "@";
+      "refs";
+      "HEADx";
+      "x-";
+      "a/-b";
+      "a./b";
+      "café";
+      "";
+      "HEAD";
+      "-x";
+      "-";
+      "refs/x";
+      "refs/heads/main";
+      "/a";
+      "a/";
+      "a//b";
+      ".hidden";
+      "a/.hidden";
+      "topic.lock";
+      "a.lock/b";
+      "a..b";
+      "a@{0}";
+      "a.";
+      "a b";
+      "a~1";
+      "a^2";
+      "a:b";
+      "a?b";
+      "a*b";
+      "a[b";
+      "a\\b";
+      "a\x01b";
+      "a\x7fb";
+    |]
+  in
+  let raw =
+    if Random.State.int state 3 = 0 then
+      let segs =
+        [| "main"; "dev"; "feat"; "v1"; "a-b"; "HEADx"; "refs"; "x." |]
+      in
+      let n = 1 + Random.State.int state 3 in
+      String.concat "/" (List.init n (fun _ -> pick state segs))
+    else pick state candidates
+  in
+  let result =
+    match Sinter_changes.Branch_name.of_text (decode_valid_text raw) with
+    | Ok _ -> "valid"
+    | Error _ -> "invalid"
+  in
+  `Assoc
+    [
+      ("form", `String "#branch-name-vector@r1");
+      ("group", `String "branch-names");
+      ("input", `String raw);
+      ("result", `String result);
+    ]
+
+let ch_parents_vector state =
+  let pool = [| "a"; "b"; "c"; "d"; "e" |] in
+  let n = Random.State.int state 4 in
+  let named =
+    let rec take k acc =
+      if k = 0 then List.rev acc
+      else
+        let c = pick state pool in
+        if List.mem c acc then take k acc else take (k - 1) (c :: acc)
+    in
+    take n []
+  in
+  let shallow = Random.State.bool state in
+  let module G = Sinter_changes.Commit_graph.Make (String) in
+  let parents = G.parents ~named ~shallow in
+  `Assoc
+    [
+      ("form", `String "#parent-vector@r1");
+      ("group", `String "parents");
+      ( "input",
+        `Assoc
+          [
+            ("named", `List (List.map (fun s -> `String s) named));
+            ("shallow", `Bool shallow);
+          ] );
+      ( "values",
+        `Assoc [ ("parents", `List (List.map (fun s -> `String s) parents)) ] );
+    ]
+
+let ch_ref_commits_vector state =
+  let ref_pool =
+    [|
+      "refs/heads/main";
+      "refs/heads/dev";
+      "refs/heads/alias1";
+      "refs/heads/alias2";
+      "refs/heads/dangling";
+      "refs/tags/v1";
+      "refs/remotes/origin/main";
+    |]
+  in
+  let commits = [| "c1"; "c2"; "c3" |] in
+  let table =
+    Array.to_list ref_pool
+    |> List.filter_map (fun name ->
+        match Random.State.int state 5 with
+        | 0 -> None
+        | 1 | 2 ->
+            Some (name, Sinter_changes.Ref_commit.Commit (pick state commits))
+        | 3 -> Some (name, Sinter_changes.Ref_commit.Other)
+        | _ ->
+            let target =
+              if Random.State.int state 4 = 0 then "refs/heads/gone"
+              else pick state ref_pool
+            in
+            Some (name, Sinter_changes.Ref_commit.Ref target))
+  in
+  let query = pick state ref_pool in
+  let refs name = Ok (List.assoc_opt name table) in
+  let values =
+    match Sinter_changes.Ref_commit.commit refs query with
+    | Ok (Some c) -> `Assoc [ ("commit", `String c) ]
+    | Ok None -> `Assoc []
+    | Error () -> assert false
+  in
+  let refs_json =
+    `Assoc
+      (List.map
+         (fun (name, target) ->
+           let v =
+             match target with
+             | Sinter_changes.Ref_commit.Commit c ->
+                 `Assoc [ ("commit", `String c) ]
+             | Sinter_changes.Ref_commit.Ref r -> `Assoc [ ("ref", `String r) ]
+             | Sinter_changes.Ref_commit.Other ->
+                 `Assoc [ ("other", `String "t") ]
+           in
+           (name, v))
+         table)
+  in
+  `Assoc
+    [
+      ("form", `String "#ref-commit-vector@r1");
+      ("group", `String "ref-commits");
+      ("input", `Assoc [ ("ref", `String query); ("refs", refs_json) ]);
+      ("values", values);
+    ]
+
+let ch_head_commits_vector state =
+  let ref_pool =
+    [| "refs/heads/main"; "refs/heads/feature"; "refs/remotes/origin/main" |]
+  in
+  let commits = [| "c1"; "c2"; "c3" |] in
+  let table =
+    Array.to_list ref_pool
+    |> List.filter_map (fun name ->
+        if Random.State.bool state then Some (name, pick state commits)
+        else None)
+  in
+  let head_target, head_json =
+    if Random.State.int state 3 = 0 then
+      let c = pick state commits in
+      (Sinter_changes.Ref_commit.Commit c, `Assoc [ ("commit", `String c) ])
+    else
+      let r = pick state ref_pool in
+      (Sinter_changes.Ref_commit.Ref r, `Assoc [ ("ref", `String r) ])
+  in
+  let refs name =
+    Ok
+      (Option.map
+         (fun c -> Sinter_changes.Ref_commit.Commit c)
+         (List.assoc_opt name table))
+  in
+  let values =
+    match Sinter_changes.Ref_commit.head_commit refs head_target with
+    | Ok (Some c) -> `Assoc [ ("commit", `String c) ]
+    | Ok None -> `Assoc []
+    | Error () -> assert false
+  in
+  `Assoc
+    [
+      ("form", `String "#head-commit-vector@r1");
+      ("group", `String "head-commits");
+      ( "input",
+        `Assoc
+          [
+            ("head", head_json);
+            ("refs", `Assoc (List.map (fun (k, v) -> (k, `String v)) table));
+          ] );
+      ("values", values);
+    ]
+
+let ch_default_branch_commits_vector state =
+  let b_name = pick state [| "main"; "trunk"; "release/2.0" |] in
+  let binding = ch_branch_of b_name in
+  let pick_slot tag =
+    match Random.State.int state 4 with
+    | 0 -> None
+    | 1 -> Some (`Assoc [])
+    | _ -> Some (`String tag)
+  in
+  let up_v = pick_slot "u" in
+  let loc_v = pick_slot "l" in
+  let rem_v = pick_slot "r" in
+  let up_ref = "refs/remotes/up/" ^ b_name in
+  let loc_ref = "refs/heads/" ^ b_name in
+  let rem_ref = "refs/remotes/origin/" ^ b_name in
+  let target_of = function
+    | `String c -> Sinter_changes.Ref_commit.Commit c
+    | _ -> Sinter_changes.Ref_commit.Other
+  in
+  let upstream, entries =
+    match up_v with
+    | Some v ->
+        (Sinter_changes.Upstream.Upstream up_ref, [ (up_ref, target_of v) ])
+    | None -> (Sinter_changes.Upstream.No_upstream, [])
+  in
+  let entries =
+    match loc_v with
+    | Some v -> (loc_ref, target_of v) :: entries
+    | None -> entries
+  in
+  let entries =
+    match rem_v with
+    | Some v -> (rem_ref, target_of v) :: entries
+    | None -> entries
+  in
+  let refs name = Ok (List.assoc_opt name entries) in
+  let values =
+    match Sinter_changes.Default_branch.commit ~upstream ~refs binding with
+    | Ok (Some c) -> `Assoc [ ("commit", `String c) ]
+    | Ok None -> `Assoc []
+    | Error () -> assert false
+  in
+  let input_members =
+    ("binding", `String b_name)
+    :: (match up_v with Some v -> [ ("upstream", v) ] | None -> [])
+    @ (match loc_v with Some v -> [ ("local", v) ] | None -> [])
+    @ match rem_v with Some v -> [ ("remote", v) ] | None -> []
+  in
+  `Assoc
+    [
+      ("form", `String "#default-branch-commit-vector@r1");
+      ("group", `String "default-branch-commits");
+      ("input", `Assoc input_members);
+      ("values", values);
+    ]
+
+let ch_upstreams_vector state =
+  let b_name = pick state [| "main"; "trunk"; "release/2.0" |] in
+  let binding = ch_branch_of b_name in
+  let mode = Random.State.int state 6 in
+  let settings_list =
+    match mode with
+    | 0 -> []
+    | 1 ->
+        [
+          ("branch." ^ b_name ^ ".remote", [ "." ]);
+          ("branch." ^ b_name ^ ".merge", [ "refs/heads/dev" ]);
+        ]
+    | 2 ->
+        [
+          ("branch." ^ b_name ^ ".remote", [ "up" ]);
+          ("branch." ^ b_name ^ ".merge", [ "refs/heads/" ^ b_name ]);
+          ("remote.up.fetch", [ "+refs/heads/*:refs/remotes/up/*" ]);
+          ("remote.up.url", [ "/nowhere" ]);
+        ]
+    | 3 ->
+        [
+          ("branch." ^ b_name ^ ".remote", [ "up" ]);
+          ("branch." ^ b_name ^ ".merge", [ "refs/heads/" ^ b_name ]);
+          ( "remote.up.fetch",
+            [
+              "+refs/heads/*:refs/remotes/up/*";
+              ("^refs/heads/"
+              ^ if Random.State.bool state then b_name else "other");
+            ] );
+          ("remote.up.url", [ "/nowhere" ]);
+        ]
+    | 4 ->
+        [
+          ("branch." ^ b_name ^ ".remote", [ "up" ]);
+          ("branch." ^ b_name ^ ".merge", [ "refs/heads/" ^ b_name ]);
+          ("remote.up.fetch", [ "refs/heads/" ^ b_name ^ ":refs/custom/trunk" ]);
+          ("remote.up.url", [ "/nowhere" ]);
+        ]
+    | _ ->
+        [
+          ("branch." ^ b_name ^ ".remote", [ "up" ]);
+          ("branch." ^ b_name ^ ".merge", [ "refs/heads/" ^ b_name ]);
+          ("remote.up.fetch", [ "refs/heads/" ^ b_name ]);
+          ("remote.up.url", [ "/nowhere" ]);
+        ]
+  in
+  let possible_refs =
+    [
+      ("refs/heads/" ^ b_name, "l");
+      ("refs/heads/dev", "d");
+      ("refs/remotes/up/" ^ b_name, "u");
+      ("refs/remotes/origin/" ^ b_name, "r");
+      ("refs/custom/trunk", "c");
+    ]
+  in
+  let refs_list =
+    List.filter (fun _ -> Random.State.bool state) possible_refs
+  in
+  let setting_entries =
+    List.concat_map
+      (fun (k, vs) -> List.map (fun v -> (k, Some v)) vs)
+      settings_list
+  in
+  let settings = Sinter_changes.Settings.of_entries setting_entries in
+  let upstream = Sinter_changes.Upstream.of_settings settings binding in
+  let refs name =
+    Ok
+      (Option.map
+         (fun c -> Sinter_changes.Ref_commit.Commit c)
+         (List.assoc_opt name refs_list))
+  in
+  let values =
+    match Sinter_changes.Default_branch.commit ~upstream ~refs binding with
+    | Ok (Some c) -> `Assoc [ ("commit", `String c) ]
+    | Ok None -> `Assoc []
+    | Error () -> assert false
+  in
+  `Assoc
+    [
+      ("form", `String "#upstream-vector@r1");
+      ("group", `String "upstreams");
+      ( "input",
+        `Assoc
+          [
+            ("binding", `String b_name);
+            ("refs", `Assoc (List.map (fun (k, v) -> (k, `String v)) refs_list));
+            ( "settings",
+              `Assoc
+                (List.map
+                   (fun (k, vs) ->
+                     (k, `List (List.map (fun v -> `String v) vs)))
+                   settings_list) );
+          ] );
+      ("values", values);
+    ]
+
+let ch_changes_vector state =
+  let n = 1 + Random.State.int state 7 in
+  let names =
+    Array.init n (fun i -> String.make 1 (Char.chr (Char.code 'a' + i)))
+  in
+  let commits =
+    List.init n (fun i ->
+        let parents =
+          if i = 0 then []
+          else
+            let max_p = min 2 i in
+            let k = Random.State.int state (max_p + 1) in
+            let rec pick_p rem acc =
+              if rem = 0 then List.rev acc
+              else
+                let idx = Random.State.int state i in
+                let p = names.(idx) in
+                if List.mem p acc then pick_p rem acc
+                else pick_p (rem - 1) (p :: acc)
+            in
+            pick_p k []
+        in
+        (names.(i), parents))
+  in
+  let last = names.(Random.State.int state n) in
+  let default =
+    if Random.State.int state 5 = 0 then None
+    else Some names.(Random.State.int state n)
+  in
+  let module G = Sinter_changes.Commit_graph.Make (String) in
+  let graph id =
+    match List.assoc_opt id commits with Some ps -> Ok ps | None -> Error ()
+  in
+  let base = Result.get_ok (G.change_base graph ~default last) in
+  let values_members =
+    (match base with Some b -> [ ("base", `String b) ] | None -> [])
+    @
+    match default with
+    | None -> []
+    | Some d ->
+        let mbs = Result.get_ok (G.merge_bases graph last d) in
+        [ ("merge-bases", `List (List.map (fun s -> `String s) mbs)) ]
+  in
+  let input_members =
+    [
+      ( "commits",
+        `Assoc
+          (List.map
+             (fun (k, ps) -> (k, `List (List.map (fun s -> `String s) ps)))
+             commits) );
+      ("last", `String last);
+    ]
+    @ match default with Some d -> [ ("default", `String d) ] | None -> []
+  in
+  `Assoc
+    [
+      ("form", `String "#change-vector@r1");
+      ("group", `String "changes");
+      ("input", `Assoc input_members);
+      ("values", `Assoc values_members);
+    ]
+
+let ch_commit_files_vector state =
+  let name_pool =
+    [|
+      "a.md";
+      "b.md";
+      "run";
+      "link";
+      "sub";
+      "docs";
+      "empty";
+      "café.md";
+      "\x63\x61\x66\xe9\x2e\x6d\x64";
+      "\x64\xff";
+    |]
+  in
+  let rec gen_entries depth =
+    let count = Random.State.int state 4 in
+    let rec loop k used acc_json acc_model =
+      if k = 0 then (List.rev acc_json, List.rev acc_model)
+      else
+        let name = pick state name_pool in
+        if List.mem name used then loop (k - 1) used acc_json acc_model
+        else
+          let mode =
+            if depth > 0 && Random.State.int state 3 = 0 then "40000"
+            else
+              pick state [| "100644"; "100664"; "100755"; "120000"; "160000" |]
+          in
+          let j, m =
+            match mode with
+            | "40000" ->
+                let sub_j, sub_m = gen_entries (depth - 1) in
+                ( `Assoc
+                    [
+                      ("entries", `List sub_j);
+                      ("mode", `String mode);
+                      ("name", ch_byte_payload_json name);
+                    ],
+                  Sinter_changes.Commit_files.Tree { name; entries = sub_m } )
+            | "100644" | "100664" | "100755" ->
+                ( `Assoc
+                    [
+                      ("mode", `String mode); ("name", ch_byte_payload_json name);
+                    ],
+                  Sinter_changes.Commit_files.Regular_file { name; blob = () }
+                )
+            | _ ->
+                ( `Assoc
+                    [
+                      ("mode", `String mode); ("name", ch_byte_payload_json name);
+                    ],
+                  Sinter_changes.Commit_files.Other { name } )
+          in
+          loop (k - 1) (name :: used) (j :: acc_json) (m :: acc_model)
+    in
+    loop count [] [] []
+  in
+  let entries_json, entries_model = gen_entries 2 in
+  let paths =
+    Sinter_changes.Commit_files.files entries_model
+    |> List.map (fun (p, ()) ->
+        `String (Text.encode (Sinter_paths.Path.to_text p)))
+  in
+  `Assoc
+    [
+      ("form", `String "#commit-file-vector@r1");
+      ("group", `String "commit-files");
+      ("input", `Assoc [ ("entries", `List entries_json) ]);
+      ("values", `Assoc [ ("paths", `List paths) ]);
+    ]
+
+type ch_dt_file =
+  | Dt_dir of (string * ch_dt_file) list
+  | Dt_reg of string
+  | Dt_link of string
+  | Dt_fifo
+
+let ch_working_tree_files_vector state =
+  let name_pool =
+    [|
+      ".git";
+      ".jj";
+      "a.md";
+      "b.md";
+      "build";
+      "docs";
+      "lib";
+      "link";
+      "fifo";
+      "café.md";
+      "\x63\x61\x66\xe9\x2e\x6d\x64";
+    |]
+  in
+  let needs_kept = ref false in
+  let needs_non_utf8 = ref false in
+  let record_name name =
+    match Text.decode name with
+    | Error _ -> needs_non_utf8 := true
+    | Ok _ ->
+        if String.exists (fun c -> Char.code c >= 0x80) name then
+          needs_kept := true
+  in
+  let rec gen_dir ~at_root depth =
+    let count = 1 + Random.State.int state 4 in
+    let rec loop k acc =
+      if k = 0 then acc
+      else
+        let name = pick state name_pool in
+        if List.mem_assoc name acc then loop (k - 1) acc
+        else (
+          record_name name;
+          let file =
+            if String.equal name ".git" then
+              if Random.State.bool state then Dt_dir [] else Dt_reg ""
+            else if depth > 0 && Random.State.int state 3 = 0 then
+              Dt_dir (gen_dir ~at_root:false (depth - 1))
+            else
+              match Random.State.int state 6 with
+              | 0 -> Dt_link "elsewhere"
+              | 1 -> Dt_fifo
+              | _ -> Dt_reg ""
+          in
+          loop (k - 1) ((name, file) :: acc))
+    in
+    let entries = loop count [] in
+    let entries =
+      if at_root && not (List.mem_assoc "a.md" entries) then
+        ("a.md", Dt_reg "") :: entries
+      else entries
+    in
+    List.sort (fun (a, _) (b, _) -> String.compare a b) entries
+  in
+  let root_entries = gen_dir ~at_root:true 2 in
+  let rec collect_regular_valid prefix entries acc =
+    let has_git = prefix <> "" && List.mem_assoc ".git" entries in
+    if has_git then acc
+    else
+      List.fold_left
+        (fun acc (name, file) ->
+          let full = if prefix = "" then name else prefix ^ "/" ^ name in
+          match file with
+          | Dt_reg _ -> (
+              match Text.decode full with
+              | Ok t -> (
+                  match Sinter_paths.Path.of_text t with
+                  | Ok _ when not (String.equal name ".git") -> full :: acc
+                  | _ -> acc)
+              | Error _ -> acc)
+          | Dt_dir sub
+            when (not (String.equal name ".git"))
+                 && not (prefix = "" && String.equal name ".jj") ->
+              collect_regular_valid full sub acc
+          | _ -> acc)
+        acc entries
+  in
+  let reg_paths =
+    ch_sort_unique_text_bytes (collect_regular_valid "" root_entries [])
+  in
+  let ignored = List.filter (fun _ -> Random.State.int state 3 = 0) reg_paths in
+  let tracked =
+    let base = List.filter (fun _ -> Random.State.bool state) reg_paths in
+    let extras = if Random.State.int state 3 = 0 then [ "gone.md" ] else [] in
+    ch_sort_unique_text_bytes (base @ extras)
+  in
+  let rec dt_to_json = function
+    | Dt_dir entries ->
+        `Assoc
+          [
+            ( "entries",
+              `List
+                (List.map
+                   (fun (name, file) ->
+                     `Assoc
+                       [
+                         ("file", dt_to_json file);
+                         ("name", ch_byte_payload_json name);
+                       ])
+                   entries) );
+            ("type", `String "directory");
+          ]
+    | Dt_reg content ->
+        `Assoc
+          [
+            ("content", ch_byte_payload_json content);
+            ("type", `String "regular file");
+          ]
+    | Dt_link reference ->
+        `Assoc
+          [
+            ("reference", ch_byte_payload_json reference);
+            ("type", `String "symbolic link");
+          ]
+    | Dt_fifo -> `Assoc [ ("type", `String "FIFO special file") ]
+  in
+  let rec dt_to_wt prefix = function
+    | Dt_dir entries ->
+        Sinter_changes.Working_tree.Directory
+          (fun () ->
+            Ok
+              (List.map
+                 (fun (name, file) ->
+                   let full =
+                     if prefix = "" then name else prefix ^ "/" ^ name
+                   in
+                   let node = dt_to_wt full file in
+                   let is_dir =
+                     match node with
+                     | Sinter_changes.Working_tree.Directory _ -> true
+                     | _ -> false
+                   in
+                   let is_ign =
+                     List.mem full ignored
+                     || (is_dir && List.mem (full ^ "/") ignored)
+                   in
+                   { Sinter_changes.Working_tree.name; ignored = is_ign; node })
+                 entries))
+    | Dt_reg content ->
+        Sinter_changes.Working_tree.Regular_file
+          { executable = false; content = (fun () -> Ok content) }
+    | Dt_link reference ->
+        Sinter_changes.Working_tree.Symbolic_link (fun () -> Ok reference)
+    | Dt_fifo -> Sinter_changes.Working_tree.Other_kind
+  in
+  let root = dt_to_wt "" (Dt_dir root_entries) in
+  let paths =
+    Result.get_ok (Sinter_changes.Working_tree_files.paths ~root ~tracked)
+    |> List.map (fun p -> `String (Text.encode (Sinter_paths.Path.to_text p)))
+  in
+  let needs =
+    (if !needs_kept then [ `String "names-kept" ] else [])
+    @ if !needs_non_utf8 then [ `String "non-utf-8-names" ] else []
+  in
+  let members =
+    [
+      ("form", `String "#working-tree-file-vector@r1");
+      ("group", `String "working-tree-files");
+      ( "input",
+        `Assoc
+          [
+            ("directory-tree", dt_to_json (Dt_dir root_entries));
+            ("ignored", `List (List.map (fun s -> `String s) ignored));
+            ("tracked", `List (List.map (fun s -> `String s) tracked));
+          ] );
+      ("values", `Assoc [ ("paths", `List paths) ]);
+    ]
+    @ if needs <> [] then [ ("needs", `List needs) ] else []
+  in
+  `Assoc members
+
+let ch_ignore_files_vector state =
+  let name_pool =
+    [| "a.md"; "b.md"; "c.log"; "d.log"; "keep.log"; "tmp.txt"; "README.md" |]
+  in
+  let names =
+    Array.to_list name_pool
+    |> List.filter (fun _ -> Random.State.int state 3 <> 0)
+    |> ch_sort_unique_text_bytes
+  in
+  let lines_pool =
+    [|
+      "a.md";
+      "b.md";
+      "b.md\r";
+      "c.log  ";
+      "keep.log";
+      "tmp.txt";
+      "README.md";
+      "# comment";
+      "# *.md";
+      "";
+    |]
+  in
+  let k = 1 + Random.State.int state 4 in
+  let body =
+    String.concat "\n" (List.init k (fun _ -> pick state lines_pool)) ^ "\n"
+  in
+  let gitignore =
+    if Random.State.int state 3 = 0 then "\xef\xbb\xbf" ^ body else body
+  in
+  let source =
+    Option.get (Sinter_changes.Ignore.of_content ~base:"" gitignore)
+  in
+  let matcher =
+    Sinter_changes.Ignore.push
+      (Sinter_changes.Ignore.empty ~case_fold:false)
+      source
+  in
+  let entries =
+    {
+      Sinter_changes.Working_tree.name = ".git";
+      ignored = false;
+      node = Sinter_changes.Working_tree.Directory (fun () -> Ok []);
+    }
+    :: {
+         Sinter_changes.Working_tree.name = ".gitignore";
+         ignored =
+           Sinter_changes.Ignore.ignored matcher ".gitignore"
+             ~is_directory:false;
+         node =
+           Sinter_changes.Working_tree.Regular_file
+             { executable = false; content = (fun () -> Ok gitignore) };
+       }
+    :: List.map
+         (fun name ->
+           {
+             Sinter_changes.Working_tree.name;
+             ignored =
+               Sinter_changes.Ignore.ignored matcher name ~is_directory:false;
+             node =
+               Sinter_changes.Working_tree.Regular_file
+                 { executable = false; content = (fun () -> Ok "") };
+           })
+         names
+  in
+  let root = Sinter_changes.Working_tree.Directory (fun () -> Ok entries) in
+  let paths =
+    Result.get_ok (Sinter_changes.Working_tree_files.paths ~root ~tracked:[])
+    |> List.map (fun p -> `String (Text.encode (Sinter_paths.Path.to_text p)))
+  in
+  `Assoc
+    [
+      ("form", `String "#ignore-file-vector@r1");
+      ("group", `String "ignore-files");
+      ( "input",
+        `Assoc
+          [
+            ("gitignore", `String gitignore);
+            ("names", `List (List.map (fun s -> `String s) names));
+          ] );
+      ("values", `Assoc [ ("paths", `List paths) ]);
+    ]
+
+let ch_uncommitted_work_vector state =
+  let unborn = Random.State.int state 6 = 0 in
+  let file_mode = Random.State.int state 4 <> 0 in
+  let head_entries = ref [] in
+  let index_entries = ref [] in
+  let wt_entries = ref [] in
+  let ignored = ref [] in
+  let excluded = ref [] in
+  let needs_non_utf8 = ref false in
+  let add_reg_entry path head_c idx_c wt_c ~head_mode ~idx_mode ~wt_exec ~stage
+      ~skip ~assume ~converted ~clean_filtered ~present_in_head ~present_in_idx
+      ~present_in_wt =
+    if (not unborn) && present_in_head then
+      head_entries :=
+        ( `Assoc
+            [
+              ("content", ch_byte_payload_json head_c);
+              ("mode", `String head_mode);
+              ("path", ch_byte_payload_json path);
+            ],
+          {
+            Sinter_changes.Uncommitted_work.path;
+            mode =
+              Option.get
+                (Sinter_changes.Uncommitted_work.mode_of_text head_mode);
+            id = head_c;
+          } )
+        :: !head_entries;
+    (if present_in_idx then
+       let j_fields =
+         [
+           ("content", ch_byte_payload_json idx_c);
+           ("mode", `String idx_mode);
+           ("path", ch_byte_payload_json path);
+         ]
+         @ (if stage <> 0 then [ ("stage", `Int stage) ] else [])
+         @ (if skip && stage = 0 then [ ("skip-worktree", `Bool true) ] else [])
+         @
+         if assume && stage = 0 then [ ("assume-unchanged", `Bool true) ]
+         else []
+       in
+       index_entries :=
+         ( `Assoc j_fields,
+           {
+             Sinter_changes.Uncommitted_work.path;
+             mode =
+               Option.get
+                 (Sinter_changes.Uncommitted_work.mode_of_text idx_mode);
+             id = idx_c;
+             stage;
+             skip_worktree = skip && stage = 0;
+             assume_unchanged = assume && stage = 0;
+           } )
+         :: !index_entries);
+    if present_in_wt then (
+      if Result.is_error (Text.decode path) then needs_non_utf8 := true;
+      let kind_s = if wt_exec then "executable" else "regular" in
+      let j_fields =
+        [
+          ("content", ch_byte_payload_json wt_c);
+          ("kind", `String kind_s);
+          ("path", ch_byte_payload_json path);
+        ]
+        @
+        if clean_filtered then [ ("clean-filtered", `Bool true) ]
+        else
+          match converted with
+          | Some cv -> [ ("converted-content", ch_byte_payload_json cv) ]
+          | None -> []
+      in
+      let outcome =
+        if clean_filtered then Sinter_changes.Checkin.Clean_filter
+        else
+          Sinter_changes.Checkin.Converted
+            (Option.value converted ~default:wt_c)
+      in
+      wt_entries :=
+        ( `Assoc j_fields,
+          ( path,
+            Sinter_changes.Working_tree.Regular_file
+              { executable = wt_exec; content = (fun () -> Ok outcome) },
+            None ) )
+        :: !wt_entries)
+  in
+  let scenario = Random.State.int state 9 in
+  (match scenario with
+  | 8 ->
+      add_reg_entry "a.md" "a" "a" "b" ~head_mode:"100644" ~idx_mode:"100644"
+        ~wt_exec:false ~stage:1 ~skip:false ~assume:false ~converted:None
+        ~clean_filtered:false ~present_in_head:true ~present_in_idx:true
+        ~present_in_wt:true;
+      add_reg_entry "a.md" "a" "b" "b" ~head_mode:"100644" ~idx_mode:"100644"
+        ~wt_exec:false ~stage:2 ~skip:false ~assume:false ~converted:None
+        ~clean_filtered:false ~present_in_head:false ~present_in_idx:true
+        ~present_in_wt:false
+  | 0 ->
+      add_reg_entry "a.md" "a" "a"
+        (if Random.State.bool state then "a" else "b")
+        ~head_mode:"100644" ~idx_mode:"100644"
+        ~wt_exec:(Random.State.int state 3 = 0)
+        ~stage:0 ~skip:false ~assume:false ~converted:None ~clean_filtered:false
+        ~present_in_head:true ~present_in_idx:true
+        ~present_in_wt:(Random.State.int state 4 <> 0)
+  | 1 ->
+      add_reg_entry "run.bat" "hi\n" "hi\n" "hi\r\n" ~head_mode:"100644"
+        ~idx_mode:"100644" ~wt_exec:false ~stage:0 ~skip:false ~assume:false
+        ~converted:(Some "hi\n") ~clean_filtered:false ~present_in_head:true
+        ~present_in_idx:true ~present_in_wt:true
+  | 2 ->
+      add_reg_entry "x.sec" "CLEAN\n"
+        (if Random.State.bool state then "CLEAN\n" else "STAGED\n")
+        "raw\n" ~head_mode:"100644" ~idx_mode:"100644"
+        ~wt_exec:(Random.State.bool state) ~stage:0 ~skip:false ~assume:false
+        ~converted:None ~clean_filtered:true ~present_in_head:true
+        ~present_in_idx:true ~present_in_wt:true
+  | 3 ->
+      add_reg_entry "a.md" "a" "a" "modified" ~head_mode:"100644"
+        ~idx_mode:"100644" ~wt_exec:false ~stage:0
+        ~skip:(Random.State.bool state) ~assume:(Random.State.bool state)
+        ~converted:None ~clean_filtered:false ~present_in_head:true
+        ~present_in_idx:true ~present_in_wt:(Random.State.bool state)
+  | 4 -> (
+      let head_c = "c1" in
+      let wt_c = if Random.State.bool state then "c1" else "c2" in
+      let dirty = Random.State.bool state in
+      if not unborn then
+        head_entries :=
+          ( `Assoc
+              [
+                ("commit", `String head_c);
+                ("mode", `String "160000");
+                ("path", `String "sub");
+              ],
+            {
+              Sinter_changes.Uncommitted_work.path = "sub";
+              mode = Sinter_changes.Uncommitted_work.Submodule;
+              id = head_c;
+            } )
+          :: !head_entries;
+      index_entries :=
+        ( `Assoc
+            [
+              ("commit", `String head_c);
+              ("mode", `String "160000");
+              ("path", `String "sub");
+            ],
+          {
+            Sinter_changes.Uncommitted_work.path = "sub";
+            mode = Sinter_changes.Uncommitted_work.Submodule;
+            id = head_c;
+            stage = 0;
+            skip_worktree = false;
+            assume_unchanged = false;
+          } )
+        :: !index_entries;
+      match Random.State.int state 3 with
+      | 0 ->
+          wt_entries :=
+            ( `Assoc
+                [ ("kind", `String "empty-directory"); ("path", `String "sub") ],
+              ( "sub",
+                Sinter_changes.Working_tree.Directory (fun () -> Ok []),
+                None ) )
+            :: !wt_entries
+      | 1 ->
+          let j_fields =
+            [
+              ("commit", `String wt_c);
+              ("kind", `String "submodule");
+              ("path", `String "sub");
+            ]
+            @ if dirty then [ ("dirty", `Bool true) ] else []
+          in
+          wt_entries :=
+            ( `Assoc j_fields,
+              ( "sub",
+                Sinter_changes.Working_tree.Directory
+                  (fun () ->
+                    Ok
+                      [
+                        {
+                          Sinter_changes.Working_tree.name = ".git";
+                          ignored = false;
+                          node =
+                            Sinter_changes.Working_tree.Regular_file
+                              {
+                                executable = false;
+                                content =
+                                  (fun () ->
+                                    Ok (Sinter_changes.Checkin.Converted ""));
+                              };
+                        };
+                      ]),
+                Some (wt_c, dirty) ) )
+            :: !wt_entries
+      | _ -> ())
+  | 5 ->
+      add_reg_entry "a.md" "a" "a" "a" ~head_mode:"100644" ~idx_mode:"100644"
+        ~wt_exec:false ~stage:0 ~skip:false ~assume:false ~converted:None
+        ~clean_filtered:false ~present_in_head:true ~present_in_idx:true
+        ~present_in_wt:true;
+      let path =
+        if Random.State.bool state then "build/out.log"
+        else ".sinter/local/out.json"
+      in
+      add_reg_entry path "" "" "tmp" ~head_mode:"100644" ~idx_mode:"100644"
+        ~wt_exec:false ~stage:0 ~skip:false ~assume:false ~converted:None
+        ~clean_filtered:false ~present_in_head:false ~present_in_idx:false
+        ~present_in_wt:true;
+      if Random.State.bool state then ignored := [ "build/" ];
+      if Random.State.bool state then excluded := [ ".sinter/local" ]
+  | 6 ->
+      if not unborn then
+        head_entries :=
+          ( `Assoc
+              [
+                ("mode", `String "120000");
+                ("path", `String "lnk");
+                ("target", `String "a.md");
+              ],
+            {
+              Sinter_changes.Uncommitted_work.path = "lnk";
+              mode = Sinter_changes.Uncommitted_work.Symbolic_link;
+              id = "a.md";
+            } )
+          :: !head_entries;
+      index_entries :=
+        ( `Assoc
+            [
+              ("mode", `String "120000");
+              ("path", `String "lnk");
+              ("target", `String "a.md");
+            ],
+          {
+            Sinter_changes.Uncommitted_work.path = "lnk";
+            mode = Sinter_changes.Uncommitted_work.Symbolic_link;
+            id = "a.md";
+            stage = 0;
+            skip_worktree = false;
+            assume_unchanged = false;
+          } )
+        :: !index_entries;
+      let tgt = if Random.State.bool state then "a.md" else "b.md" in
+      wt_entries :=
+        ( `Assoc
+            [
+              ("kind", `String "symbolic-link");
+              ("path", `String "lnk");
+              ("target", `String tgt);
+            ],
+          ( "lnk",
+            Sinter_changes.Working_tree.Symbolic_link (fun () -> Ok tgt),
+            None ) )
+        :: !wt_entries
+  | _ -> (
+      add_reg_entry "a.md" "a" "a" "a" ~head_mode:"100664" ~idx_mode:"100644"
+        ~wt_exec:false ~stage:0 ~skip:false ~assume:false ~converted:None
+        ~clean_filtered:false ~present_in_head:true ~present_in_idx:true
+        ~present_in_wt:true;
+      match Random.State.int state 4 with
+      | 0 ->
+          wt_entries :=
+            ( `Assoc [ ("kind", `String "other"); ("path", `String "fifo") ],
+              ("fifo", Sinter_changes.Working_tree.Other_kind, None) )
+            :: !wt_entries
+      | 1 ->
+          wt_entries :=
+            ( `Assoc
+                [ ("kind", `String "nested-git"); ("path", `String "nested") ],
+              ( "nested",
+                Sinter_changes.Working_tree.Directory
+                  (fun () ->
+                    Ok
+                      [
+                        {
+                          Sinter_changes.Working_tree.name = ".git";
+                          ignored = false;
+                          node =
+                            Sinter_changes.Working_tree.Directory
+                              (fun () -> Ok []);
+                        };
+                      ]),
+                None ) )
+            :: !wt_entries
+      | 2 ->
+          wt_entries :=
+            ( `Assoc
+                [
+                  ("kind", `String "empty-directory"); ("path", `String "empty");
+                ],
+              ( "empty",
+                Sinter_changes.Working_tree.Directory (fun () -> Ok []),
+                None ) )
+            :: !wt_entries
+      | _ ->
+          let bad = "\x63\x61\x66\xe9\x2e\x6d\x64" in
+          add_reg_entry bad "" "" "x" ~head_mode:"100644" ~idx_mode:"100644"
+            ~wt_exec:false ~stage:0 ~skip:false ~assume:false ~converted:None
+            ~clean_filtered:false ~present_in_head:false ~present_in_idx:false
+            ~present_in_wt:true));
+  let head_json, head_model = List.split (List.rev !head_entries) in
+  let idx_json, idx_model = List.split (List.rev !index_entries) in
+  let wt_json, wt_specs = List.split (List.rev !wt_entries) in
+  let submodules = Hashtbl.create 4 in
+  let rec build_dir prefix items =
+    let groups = Hashtbl.create 8 in
+    List.iter
+      (fun (parts, node, sub_info) ->
+        match parts with
+        | [] -> ()
+        | [ name ] ->
+            (match sub_info with
+            | Some info ->
+                let full = if prefix = "" then name else prefix ^ "/" ^ name in
+                Hashtbl.replace submodules full info
+            | None -> ());
+            Hashtbl.replace groups name (`Leaf node)
+        | dir :: rest ->
+            let existing =
+              match Hashtbl.find_opt groups dir with
+              | Some (`Sub acc) -> acc
+              | _ -> []
+            in
+            Hashtbl.replace groups dir
+              (`Sub ((rest, node, sub_info) :: existing)))
+      items;
+    Sinter_changes.Working_tree.Directory
+      (fun () ->
+        Ok
+          (Hashtbl.fold
+             (fun name item acc ->
+               let full = if prefix = "" then name else prefix ^ "/" ^ name in
+               let node =
+                 match item with
+                 | `Leaf n -> n
+                 | `Sub sub_items -> build_dir full sub_items
+               in
+               let is_dir =
+                 match node with
+                 | Sinter_changes.Working_tree.Directory _ -> true
+                 | _ -> false
+               in
+               let is_ign =
+                 List.mem full !ignored
+                 || (is_dir && List.mem (full ^ "/") !ignored)
+               in
+               { Sinter_changes.Working_tree.name; ignored = is_ign; node }
+               :: acc)
+             groups []))
+  in
+  let root =
+    build_dir ""
+      (List.map
+         (fun (path, node, sub_info) ->
+           (String.split_on_char '/' path, node, sub_info))
+         wt_specs)
+  in
+  let submodule path =
+    match Hashtbl.find_opt submodules path with
+    | Some (commit, dirty) ->
+        {
+          Sinter_changes.Uncommitted_work.head = (fun () -> Ok (Some commit));
+          dirty = (fun () -> Ok dirty);
+        }
+    | None ->
+        {
+          Sinter_changes.Uncommitted_work.head = (fun () -> Ok None);
+          dirty = (fun () -> Ok false);
+        }
+  in
+  let dirty =
+    Result.get_ok
+      (Sinter_changes.Uncommitted_work.check ~head:head_model ~index:idx_model
+         ~file_mode ~excluded:!excluded ~equal_id:String.equal
+         ~same_blob:(fun a b -> Ok (String.equal a b))
+         ~submodule ~root)
+  in
+  let input_members =
+    (if unborn then [] else [ ("head", `List head_json) ])
+    @ [ ("index", `List idx_json); ("working-tree", `List wt_json) ]
+    @ (if !ignored <> [] then
+         [ ("ignored", `List (List.map ch_byte_payload_json !ignored)) ]
+       else [])
+    @ (if !excluded <> [] then
+         [
+           ( "excluded-untracked-prefixes",
+             `List (List.map ch_byte_payload_json !excluded) );
+         ]
+       else [])
+    @ if not file_mode then [ ("file-mode", `Bool false) ] else []
+  in
+  let members =
+    [
+      ("form", `String "#uncommitted-work-vector@r1");
+      ("group", `String "uncommitted-work");
+      ("input", `Assoc input_members);
+      ("values", `Assoc [ ("uncommitted-work", `Bool dirty) ]);
+    ]
+    @
+    if !needs_non_utf8 then [ ("needs", `List [ `String "non-utf-8-names" ]) ]
+    else []
+  in
+  `Assoc members
+
+let generate_changes ~count state =
+  List.init count (fun index ->
+      match index mod 11 with
+      | 0 -> ch_branch_names_vector state
+      | 1 -> ch_parents_vector state
+      | 2 -> ch_ref_commits_vector state
+      | 3 -> ch_head_commits_vector state
+      | 4 -> ch_default_branch_commits_vector state
+      | 5 -> ch_upstreams_vector state
+      | 6 -> ch_changes_vector state
+      | 7 -> ch_commit_files_vector state
+      | 8 -> ch_working_tree_files_vector state
+      | 9 -> ch_ignore_files_vector state
+      | _ -> ch_uncommitted_work_vector state)
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
@@ -9465,6 +10640,7 @@ let designs : design list =
     { name = "documents"; generate = generate_documents };
     { name = "revisions"; generate = generate_revisions };
     { name = "junit"; generate = generate_junit };
+    { name = "changes"; generate = generate_changes };
   ]
 
 let usage =
