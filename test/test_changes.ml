@@ -1773,7 +1773,15 @@ let test_ignore_unit () =
   let m_fold = Ignore.push (Ignore.empty ~case_fold:true) root_src in
   Alcotest.(check bool)
     "case_fold matches uppercase" true
-    (Ignore.ignored m_fold "FOO.LOG" ~is_directory:false)
+    (Ignore.ignored m_fold "FOO.LOG" ~is_directory:false);
+  let non_utf8_src = Option.get (Ignore.of_content ~base:"" "/caf?.log\n") in
+  let m_non_utf8 = Ignore.push (Ignore.empty ~case_fold:false) non_utf8_src in
+  Alcotest.(check bool)
+    "valid UTF-8 wildcard ignores non-UTF-8 byte path" true
+    (Ignore.ignored m_non_utf8 "caf\xe9.log" ~is_directory:false);
+  Alcotest.(check bool)
+    "valid UTF-8 wildcard leaves unrelated path unignored" false
+    (Ignore.ignored m_non_utf8 "a.md" ~is_directory:false)
 
 let prop_ignore_of_content_validity =
   let gen =
@@ -5118,6 +5126,22 @@ let test_repository_submodules_and_eol () =
       ignore (Git_fixture.git sub [ "-C"; sub_dest; "checkout"; s1 ]);
       check_uw "submodule at wrong commit s1 makes parent dirty" true)
 
+let gitignore_pattern_of_path path =
+  let valid_utf8 = String.is_valid_utf_8 path in
+  let buf = Buffer.create (String.length path + 4) in
+  Buffer.add_char buf '/';
+  String.iter
+    (fun c ->
+      if (not valid_utf8) && Char.code c >= 0x80 then Buffer.add_char buf '?'
+      else
+        match c with
+        | '\\' | '*' | '?' | '[' | ']' ->
+            Buffer.add_char buf '\\';
+            Buffer.add_char buf c
+        | _ -> Buffer.add_char buf c)
+    path;
+  Buffer.contents buf
+
 let give_working_tree_files_real
     (vector : Sinter_test_vectors.Test_vector_set.vector) =
   let tracked = string_list (Set_vectors.member "tracked" vector.input) in
@@ -5194,7 +5218,10 @@ let give_working_tree_files_real
       if not (Sys.file_exists info_dir) then Sys.mkdir info_dir 0o755;
       if ignored <> [] then
         Out_channel.with_open_bin (Filename.concat info_dir "exclude")
-          (fun oc -> List.iter (fun p -> Printf.fprintf oc "/%s\n" p) ignored);
+          (fun oc ->
+            List.iter
+              (fun p -> Printf.fprintf oc "%s\n" (gitignore_pattern_of_path p))
+              ignored);
       let empty_blob =
         String.trim
           (Git_fixture.git_input helper
@@ -6010,7 +6037,11 @@ let give_uncommitted_work_real
           let info_dir = Filename.concat (Git_fixture.root repo) ".git/info" in
           if not (Sys.file_exists info_dir) then Sys.mkdir info_dir 0o755;
           Out_channel.with_open_bin (Filename.concat info_dir "exclude")
-            (fun oc -> List.iter (fun p -> Printf.fprintf oc "/%s\n" p) pats));
+            (fun oc ->
+              List.iter
+                (fun p ->
+                  Printf.fprintf oc "%s\n" (gitignore_pattern_of_path p))
+                pats));
       let attrs_lines = ref [] in
       let need_filter_cfg = ref false in
       List.iter
