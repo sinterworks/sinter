@@ -7853,6 +7853,415 @@ let generate_documents ~count state =
       if index mod 2 = 0 then documents_markdown_vector state
       else documents_code_vector state)
 
+let revisions_finding_json (f : Sinter_revisions.Revision_findings.t) :
+    Yojson.Basic.t =
+  let cls =
+    Text.encode
+      (Sinter_findings.Class_slug.to_text
+         (Sinter_revisions.Revision_findings.class_slug f.class_))
+  in
+  let subj = Text.encode (Sinter_findings.Subject.to_text f.subject) in
+  let loc =
+    match f.location with
+    | None -> []
+    | Some { path; span; _ } ->
+        [
+          ( "location",
+            `Assoc
+              [
+                ("path", `String (Text.encode (Sinter_paths.Path.to_text path)));
+                ( "span",
+                  `Assoc [ ("from", `Int span.from); ("to", `Int span.to_) ] );
+              ] );
+        ]
+  in
+  `Assoc (("class", `String cls) :: ("subject", `String subj) :: loc)
+
+let revisions_analyze_tree ~binding ~readers files =
+  let module Fe = Sinter_documents_extract.File_extraction in
+  let module Tree = Sinter_documents.Tree in
+  let rec extract acc = function
+    | [] -> Ok (List.rev acc)
+    | (path_str, bytes) :: rest -> (
+        match Text.decode path_str with
+        | Error _ -> Error ()
+        | Ok path_text -> (
+            match Sinter_paths.Path.of_text path_text with
+            | Error _ -> Error ()
+            | Ok path -> (
+                match
+                  Fe.extract
+                    ~limits:Sinter_markdown_limits.Markdown_limits.default
+                    ~binding ~readers ~path ~bytes
+                with
+                | Error _ -> Error ()
+                | Ok None -> extract acc rest
+                | Ok (Some ext) -> extract (ext :: acc) rest)))
+  in
+  match extract [] files with
+  | Error () -> None
+  | Ok extractions -> (
+      match Tree.analyze extractions with
+      | Ok tree -> Some tree
+      | Error _ -> None)
+
+let revisions_vector_of ~namespaces ~reader_sets ~base_files ~tree_files =
+  let module Fr = Sinter_documents_extract.File_readers in
+  let binding =
+    match Binding.make namespaces with Ok b -> Some b | Error _ -> None
+  in
+  let readers =
+    let pairs =
+      List.filter_map
+        (fun pats ->
+          let decoded =
+            List.filter_map
+              (fun p ->
+                match Text.decode p with Ok t -> Some t | Error _ -> None)
+              pats
+          in
+          if List.length decoded = List.length pats then
+            Some (Fr.Markdown, decoded)
+          else None)
+        reader_sets
+    in
+    if List.length pairs <> List.length reader_sets then None
+    else match Fr.make pairs with Ok r -> Some r | Error _ -> None
+  in
+  match (binding, readers) with
+  | Some binding, Some readers -> (
+      match
+        ( revisions_analyze_tree ~binding ~readers base_files,
+          revisions_analyze_tree ~binding ~readers tree_files )
+      with
+      | Some base_tree, Some target_tree ->
+          let findings =
+            Sinter_revisions.Revision_findings.of_trees ~tree:target_tree
+              ~base:(Some base_tree)
+          in
+          let input =
+            `Assoc
+              [
+                ( "base",
+                  `Assoc
+                    (List.map
+                       (fun (p, c) -> (p, documents_content_json c))
+                       base_files) );
+                ( "external-namespaces",
+                  `List (List.map (fun s -> `String s) namespaces) );
+                ( "file-readers",
+                  `List
+                    (List.map
+                       (fun pats -> `List (List.map (fun s -> `String s) pats))
+                       reader_sets) );
+                ( "tree",
+                  `Assoc
+                    (List.map
+                       (fun (p, c) -> (p, documents_content_json c))
+                       tree_files) );
+              ]
+          in
+          let values =
+            `Assoc
+              [ ("findings", `List (List.map revisions_finding_json findings)) ]
+          in
+          Some
+            (`Assoc
+               [
+                 ("form", `String "#trees-vector@r1");
+                 ("group", `String "trees");
+                 ("input", input);
+                 ("values", values);
+               ])
+      | _ -> None)
+  | _ -> None
+
+let revisions_bump_label = function
+  | "v1" -> "v2"
+  | "v2" -> "v3"
+  | "v3" -> "v1"
+  | _ -> "v2"
+
+let revisions_structured_pair state =
+  let owner_slug = pick state [| "billing"; "auth"; "core" |] in
+  let owner_kind_base = pick state [| "design"; "design"; "spec" |] in
+  let owner_kind_tree =
+    if documents_chance state 6 then
+      match owner_kind_base with
+      | "design" -> pick state [| "spec"; "decision" |]
+      | _ -> "design"
+    else owner_kind_base
+  in
+  let owner_label_base = pick state [| "v1"; "v2" |] in
+  let owner_label_tree =
+    if documents_chance state 5 then revisions_bump_label owner_label_base
+    else owner_label_base
+  in
+  let owner_body_base = "Owner rules." in
+  let owner_body_tree =
+    match Random.State.int state 5 with
+    | 0 -> "Updated owner rules."
+    | 1 -> "Owner\nrules."
+    | _ -> owner_body_base
+  in
+  let has_nested_spec =
+    String.equal owner_kind_base "design"
+    && String.equal owner_kind_tree "design"
+    && documents_chance state 2
+  in
+  let spec_label_base = "v1" in
+  let spec_label_tree = if documents_chance state 4 then "v2" else "v1" in
+  let req_a_label_base = pick state [| "v1"; "v2" |] in
+  let req_a_label_tree =
+    if documents_chance state 2 then revisions_bump_label req_a_label_base
+    else req_a_label_base
+  in
+  let req_a_body_base = "At most 100." in
+  let req_a_body_tree =
+    match Random.State.int state 4 with
+    | 0 -> "At most 200."
+    | 1 -> "At most\n100."
+    | _ -> req_a_body_base
+  in
+  let req_a_dep_tree =
+    if documents_chance state 5 then "@deprecated\n" else ""
+  in
+  let req_a_example_base =
+    if documents_chance state 2 then "\n@example Old example text.\n" else ""
+  in
+  let req_a_example_tree =
+    if String.length req_a_example_base > 0 then
+      if documents_chance state 2 then "\n@example Updated example text.\n"
+      else req_a_example_base
+    else ""
+  in
+  let term_labelled_base = documents_chance state 3 in
+  let term_labelled_tree = documents_chance state 3 in
+  let term_kind_tree =
+    if documents_chance state 5 && term_labelled_base && term_labelled_tree then
+      "atom"
+    else "term"
+  in
+  let term_body_base = "A sum." in
+  let term_body_tree =
+    if documents_chance state 2 then "A sum of money." else term_body_base
+  in
+  let cite_kind =
+    pick state [| "cites"; "satisfies"; "verifies"; "refines"; "supersedes" |]
+  in
+  let cite_target_rev =
+    match Random.State.int state 5 with
+    | 0 -> "*"
+    | 1 -> "v0"
+    | 2 -> req_a_label_base
+    | 3 -> req_a_label_tree
+    | _ -> "v1"
+  in
+  let use_extra_inline =
+    if documents_chance state 3 then
+      Printf.sprintf "See [a](sinter:#a@%s).\n" cite_target_rev
+    else ""
+  in
+  let use_example =
+    match Random.State.int state 4 with
+    | 0 -> Printf.sprintf "\n@example Uses [a](sinter:#a@%s).\n" cite_target_rev
+    | 1 ->
+        Printf.sprintf
+          "\n@example Uses [a](sinter:#a@%s) and [a](sinter:#a@%s).\n"
+          cite_target_rev cite_target_rev
+    | 2 -> "\n@example Uses [t](sinter:#t@v1).\n"
+    | _ -> ""
+  in
+  let cite_line_base =
+    if documents_chance state 4 then
+      Printf.sprintf "@%s {gh/12, #a@%s, #ghost@v1}\n" cite_kind cite_target_rev
+    else Printf.sprintf "@%s #a@%s\n" cite_kind cite_target_rev
+  in
+  let cite_line_tree =
+    if documents_chance state 5 then
+      Printf.sprintf "@%s #a@%s\n" cite_kind
+        (revisions_bump_label cite_target_rev)
+    else cite_line_base
+  in
+  let add_child_tree = documents_chance state 3 in
+  let list_item_decl = documents_chance state 4 in
+  let render_main ~is_tree =
+    let okind = if is_tree then owner_kind_tree else owner_kind_base in
+    let olabel = if is_tree then owner_label_tree else owner_label_base in
+    let obody = if is_tree then owner_body_tree else owner_body_base in
+    let slabel = if is_tree then spec_label_tree else spec_label_base in
+    let alabel = if is_tree then req_a_label_tree else req_a_label_base in
+    let abody = if is_tree then req_a_body_tree else req_a_body_base in
+    let adep = if is_tree then req_a_dep_tree else "" in
+    let aex = if is_tree then req_a_example_tree else req_a_example_base in
+    let tkind = if is_tree then term_kind_tree else "term" in
+    let tlabel =
+      if if is_tree then term_labelled_tree else term_labelled_base then "@v1"
+      else ""
+    in
+    let tbody = if is_tree then term_body_tree else term_body_base in
+    let cline = if is_tree then cite_line_tree else cite_line_base in
+    let buf = Buffer.create 512 in
+    Buffer.add_string buf
+      (Printf.sprintf "# Main\n@%s %s@%s\n%s\n\n" okind owner_slug olabel obody);
+    if has_nested_spec then (
+      Buffer.add_string buf
+        (Printf.sprintf "## 1. Part\n@spec part@%s\n\n" slabel);
+      if list_item_decl then
+        Buffer.add_string buf
+          (Printf.sprintf "- @req a@%s\n  %s%s\n" alabel adep abody)
+      else
+        Buffer.add_string buf
+          (Printf.sprintf "### 1.1 A\n@req a@%s\n%s%s\n%s\n" alabel adep abody
+             aex);
+      if is_tree && add_child_tree then
+        Buffer.add_string buf "### 1.2 Extra\n@req extra@v1\nAdded.\n\n")
+    else (
+      if list_item_decl then
+        Buffer.add_string buf
+          (Printf.sprintf "- @req a@%s\n  %s%s\n\n" alabel adep abody)
+      else
+        Buffer.add_string buf
+          (Printf.sprintf "## A\n@req a@%s\n%s%s\n%s\n" alabel adep abody aex);
+      if is_tree && add_child_tree && String.equal okind "spec" then
+        Buffer.add_string buf "## Extra\n@req extra@v1\nAdded.\n\n");
+    Buffer.add_string buf
+      (Printf.sprintf "## T\n@%s t%s\n%s\n\n" tkind tlabel tbody);
+    Buffer.add_string buf
+      (Printf.sprintf "## U\n@req u@v1\n%s%sUse.\n%s" cline use_extra_inline
+         use_example);
+    let content = Buffer.contents buf in
+    match Random.State.int state 10 with
+    | 0 -> String.concat "\r\n" (String.split_on_char '\n' content)
+    | 1 -> "\xef\xbb\xbf" ^ content
+    | _ -> content
+  in
+  let main_path_base =
+    if documents_chance state 2 then "docs/" ^ owner_slug ^ ".md"
+    else owner_slug ^ ".md"
+  in
+  let main_path_tree =
+    if documents_chance state 5 then owner_slug ^ ".md" else main_path_base
+  in
+  let base_files = ref [ (main_path_base, render_main ~is_tree:false) ] in
+  let tree_files = ref [ (main_path_tree, render_main ~is_tree:true) ] in
+  if documents_chance state 3 then (
+    let site_content =
+      Printf.sprintf "# Notes\n\n@cites %s#a@%s\n@satisfies %s#t@v1\n"
+        owner_slug cite_target_rev owner_slug
+    in
+    base_files := ("notes.md", site_content) :: !base_files;
+    tree_files := ("notes.md", site_content) :: !tree_files);
+  if documents_chance state 3 then (
+    let dec_base = "# Dec\n@decision d1@v1\nOld decision.\n" in
+    let dec_tree =
+      match Random.State.int state 3 with
+      | 0 -> "# Dec\n@decision d1@v1\nNew decision.\n"
+      | 1 -> "# Dec\n@decision d1@v2\nNew decision.\n"
+      | _ -> dec_base
+    in
+    base_files := ("docs/dec.md", dec_base) :: !base_files;
+    tree_files :=
+      ((if documents_chance state 4 then "dec.md" else "docs/dec.md"), dec_tree)
+      :: !tree_files);
+  if documents_chance state 5 then (
+    let dup_content =
+      match Random.State.int state 3 with
+      | 0 ->
+          Printf.sprintf "# Dup\n@req %s#a@%s\nDup.\n" owner_slug
+            req_a_label_tree
+      | 1 ->
+          Printf.sprintf "# DupOwner\n@%s %s@v1\nDup owner.\n"
+            (pick state [| "design"; "spec" |])
+            owner_slug
+      | _ -> Printf.sprintf "# Full\n@schema %s#sc@v1\nSchema.\n" owner_slug
+    in
+    tree_files := ("extra.md", dup_content) :: !tree_files;
+    if documents_chance state 2 then
+      base_files := ("extra.md", dup_content) :: !base_files);
+  if documents_chance state 4 then (
+    let cyc_base =
+      "# Cyc\n\
+       @design cyc@v1\n\n\
+       ## X\n\
+       @req x@v1\n\
+       @cites #y@v1\n\n\
+       ## Y\n\
+       @req y@v1\n\
+       @cites #x@v1\n"
+    in
+    let cyc_tree =
+      if documents_chance state 2 then
+        "# Cyc\n\
+         @design cyc@v1\n\n\
+         ## X\n\
+         @req x@v2\n\
+         @cites #y@v1\n\n\
+         ## Y\n\
+         @req y@v1\n\
+         @cites #x@v1\n"
+      else cyc_base
+    in
+    base_files := ("cyc.md", cyc_base) :: !base_files;
+    tree_files := ("cyc.md", cyc_tree) :: !tree_files);
+  (if documents_chance state 5 then
+     let sinter_ignored =
+       Printf.sprintf "# Ignored\n@design %s@v1\nIgnored.\n" owner_slug
+     in
+     tree_files := (".sinter/ignored.md", sinter_ignored) :: !tree_files);
+  if documents_chance state 8 then
+    tree_files := ("bad.md", "\xff\xfe") :: !tree_files;
+  let dedup_files fs =
+    let module Path_set = Set.Make (String) in
+    List.rev
+      (snd
+         (List.fold_left
+            (fun (seen, kept) ((p, _) as file) ->
+              if Path_set.mem p seen then (seen, kept)
+              else (Path_set.add p seen, file :: kept))
+            (Path_set.empty, []) fs))
+  in
+  (dedup_files !base_files, dedup_files !tree_files)
+
+let rec revisions_vector state =
+  let namespaces =
+    if documents_chance state 3 then [ "gh"; "jira" ]
+    else if documents_chance state 5 then []
+    else [ "gh" ]
+  in
+  let reader_sets =
+    match Random.State.int state 5 with
+    | 0 -> [ [ "**/*.md"; "*.md" ] ]
+    | 1 -> [ [ "docs/"; "!docs/old/" ]; [ "*.md" ] ]
+    | 2 -> [ [ "*.md" ]; [ "**/*.md" ] ]
+    | 3 -> [ [ "**" ] ]
+    | _ -> [ [ "*.md" ]; [ "*.md" ]; [ "docs/**/*.md" ] ]
+  in
+  let base_files, tree_files =
+    if Random.State.int state 4 = 0 then
+      let base =
+        documents_files state documents_markdown_paths (fun s _ ->
+            documents_markdown_file s)
+      in
+      let tree =
+        List.map
+          (fun (p, c) ->
+            if documents_chance state 2 then (p, documents_markdown_file state)
+            else (p, c))
+          base
+      in
+      (base, tree)
+    else revisions_structured_pair state
+  in
+  match
+    revisions_vector_of ~namespaces ~reader_sets ~base_files ~tree_files
+  with
+  | Some line -> line
+  | None -> revisions_vector state
+
+let generate_revisions ~count state =
+  List.init count (fun _ -> revisions_vector state)
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
@@ -7866,6 +8275,7 @@ let designs : design list =
     { name = "dataflow"; generate = generate_dataflow };
     { name = "approval"; generate = generate_approval };
     { name = "documents"; generate = generate_documents };
+    { name = "revisions"; generate = generate_revisions };
   ]
 
 let usage =

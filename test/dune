@@ -54,6 +54,7 @@
   sinter_packs
   sinter_documents_extract
   sinter_documents
+  sinter_revisions
   documents_vectors
   cmarkit
   digestif.c
@@ -94,6 +95,7 @@
   sinter_plugin_approval
   sinter_documents_extract
   sinter_documents
+  sinter_revisions
   documents_vectors
   digestif.c
   unix
