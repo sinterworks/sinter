@@ -10625,6 +10625,532 @@ let generate_changes ~count state =
       | 9 -> ch_ignore_files_vector state
       | _ -> ch_uncommitted_work_vector state)
 
+let lc_text bytes =
+  match Text.decode bytes with
+  | Ok t -> t
+  | Error _ -> invalid_arg ("lifecycle generator text: " ^ bytes)
+
+let lc_head =
+  match Sinter_findings.Slot_name.of_text (lc_text "head") with
+  | Some s -> s
+  | None -> invalid_arg "lifecycle generator slot"
+
+let lc_path bytes =
+  match Sinter_paths.Path.of_text (lc_text bytes) with
+  | Ok p -> p
+  | Error _ -> invalid_arg ("lifecycle generator path: " ^ bytes)
+
+let lc_subject bytes =
+  match Sinter_findings.Subject.of_text (lc_text bytes) with
+  | Ok s -> s
+  | Error _ -> invalid_arg ("lifecycle generator subject: " ^ bytes)
+
+let lc_historical members =
+  match
+    Sinter_plugin_lifecycle.Historical_paths.of_texts (List.map lc_text members)
+  with
+  | Ok h -> h
+  | Error _ -> invalid_arg "lifecycle generator historical-paths"
+
+let lc_hex32 state =
+  String.init 32 (fun _ -> hex_digits.[Random.State.int state 16])
+
+let lc_chance state n = Random.State.int state n = 0
+
+let lc_subject_string f =
+  Text.encode
+    (Sinter_findings.Subject.to_text (Sinter_findings.Finding_parts.subject f))
+
+let lc_kind_string = function
+  | Sinter_ontology.Citation.Cites -> "cites"
+  | Sinter_ontology.Citation.Satisfies -> "satisfies"
+  | Sinter_ontology.Citation.Verifies -> "verifies"
+  | Sinter_ontology.Citation.Refines -> "refines"
+  | Sinter_ontology.Citation.Supersedes -> "supersedes"
+
+let lc_successors_vector state =
+  let n = 1 + Random.State.int state 7 in
+  let in_force = Array.init n (fun _ -> Random.State.bool state) in
+  let n_edges = Random.State.int state ((2 * n) + 1) in
+  let edges =
+    List.init n_edges (fun _ ->
+        {
+          Sinter_plugin_lifecycle.Successors.source = Random.State.int state n;
+          cited = Random.State.int state n;
+          effective = not (lc_chance state 5);
+        })
+  in
+  let reach = Array.make_matrix n n false in
+  List.iter
+    (fun (e : Sinter_plugin_lifecycle.Successors.edge) ->
+      if e.effective then reach.(e.source).(e.cited) <- true)
+    edges;
+  for k = 0 to n - 1 do
+    for i = 0 to n - 1 do
+      for j = 0 to n - 1 do
+        if reach.(i).(k) && reach.(k).(j) then reach.(i).(j) <- true
+      done
+    done
+  done;
+  List.iter
+    (fun (e : Sinter_plugin_lifecycle.Successors.edge) ->
+      if e.effective && not reach.(e.cited).(e.cited) then
+        in_force.(e.cited) <- false)
+    edges;
+  let replaced =
+    List.filter_map
+      (fun (e : Sinter_plugin_lifecycle.Successors.edge) ->
+        if e.effective then Some e.cited else None)
+      edges
+  in
+  let target =
+    match replaced with
+    | _ :: _ when not (lc_chance state 4) ->
+        List.nth replaced (Random.State.int state (List.length replaced))
+    | _ -> Random.State.int state n
+  in
+  let graph = Sinter_plugin_lifecycle.Successors.compute ~in_force ~edges in
+  let successors = Sinter_plugin_lifecycle.Successors.of_item graph target in
+  let items =
+    List.init n (fun i ->
+        `Assoc
+          [
+            ("in-force", `Bool in_force.(i));
+            ("kind", `String "decision");
+            ("name", `String (Printf.sprintf "d%d" (i + 1)));
+          ])
+  in
+  let edges_y =
+    List.map
+      (fun (e : Sinter_plugin_lifecycle.Successors.edge) ->
+        `Assoc
+          [
+            ("cited", `Int (e.cited + 1));
+            ("effective", `Bool e.effective);
+            ("source", `Int (e.source + 1));
+          ])
+      edges
+  in
+  `Assoc
+    [
+      ("form", `String "#successors-vector@r1");
+      ("group", `String "successors");
+      ( "input",
+        `Assoc
+          [
+            ("edges", `List edges_y);
+            ("items", `List items);
+            ("target", `Int (target + 1));
+          ] );
+      ( "values",
+        `Assoc
+          [
+            ("successors", `List (List.map (fun i -> `Int (i + 1)) successors));
+          ] );
+    ]
+
+let lc_retired_paths =
+  [|
+    "docs/a.md";
+    "docs/archive/b.md";
+    "docs/archive/live.md";
+    "docs/old/c.md";
+    "notes/v1.md";
+    "src/x.ml";
+    "test/t.ml";
+  |]
+
+let lc_historical_pool =
+  [|
+    [];
+    [ "docs/archive/**" ];
+    [ "docs/archive/**"; "!docs/archive/live.md" ];
+    [ "docs/old/"; "notes/*.md" ];
+    [ "**" ];
+  |]
+
+type lc_template = {
+  lt_source : [ `Declared | `Example | `Other ];
+  lt_source_in_force : bool;
+  lt_kind : Sinter_ontology.Citation.kind;
+  lt_fits : bool;
+  lt_cited : Sinter_plugin_lifecycle.Retired_findings.cited;
+  lt_subject : string option;
+}
+
+let lc_template state =
+  let source =
+    pick state [| `Declared; `Declared; `Example; `Other; `Other |]
+  in
+  let fits = not (lc_chance state 5) in
+  let kind =
+    match source with
+    | `Example -> Sinter_ontology.Citation.Cites
+    | `Declared when fits ->
+        pick state
+          Sinter_ontology.Citation.
+            [| Cites; Cites; Satisfies; Refines; Supersedes |]
+    | `Other when fits ->
+        pick state
+          Sinter_ontology.Citation.[| Cites; Cites; Satisfies; Verifies |]
+    | _ ->
+        pick state
+          Sinter_ontology.Citation.
+            [| Cites; Satisfies; Verifies; Refines; Supersedes |]
+  in
+  let cited =
+    match Random.State.int state 5 with
+    | 0 -> Sinter_plugin_lifecycle.Retired_findings.Cited_other
+    | 1 ->
+        Sinter_plugin_lifecycle.Retired_findings.Cited_declared
+          { in_force = true; has_successor = false }
+    | _ ->
+        Sinter_plugin_lifecycle.Retired_findings.Cited_declared
+          { in_force = false; has_successor = Random.State.bool state }
+  in
+  let target =
+    match cited with
+    | Sinter_plugin_lifecycle.Retired_findings.Cited_other ->
+        "ext:" ^ lc_hex32 state
+    | _ -> pick state [| "pin:"; "pin:"; "name:" |] ^ lc_hex32 state
+  in
+  let subject =
+    match source with
+    | `Declared ->
+        Some
+          (Printf.sprintf "%s:%s %s %s"
+             (pick state [| "req"; "decision"; "design"; "schema" |])
+             (lc_hex32 state) (lc_kind_string kind) target)
+    | `Example ->
+        Some (Printf.sprintf "example:%s cites %s" (lc_hex32 state) target)
+    | `Other -> None
+  in
+  {
+    lt_source = source;
+    lt_source_in_force = not (lc_chance state 4);
+    lt_kind = kind;
+    lt_fits = fits;
+    lt_cited = cited;
+    lt_subject = subject;
+  }
+
+let lc_retired_vector state =
+  let templates =
+    Array.init (1 + Random.State.int state 4) (fun _ -> lc_template state)
+  in
+  let n_edges = 1 + Random.State.int state 6 in
+  let occurrences =
+    List.init n_edges (fun index ->
+        let t = pick state templates in
+        let file = pick state lc_retired_paths in
+        let subject =
+          match t.lt_subject with
+          | Some s -> s
+          | None -> Printf.sprintf "%s@L%dC1" file (index + 1)
+        in
+        (t, file, subject))
+  in
+  let hist = pick state lc_historical_pool in
+  let edges =
+    List.map
+      (fun (t, file, subject) ->
+        let source =
+          match t.lt_source with
+          | `Declared ->
+              Sinter_plugin_lifecycle.Retired_findings.Declared
+                { in_force = t.lt_source_in_force }
+          | `Example ->
+              Sinter_plugin_lifecycle.Retired_findings.Example
+                { parent_in_force = t.lt_source_in_force }
+          | `Other -> Sinter_plugin_lifecycle.Retired_findings.Other
+        in
+        {
+          Sinter_plugin_lifecycle.Retired_findings.kind = t.lt_kind;
+          fits = t.lt_fits;
+          source;
+          cited = t.lt_cited;
+          path = lc_path file;
+          subject = lc_subject subject;
+          location = None;
+        })
+      occurrences
+  in
+  let findings =
+    Sinter_plugin_lifecycle.Retired_findings.compute ~tree:lc_head
+      ~historical_paths:(lc_historical hist) edges
+  in
+  let edges_y =
+    List.map
+      (fun (t, file, subject) ->
+        let source_members =
+          match t.lt_source with
+          | `Declared ->
+              [
+                ("source-in-force", `Bool t.lt_source_in_force);
+                ("source-kind", `String "declared");
+              ]
+          | `Example ->
+              [
+                ("source-in-force", `Bool t.lt_source_in_force);
+                ("source-kind", `String "example");
+              ]
+          | `Other -> [ ("source-kind", `String "other") ]
+        in
+        let cited_members =
+          match t.lt_cited with
+          | Sinter_plugin_lifecycle.Retired_findings.Cited_other ->
+              [ ("cited-kind", `String "external") ]
+          | Sinter_plugin_lifecycle.Retired_findings.Cited_declared
+              { in_force; has_successor } ->
+              [
+                ("cited-has-successor", `Bool has_successor);
+                ("cited-in-force", `Bool in_force);
+                ("cited-kind", `String "declared");
+              ]
+        in
+        `Assoc
+          ([
+             ("fits", `Bool t.lt_fits);
+             ("kind", `String (lc_kind_string t.lt_kind));
+             ("path", `String file);
+             ("subject", `String subject);
+           ]
+          @ source_members @ cited_members))
+      occurrences
+  in
+  `Assoc
+    [
+      ("form", `String "#retired-vector@r1");
+      ("group", `String "retired");
+      ( "input",
+        `Assoc
+          [
+            ("edges", `List edges_y);
+            ("historical-paths", `List (List.map (fun m -> `String m) hist));
+          ] );
+      ( "values",
+        `Assoc
+          [
+            ( "findings",
+              `List
+                (List.map
+                   (fun f ->
+                     `Assoc
+                       [
+                         ( "ackable",
+                           `Bool (Sinter_findings.Finding_parts.ackable f) );
+                         ("subject", `String (lc_subject_string f));
+                       ])
+                   findings) );
+          ] );
+    ]
+
+let lc_cycle_names = [| "a"; "b"; "c"; "d1"; "d2"; "m"; "x-y"; "z" |]
+
+let lc_cycles_vector state =
+  let n = 1 + Random.State.int state 6 in
+  let names =
+    let pool = Array.copy lc_cycle_names in
+    for i = Array.length pool - 1 downto 1 do
+      let j = Random.State.int state (i + 1) in
+      let tmp = pool.(i) in
+      pool.(i) <- pool.(j);
+      pool.(j) <- tmp
+    done;
+    Array.sub pool 0 n
+  in
+  let use_hist = lc_chance state 3 in
+  let hist = if use_hist then [ "docs/old/**" ] else [] in
+  let items =
+    Array.map
+      (fun name ->
+        let file =
+          (if lc_chance state 3 then "docs/old/" else "docs/") ^ name ^ ".md"
+        in
+        let line = 1 + Random.State.int state 20 in
+        let column = 1 + Random.State.int state 3 in
+        (name, file, line, column, "decision:" ^ lc_hex32 state))
+      names
+  in
+  let n_edges = Random.State.int state ((2 * n) + 2) in
+  let edges =
+    List.init n_edges (fun _ ->
+        {
+          Sinter_plugin_lifecycle.Cycle_findings.kind =
+            (if Random.State.bool state then Sinter_ontology.Citation.Supersedes
+             else Sinter_ontology.Citation.Refines);
+          fits = not (lc_chance state 5);
+          source = Random.State.int state n;
+          cited = Random.State.int state n;
+        })
+  in
+  let cycle_items =
+    Array.map
+      (fun (name, file, line, column, _) ->
+        let location =
+          match
+            Sinter_findings.Location.of_positions (lc_path file)
+              ~start:{ Lines.line; column }
+              ~after:{ Lines.line; column = column + 1 }
+          with
+          | Ok l -> l
+          | Error _ -> invalid_arg "lifecycle generator location"
+        in
+        {
+          Sinter_plugin_lifecycle.Cycle_findings.name = lc_text name;
+          path = lc_path file;
+          location = Some location;
+        })
+      items
+  in
+  let findings =
+    Sinter_plugin_lifecycle.Cycle_findings.compute ~tree:lc_head
+      ~historical_paths:(lc_historical hist) cycle_items edges
+  in
+  let findings_y =
+    List.map
+      (fun f ->
+        match Sinter_findings.Finding_parts.location f with
+        | Some l -> (
+            match Sinter_findings.Location.start l with
+            | Some (p : Lines.position) ->
+                `Assoc
+                  [
+                    ("column", `Int p.column);
+                    ("line", `Int p.line);
+                    ( "path",
+                      `String
+                        (Text.encode
+                           (Sinter_paths.Path.to_text
+                              (Sinter_findings.Location.path l))) );
+                    ("subject", `String (lc_subject_string f));
+                  ]
+            | None -> invalid_arg "lifecycle generator cycle span")
+        | None -> invalid_arg "lifecycle generator cycle location")
+      findings
+  in
+  let items_y =
+    Array.to_list
+      (Array.map
+         (fun (name, file, line, column, id) ->
+           `Assoc
+             [
+               ("column", `Int column);
+               ("id", `String id);
+               ("kind", `String "decision");
+               ("line", `Int line);
+               ("name", `String name);
+               ("path", `String file);
+             ])
+         items)
+  in
+  let edges_y =
+    List.map
+      (fun (e : Sinter_plugin_lifecycle.Cycle_findings.edge) ->
+        `Assoc
+          [
+            ("cited", `Int (e.cited + 1));
+            ("fits", `Bool e.fits);
+            ("kind", `String (lc_kind_string e.kind));
+            ("source", `Int (e.source + 1));
+          ])
+      edges
+  in
+  `Assoc
+    [
+      ("form", `String "#cycles-vector@r1");
+      ("group", `String "cycles");
+      ( "input",
+        `Assoc
+          [
+            ("edges", `List edges_y);
+            ("historical-paths", `List (List.map (fun m -> `String m) hist));
+            ("items", `List items_y);
+          ] );
+      ("values", `Assoc [ ("findings", `List findings_y) ]);
+    ]
+
+let lc_deleted_templates =
+  [|
+    ("decision", "rust-bridge", Some "shared");
+    ("decision", "parser", Some "shared");
+    ("decision", "x", Some "shared");
+    ("decision", "dup", Some "shared");
+    ("design", "parser", Some "shared");
+    ("design", "billing", Some "shared");
+    ("req", "x", Some "shared");
+    ("spec", "rust-bridge", Some "shared");
+    ("req", "billing#limit", Some "design:billing");
+    ("req", "billing#x", Some "design:billing");
+    ("req", "parser#rust-bridge", None);
+  |]
+
+let lc_deleted_vector state =
+  let items () =
+    let chosen =
+      List.init (Random.State.int state 5) (fun _ ->
+          pick state lc_deleted_templates)
+    in
+    if
+      List.exists (fun (_, _, set) -> set = Some "design:billing") chosen
+      && not
+           (List.exists
+              (fun (kind, name, _) -> kind = "design" && name = "billing")
+              chosen)
+    then chosen @ [ ("design", "billing", Some "shared") ]
+    else chosen
+  in
+  let base = items () in
+  let tree = items () in
+  let hist = if lc_chance state 4 then [ "**" ] else [] in
+  let to_item (kind, name, set) =
+    {
+      Sinter_plugin_lifecycle.Deleted_decision_findings.kind =
+        (match Kind_word.of_string kind with
+        | Some k -> k
+        | None -> invalid_arg "lifecycle generator kind");
+      name = lc_text name;
+      in_shared_set = set = Some "shared";
+    }
+  in
+  ignore (lc_historical hist);
+  let findings =
+    Sinter_plugin_lifecycle.Deleted_decision_findings.compute ~tree:lc_head
+      ~base:(List.map to_item base) ~tree_items:(List.map to_item tree)
+  in
+  let item_y (kind, name, set) =
+    `Assoc
+      ([ ("kind", `String kind); ("name", `String name) ]
+      @ match set with Some s -> [ ("set", `String s) ] | None -> [])
+  in
+  `Assoc
+    [
+      ("form", `String "#deleted-decisions-vector@r1");
+      ("group", `String "deleted-decisions");
+      ( "input",
+        `Assoc
+          [
+            ("base", `List (List.map item_y base));
+            ("historical-paths", `List (List.map (fun m -> `String m) hist));
+            ("tree", `List (List.map item_y tree));
+          ] );
+      ( "values",
+        `Assoc
+          [
+            ( "findings",
+              `List (List.map (fun f -> `String (lc_subject_string f)) findings)
+            );
+          ] );
+    ]
+
+let generate_lifecycle ~count state =
+  List.init count (fun index ->
+      match index mod 4 with
+      | 0 -> lc_successors_vector state
+      | 1 -> lc_retired_vector state
+      | 2 -> lc_cycles_vector state
+      | _ -> lc_deleted_vector state)
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
@@ -10641,6 +11167,7 @@ let designs : design list =
     { name = "revisions"; generate = generate_revisions };
     { name = "junit"; generate = generate_junit };
     { name = "changes"; generate = generate_changes };
+    { name = "lifecycle"; generate = generate_lifecycle };
   ]
 
 let usage =

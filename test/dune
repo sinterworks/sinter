@@ -35,6 +35,7 @@
   sinter_dataflow
   sinter_plugin_approval
   sinter_plugin_junit
+  sinter_plugin_lifecycle
   sinter_changes
   sinter_toml
   sinter_data_forms_toml
@@ -88,6 +89,7 @@
   sinter_dataflow
   sinter_plugin_approval
   sinter_plugin_junit
+  sinter_plugin_lifecycle
   sinter_documents_extract
   sinter_documents
   sinter_revisions
