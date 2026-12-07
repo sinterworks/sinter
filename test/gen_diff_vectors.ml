@@ -8262,6 +8262,1194 @@ let rec revisions_vector state =
 let generate_revisions ~count state =
   List.init count (fun _ -> revisions_vector state)
 
+let junit_chance state n = Random.State.int state n = 0
+
+let junit_text s =
+  match Text.decode s with
+  | Ok t -> t
+  | Error _ -> invalid_arg "junit_text: invalid UTF-8"
+
+let junit_path s =
+  match Sinter_paths.Path.of_text (junit_text s) with
+  | Ok p -> p
+  | Error _ -> invalid_arg "junit_path: invalid path"
+
+let junit_sinter_json_of_yojson y =
+  match Sinter_json.read (canonical_json_line y) with
+  | Some j -> j
+  | None -> invalid_arg "junit_sinter_json_of_yojson: invalid canonical JSON"
+
+let junit_utf16_bytes ~big_endian s =
+  let buf = Buffer.create (2 + (2 * String.length s)) in
+  if big_endian then (
+    Buffer.add_char buf '\xfe';
+    Buffer.add_char buf '\xff')
+  else (
+    Buffer.add_char buf '\xff';
+    Buffer.add_char buf '\xfe');
+  String.iter
+    (fun c ->
+      let code = Char.code c in
+      if big_endian then (
+        Buffer.add_char buf '\x00';
+        Buffer.add_char buf (Char.chr code))
+      else (
+        Buffer.add_char buf (Char.chr code);
+        Buffer.add_char buf '\x00'))
+    s;
+  Buffer.contents buf
+
+let junit_xml_escape s =
+  let buf = Buffer.create (String.length s + 8) in
+  String.iter
+    (function
+      | '&' -> Buffer.add_string buf "&amp;"
+      | '<' -> Buffer.add_string buf "&lt;"
+      | '>' -> Buffer.add_string buf "&gt;"
+      | '"' -> Buffer.add_string buf "&quot;"
+      | c -> Buffer.add_char buf c)
+    s;
+  Buffer.contents buf
+
+let junit_runner_json ~allow_invalid state =
+  if allow_invalid && junit_chance state 4 then
+    match Random.State.int state 11 with
+    | 0 -> `Assoc [ ("anchor", `String "tail") ]
+    | 1 -> `Assoc [ ("path", `List []) ]
+    | 2 -> `Assoc [ ("path", `List [ `Int 1 ]) ]
+    | 3 ->
+        `Assoc
+          [ ("path", `List [ `String "name" ]); ("anchor", `String "other") ]
+    | 4 ->
+        `Assoc
+          [ ("path", `List [ `String "name" ]); ("prefix", `String "file") ]
+    | 5 -> `Assoc [ ("path", `List [ `String "name" ]); ("line-base", `Int 2) ]
+    | 6 ->
+        `Assoc
+          [
+            ("path", `List [ `String "name" ]);
+            ("not-run", `List [ `String "skipped" ]);
+          ]
+    | 7 ->
+        `Assoc
+          [
+            ("path", `List [ `String "name" ]);
+            ("recognize", `List [ `String "testsuites@name" ]);
+          ]
+    | 8 ->
+        `Assoc
+          [
+            ("path", `List [ `String "name" ]);
+            ("placeholders", `List [ `String "[z-a]" ]);
+          ]
+    | 9 ->
+        `Assoc
+          [
+            ("path", `List [ `String "name" ]);
+            ("rewrite", `List [ `List [ `String "a" ] ]);
+          ]
+    | _ ->
+        `Assoc
+          [ ("path", `List [ `String "name" ]); ("extra-key", `String "x") ]
+  else
+    let path_v =
+      pick state
+        [|
+          [ "name" ];
+          [ "classname"; "name" ];
+          [ "suites"; "name" ];
+          [ "suites"; "classname"; "name" ];
+        |]
+    in
+    let fields =
+      ref [ ("path", `List (List.map (fun s -> `String s) path_v)) ]
+    in
+    if junit_chance state 2 then
+      fields :=
+        ("anchor", `String (pick state [| "whole"; "tail" |])) :: !fields;
+    if junit_chance state 2 then
+      fields :=
+        ("prefix", `String (pick state [| "none"; "path"; "directories" |]))
+        :: !fields;
+    if junit_chance state 2 then
+      fields :=
+        ("prefix-separator", `String (pick state [| "."; "/"; "::" |]))
+        :: !fields;
+    if junit_chance state 2 then
+      fields :=
+        ("suite-separator", `String (pick state [| " > "; "."; "/" |]))
+        :: !fields;
+    if junit_chance state 2 then
+      fields :=
+        ("test-separator", `String (pick state [| " > "; "."; "/"; "::"; "" |]))
+        :: !fields;
+    if junit_chance state 3 then
+      fields :=
+        ("lead", `List [ `String (pick state [| "test: "; "L-*:" |]) ])
+        :: !fields;
+    if junit_chance state 3 then
+      fields :=
+        ("suite-suffixes", `List [ `String (pick state [| "[*]"; "!" |]) ])
+        :: !fields;
+    if junit_chance state 3 then
+      fields :=
+        ("name-suffixes", `List [ `String (pick state [| "[*]"; " (*)" |]) ])
+        :: !fields;
+    if junit_chance state 3 then
+      fields :=
+        ( "placeholders",
+          `List
+            (List.map
+               (fun s -> `String s)
+               (pick state
+                  [|
+                    [ "%[sdif]" ];
+                    [ "a|ab"; "[0-9]+" ];
+                    [ "\\p{Nd}+" ];
+                    [ "[$][A-Za-z_]+" ];
+                  |])) )
+        :: !fields;
+    if junit_chance state 3 then
+      fields :=
+        ( "rewrite",
+          `List
+            (List.map
+               (fun (a, b) -> `List [ `String a; `String b ])
+               (pick state
+                  [|
+                    [ ("'", "&apos;") ];
+                    [ ("", "x"); ("_", "-") ];
+                    [ ("aa", "X") ];
+                  |])) )
+        :: !fields;
+    if junit_chance state 2 then
+      fields :=
+        ( "file",
+          `List
+            (List.map
+               (fun s -> `String s)
+               (pick state
+                  [|
+                    [ "file" ];
+                    [ "classname" ];
+                    [ "file"; "suite:file"; "document:file" ];
+                    [ "suite:filepath"; "file" ];
+                  |])) )
+        :: !fields;
+    if junit_chance state 3 then (
+      fields := ("line", `String "line") :: !fields;
+      if junit_chance state 2 then
+        fields :=
+          ("line-base", `Int (if junit_chance state 2 then 0 else 1)) :: !fields);
+    if junit_chance state 3 then
+      fields :=
+        ( "not-run",
+          `List [ `String (pick state [| "status=disabled"; "reason=a=b" |]) ]
+        )
+        :: !fields;
+    if junit_chance state 2 then
+      fields :=
+        ( "recognize",
+          `List
+            (List.map
+               (fun s -> `String s)
+               (pick state
+                  [|
+                    [];
+                    [ "testsuite" ];
+                    [ "testsuites@name=vitest tests" ];
+                    [ "testsuite"; "testsuites@name=pytest tests" ];
+                  |])) )
+        :: !fields;
+    `Assoc !fields
+
+let junit_recognition_report state =
+  match Random.State.int state 12 with
+  | 0 ->
+      "<testsuites name=\"vitest tests\"><testsuite name=\"a\"/></testsuites>"
+  | 1 ->
+      "<testsuites name=\"pytest tests\"><testsuite name=\"a\"/></testsuites>"
+  | 2 -> "<testsuite name=\"s\"><testcase name=\"t\"/></testsuite>"
+  | 3 -> "<?xml version=\"1.0\" encoding=\"utf-8\"?><testsuite/>"
+  | 4 -> "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><testsuite/>"
+  | 5 -> "<!DOCTYPE testsuite><testsuite/>"
+  | 6 -> "<results><testsuite/></results>"
+  | 7 -> "<testsuite><unclosed></testsuite>"
+  | 8 -> junit_utf16_bytes ~big_endian:false "<testsuite name=\"u16\"/>"
+  | 9 ->
+      junit_utf16_bytes ~big_endian:true
+        "<?xml version=\"1.0\" encoding=\"UTF-16\"?><testsuites name=\"vitest \
+         tests\"/>"
+  | 10 -> "\xef\xbb\xbf<testsuite/>"
+  | _ -> "<testsuite name=\"\xff\"/>"
+
+let rec junit_recognition_vector state =
+  let runner_y = junit_runner_json ~allow_invalid:true state in
+  let report_bytes = junit_recognition_report state in
+  let runner_j = junit_sinter_json_of_yojson runner_y in
+  let input =
+    `Assoc
+      [ ("report", documents_content_json report_bytes); ("runner", runner_y) ]
+  in
+  match Sinter_plugin_junit.Runner_data.of_json runner_j with
+  | Error (Sinter_plugin_junit.Runner_data.Limit _) ->
+      junit_recognition_vector state
+  | Error (Sinter_plugin_junit.Runner_data.Invalid _) ->
+      `Assoc
+        [
+          ("form", `String "#recognition-vector@r1");
+          ("group", `String "recognitions");
+          ("input", input);
+          ("values", `Assoc []);
+        ]
+  | Ok runner ->
+      let res =
+        match
+          Sinter_plugin_junit.Report_reader.recognize runner report_bytes
+        with
+        | Sinter_plugin_junit.Report_reader.Recognized -> "recognized"
+        | Sinter_plugin_junit.Report_reader.Not_recognized -> "not recognized"
+      in
+      `Assoc
+        [
+          ("form", `String "#recognition-vector@r1");
+          ("group", `String "recognitions");
+          ("input", input);
+          ("result", `String res);
+          ("values", `Assoc []);
+        ]
+
+let junit_reading_paths =
+  [|
+    "a.ts";
+    "src/math.test.ts";
+    "lib/math.test.ts";
+    "tests/test_math.py";
+    "pkg/tests/test_utils.py";
+    ".env";
+  |]
+
+let junit_reading_test_entries state =
+  let count = Random.State.int state 5 in
+  let entries =
+    List.init count (fun i ->
+        let p = pick state junit_reading_paths in
+        let id = Printf.sprintf "%s#%d" p (i + 1) in
+        let suite = junit_chance state 4 in
+        let depth = 1 + Random.State.int state 3 in
+        let names =
+          List.init depth (fun d ->
+              if d = depth - 1 && junit_chance state 3 then
+                [
+                  Sinter_plugin_junit.Test_entry.Text_piece
+                    (junit_text (pick state [| "adds "; "row "; "it's " |]));
+                  Sinter_plugin_junit.Test_entry.Placeholder_piece
+                    (junit_text "${n}");
+                ]
+              else
+                [
+                  Sinter_plugin_junit.Test_entry.Text_piece
+                    (junit_text
+                       (pick state
+                          [|
+                            "outer";
+                            "inner";
+                            "adds";
+                            "each %d";
+                            "test_one";
+                            "it's";
+                            "row 42";
+                            "xabY";
+                          |]));
+                ])
+        in
+        {
+          Sinter_plugin_junit.Test_entry.id = junit_text id;
+          path = junit_path p;
+          suite;
+          names;
+        })
+  in
+  List.sort
+    (fun (a : Sinter_plugin_junit.Test_entry.t)
+         (b : Sinter_plugin_junit.Test_entry.t) -> Text.compare a.id b.id)
+    entries
+
+let junit_reading_entry_json (e : Sinter_plugin_junit.Test_entry.t) =
+  let names_json =
+    `List
+      (List.map
+         (fun pieces ->
+           `List
+             (List.map
+                (function
+                  | Sinter_plugin_junit.Test_entry.Text_piece t ->
+                      `Assoc [ ("text", `String (Text.encode t)) ]
+                  | Sinter_plugin_junit.Test_entry.Placeholder_piece t ->
+                      `Assoc [ ("placeholder", `String (Text.encode t)) ])
+                pieces))
+         e.names)
+  in
+  `Assoc
+    [
+      ("id", `String (Text.encode e.id));
+      ("names", names_json);
+      ("path", `String (Text.encode (Sinter_paths.Path.to_text e.path)));
+      ("suite", `Bool e.suite);
+    ]
+
+let junit_reading_report state =
+  if junit_chance state 7 then
+    pick state
+      [|
+        "<testsuite><testcase name=\"a\"></testsuite>";
+        "<!DOCTYPE testsuite><testsuite/>";
+        "not xml";
+      |]
+  else
+    let n_cases = Random.State.int state 4 in
+    let case_names =
+      [|
+        "adds";
+        "outer > adds";
+        "outer > each 1";
+        "test_one[1]";
+        "test: it&apos;s";
+        "row 99";
+        "a.b::adds";
+        "inner/adds";
+        "xQY";
+      |]
+    in
+    let classnames =
+      [|
+        "src/math.test.ts"; "tests.test_math.TestAdd"; "math.test.ts"; ""; "/";
+      |]
+    in
+    let files =
+      [|
+        "src/math.test.ts";
+        "math.test.ts";
+        "..\\src\\.\\math.test.ts";
+        "../test_utils.py";
+        "other.ts";
+        "/";
+      |]
+    in
+    let times = [| "0"; "0.001"; "0.0019"; "1.005"; "1.5"; "bad"; "" |] in
+    let lines = [| "0"; "1"; "12"; "x"; "" |] in
+    let cases_xml =
+      String.concat ""
+        (List.init n_cases (fun _ ->
+             let attrs = Buffer.create 64 in
+             if not (junit_chance state 8) then
+               Buffer.add_string attrs
+                 (Printf.sprintf " name=\"%s\""
+                    (junit_xml_escape (pick state case_names)));
+             if junit_chance state 2 then
+               Buffer.add_string attrs
+                 (Printf.sprintf " classname=\"%s\""
+                    (junit_xml_escape (pick state classnames)));
+             if junit_chance state 2 then
+               Buffer.add_string attrs
+                 (Printf.sprintf " file=\"%s\""
+                    (junit_xml_escape (pick state files)));
+             if junit_chance state 2 then
+               Buffer.add_string attrs
+                 (Printf.sprintf " line=\"%s\"" (pick state lines));
+             if junit_chance state 2 then
+               Buffer.add_string attrs
+                 (Printf.sprintf " time=\"%s\"" (pick state times));
+             if junit_chance state 4 then
+               Buffer.add_string attrs
+                 (pick state [| " status=\"disabled\""; " reason=\"a=b\"" |]);
+             let body =
+               match Random.State.int state 6 with
+               | 0 -> "<failure message=\"bad\"/>"
+               | 1 -> "<error/>"
+               | 2 -> "<skipped/>"
+               | 3 -> "<failure/><skipped/>"
+               | 4 -> "<error/><failure/>"
+               | _ -> ""
+             in
+             if body = "" then
+               Printf.sprintf "<testcase%s/>" (Buffer.contents attrs)
+             else
+               Printf.sprintf "<testcase%s>%s</testcase>"
+                 (Buffer.contents attrs) body))
+    in
+    let suite_attr =
+      if junit_chance state 2 then " name=\"outer\" file=\"src/math.test.ts\""
+      else " name=\"outer\""
+    in
+    let xml =
+      if junit_chance state 2 then
+        Printf.sprintf
+          "<testsuites name=\"vitest \
+           tests\"><testsuite%s>%s</testsuite></testsuites>"
+          suite_attr cases_xml
+      else Printf.sprintf "<testsuite%s>%s</testsuite>" suite_attr cases_xml
+    in
+    if junit_chance state 10 then junit_utf16_bytes ~big_endian:false xml
+    else xml
+
+let junit_reading_matched_case state =
+  match Random.State.int state 5 with
+  | 0 ->
+      let runner =
+        `Assoc
+          [
+            ("file", `List [ `String "classname" ]);
+            ("path", `List [ `String "name" ]);
+            ("placeholders", `List [ `String "%[sdif]" ]);
+            ("suite-separator", `String " > ");
+            ("test-separator", `String " > ");
+          ]
+      in
+      let tests =
+        [
+          {
+            Sinter_plugin_junit.Test_entry.id = junit_text "src/math.test.ts#1";
+            path = junit_path "src/math.test.ts";
+            suite = true;
+            names =
+              [
+                [
+                  Sinter_plugin_junit.Test_entry.Text_piece (junit_text "math");
+                ];
+              ];
+          };
+          {
+            Sinter_plugin_junit.Test_entry.id = junit_text "src/math.test.ts#2";
+            path = junit_path "src/math.test.ts";
+            suite = false;
+            names =
+              [
+                [
+                  Sinter_plugin_junit.Test_entry.Text_piece (junit_text "math");
+                ];
+                [
+                  Sinter_plugin_junit.Test_entry.Text_piece
+                    (junit_text "adds %d + %d");
+                ];
+              ];
+          };
+        ]
+      in
+      let report =
+        "<testsuites name=\"vitest tests\"><testsuite \
+         name=\"src/math.test.ts\"><testcase classname=\"src/math.test.ts\" \
+         name=\"math &gt; adds 1 + 2\" time=\"0.002\"/><testcase \
+         classname=\"math.test.ts\" name=\"math\" \
+         time=\"0.001\"><failure/></testcase></testsuite></testsuites>"
+      in
+      (runner, tests, report)
+  | 1 ->
+      let runner =
+        `Assoc
+          [
+            ( "anchor",
+              `String (if junit_chance state 2 then "tail" else "whole") );
+            ("name-suffixes", `List [ `String "[*]" ]);
+            ("path", `List [ `String "classname"; `String "name" ]);
+            ("prefix", `String "path");
+            ("prefix-separator", `String ".");
+            ("suite-separator", `String ".");
+          ]
+      in
+      let tests =
+        [
+          {
+            Sinter_plugin_junit.Test_entry.id =
+              junit_text "tests/test_math.py#1";
+            path = junit_path "tests/test_math.py";
+            suite = false;
+            names =
+              [
+                [
+                  Sinter_plugin_junit.Test_entry.Text_piece
+                    (junit_text "TestAdd");
+                ];
+                [
+                  Sinter_plugin_junit.Test_entry.Text_piece
+                    (junit_text "test_row");
+                ];
+              ];
+          };
+        ]
+      in
+      let report =
+        "<testsuite><testcase classname=\"tests.test_math.TestAdd\" \
+         name=\"test_row[3]\" time=\"1.005\"/><testcase \
+         classname=\"test_math.TestAdd\" name=\"test_row\" \
+         time=\"0.5\"><skipped/></testcase></testsuite>"
+      in
+      (runner, tests, report)
+  | 2 ->
+      let runner =
+        `Assoc
+          [
+            ("lead", `List [ `String "test: " ]);
+            ("path", `List [ `String "name" ]);
+            ("rewrite", `List [ `List [ `String "'"; `String "&apos;" ] ]);
+          ]
+      in
+      let tests =
+        [
+          {
+            Sinter_plugin_junit.Test_entry.id = junit_text "a.ts#1";
+            path = junit_path "a.ts";
+            suite = false;
+            names =
+              [
+                [
+                  Sinter_plugin_junit.Test_entry.Text_piece (junit_text "it's ");
+                  Sinter_plugin_junit.Test_entry.Placeholder_piece
+                    (junit_text "${x}");
+                ];
+              ];
+          };
+        ]
+      in
+      let report =
+        "<testsuite><testcase name=\"test: it&amp;apos;s ok\"/><testcase \
+         name=\"it&amp;apos;s fine\"><error/></testcase></testsuite>"
+      in
+      (runner, tests, report)
+  | 3 ->
+      let runner =
+        `Assoc
+          [
+            ( "file",
+              `List
+                [
+                  `String "file"; `String "suite:file"; `String "document:file";
+                ] );
+            ("line", `String "line");
+            ("line-base", `Int (if junit_chance state 2 then 0 else 1));
+            ("not-run", `List [ `String "status=disabled" ]);
+            ("path", `List [ `String "suites"; `String "name" ]);
+          ]
+      in
+      let tests =
+        [
+          {
+            Sinter_plugin_junit.Test_entry.id = junit_text "lib/a.ts#1";
+            path = junit_path "lib/a.ts";
+            suite = false;
+            names =
+              [
+                [ Sinter_plugin_junit.Test_entry.Text_piece (junit_text "s") ];
+                [ Sinter_plugin_junit.Test_entry.Text_piece (junit_text "t") ];
+              ];
+          };
+          {
+            Sinter_plugin_junit.Test_entry.id = junit_text "src/a.ts#1";
+            path = junit_path "src/a.ts";
+            suite = false;
+            names =
+              [
+                [ Sinter_plugin_junit.Test_entry.Text_piece (junit_text "s") ];
+                [ Sinter_plugin_junit.Test_entry.Text_piece (junit_text "t") ];
+              ];
+          };
+        ]
+      in
+      let report =
+        "<testsuites><testsuite name=\"s\" file=\"a.ts\"><testcase name=\"t\" \
+         line=\"0\" status=\"disabled\"/><testcase name=\"t\" \
+         file=\"../src/./a.ts\" line=\"12\"/></testsuite></testsuites>"
+      in
+      (runner, tests, report)
+  | _ ->
+      let runner =
+        `Assoc
+          [
+            ("path", `List [ `String "classname"; `String "name" ]);
+            ("prefix", `String "directories");
+            ("prefix-separator", `String ".");
+            ("suite-separator", `String ".");
+            ("suite-suffixes", `List [ `String "!" ]);
+          ]
+      in
+      let tests =
+        [
+          {
+            Sinter_plugin_junit.Test_entry.id = junit_text "com/ex/Foo.java#1";
+            path = junit_path "com/ex/Foo.java";
+            suite = false;
+            names =
+              [
+                [ Sinter_plugin_junit.Test_entry.Text_piece (junit_text "Foo") ];
+                [ Sinter_plugin_junit.Test_entry.Text_piece (junit_text "bar") ];
+              ];
+          };
+        ]
+      in
+      let report =
+        "<testsuite><testcase classname=\"com.ex.Foo!\" \
+         name=\"bar\"/></testsuite>"
+      in
+      (runner, tests, report)
+
+let rec junit_reading_vector state =
+  let runner_y, tests, report_bytes =
+    if junit_chance state 2 then junit_reading_matched_case state
+    else
+      ( junit_runner_json ~allow_invalid:true state,
+        junit_reading_test_entries state,
+        junit_reading_report state )
+  in
+  let input =
+    `Assoc
+      [
+        ("report", documents_content_json report_bytes);
+        ("runner", runner_y);
+        ("tests", `List (List.map junit_reading_entry_json tests));
+      ]
+  in
+  let runner_j = junit_sinter_json_of_yojson runner_y in
+  match Sinter_plugin_junit.Runner_data.of_json runner_j with
+  | Error (Sinter_plugin_junit.Runner_data.Limit _) ->
+      junit_reading_vector state
+  | Error (Sinter_plugin_junit.Runner_data.Invalid _) ->
+      `Assoc
+        [
+          ("form", `String "#reading-vector@r1");
+          ("group", `String "readings");
+          ("input", input);
+          ("values", `Assoc []);
+        ]
+  | Ok runner -> (
+      match Sinter_plugin_junit.Report_reader.entries runner tests with
+      | Error _ -> junit_reading_vector state
+      | Ok entries -> (
+          match Sinter_plugin_junit.Report_reader.read entries report_bytes with
+          | Error _ -> junit_reading_vector state
+          | Ok Sinter_plugin_junit.Report_reader.Unreadable ->
+              `Assoc
+                [
+                  ("form", `String "#reading-vector@r1");
+                  ("group", `String "readings");
+                  ("input", input);
+                  ("result", `String "unreadable");
+                  ("values", `Assoc []);
+                ]
+          | Ok (Sinter_plugin_junit.Report_reader.Bound { results; links }) ->
+              let results_y =
+                `List
+                  (List.map
+                     (fun (r : Sinter_plugin_junit.Test_result.t) ->
+                       let fs =
+                         [
+                           ("name", `String (Text.encode r.name));
+                           ( "status",
+                             `String
+                               (Sinter_plugin_junit.Status.to_string r.status)
+                           );
+                         ]
+                         @ (match r.file with
+                           | Some f -> [ ("file", `String (Text.encode f)) ]
+                           | None -> [])
+                         @ (match r.line with
+                           | Some l -> [ ("line", `Int l) ]
+                           | None -> [])
+                         @
+                         match r.duration with
+                         | Some ms -> [ ("ms", `Int ms) ]
+                         | None -> []
+                       in
+                       `Assoc fs)
+                     results)
+              in
+              let links_y =
+                `List
+                  (List.map
+                     (fun (n, id) -> `List [ `Int n; `String (Text.encode id) ])
+                     links)
+              in
+              `Assoc
+                [
+                  ("form", `String "#reading-vector@r1");
+                  ("group", `String "readings");
+                  ("input", input);
+                  ("result", `String "bound");
+                  ( "values",
+                    `Assoc [ ("links", links_y); ("results", results_y) ] );
+                ]))
+
+let junit_hash_of_int n = Printf.sprintf "%064x" (n + 1)
+
+let junit_outcome_vector state =
+  let n_tests =
+    if junit_chance state 3 then 1 else 2 + Random.State.int state 4
+  in
+  let paths = [| "a.ts"; "b.ts"; "src/a.ts"; "lib/a.ts" |] in
+  let names = [| [ "a" ]; [ "b" ]; [ "s"; "a" ]; [ "s"; "b" ]; [ "s" ] |] in
+  let raw_tests =
+    Array.init n_tests (fun _ ->
+        let p = pick state paths in
+        let name = pick state names in
+        let suite = junit_chance state 3 in
+        (p, name, suite, ref []))
+  in
+  for i = 0 to n_tests - 1 do
+    let pi, _, _, enc_i = raw_tests.(i) in
+    let candidates =
+      List.filter
+        (fun j ->
+          let pj, _, sj, _ = raw_tests.(j) in
+          sj && String.equal pi pj)
+        (List.init i Fun.id)
+    in
+    let direct =
+      match candidates with
+      | [] -> []
+      | _ ->
+          if junit_chance state 2 then
+            [
+              List.nth candidates
+                (Random.State.int state (List.length candidates));
+            ]
+          else []
+    in
+    let closure =
+      List.fold_left
+        (fun acc parent ->
+          let _, _, _, enc_p = raw_tests.(parent) in
+          parent :: (!enc_p @ acc))
+        [] direct
+    in
+    enc_i := List.sort_uniq Int.compare closure
+  done;
+  let tests_arr =
+    Array.map
+      (fun (p, name, suite, enc) ->
+        {
+          Sinter_plugin_junit.Outcomes.path = junit_path p;
+          name =
+            junit_sinter_json_of_yojson
+              (`List (List.map (fun s -> `String s) name));
+          suite;
+          enclosing = !enc;
+        })
+      raw_tests
+  in
+  let tests_y =
+    `List
+      (Array.to_list
+         (Array.map
+            (fun (p, name, suite, enc) ->
+              `Assoc
+                [
+                  ("name", `List (List.map (fun s -> `String s) name));
+                  ("path", `String p);
+                  ("suite", `Bool suite);
+                  ("suites", `List (List.map (fun i -> `Int i) !enc));
+                ])
+            raw_tests))
+  in
+  let n_imports = Random.State.int state 4 in
+  let statuses =
+    [|
+      Sinter_plugin_junit.Status.Pass;
+      Sinter_plugin_junit.Status.Fail;
+      Sinter_plugin_junit.Status.Error;
+      Sinter_plugin_junit.Status.Skip;
+    |]
+  in
+  let imports_pairs =
+    List.init n_imports (fun imp_i ->
+        let n_files = 1 + Random.State.int state 2 in
+        let files_pairs =
+          List.init n_files (fun file_i ->
+              let h_str = junit_hash_of_int ((imp_i * 4) + file_i) in
+              let hash =
+                match Sinter_hashes.Hash.validate h_str with
+                | Some h -> h
+                | None -> invalid_arg "junit hash"
+              in
+              if junit_chance state 5 then
+                ( {
+                    Sinter_plugin_junit.Outcomes.hash;
+                    reading = Sinter_plugin_junit.Outcomes.Unreadable;
+                  },
+                  `Assoc
+                    [
+                      ("hash", `String h_str); ("reading", `String "unreadable");
+                    ] )
+              else
+                let n_res = Random.State.int state 4 in
+                let res_pairs =
+                  List.init n_res (fun r_i ->
+                      let rname = Printf.sprintf "r%d" (r_i + 1) in
+                      let status = pick state statuses in
+                      let file =
+                        if junit_chance state 3 then
+                          Some
+                            (pick state [| "a.ts"; "b.ts"; "other.ts"; "." |])
+                        else None
+                      in
+                      let base_links =
+                        List.sort_uniq Int.compare
+                          (List.init (Random.State.int state 4) (fun _ ->
+                               Random.State.int state n_tests))
+                      in
+                      let raw_links =
+                        let alike i j =
+                          let pi, ni, si, _ = raw_tests.(i) in
+                          let pj, nj, sj, _ = raw_tests.(j) in
+                          String.equal pi pj && ni = nj && si = sj
+                        in
+                        List.sort_uniq Int.compare
+                          (List.concat_map
+                             (fun i ->
+                               List.filter (alike i) (List.init n_tests Fun.id))
+                             base_links)
+                      in
+                      let r_val =
+                        {
+                          Sinter_plugin_junit.Outcomes.name = junit_text rname;
+                          status;
+                          file = Option.map junit_text file;
+                          links = raw_links;
+                        }
+                      in
+                      let r_y =
+                        `Assoc
+                          ([
+                             ( "links",
+                               `List (List.map (fun x -> `Int x) raw_links) );
+                             ("name", `String rname);
+                             ( "status",
+                               `String
+                                 (Sinter_plugin_junit.Status.to_string status)
+                             );
+                           ]
+                          @
+                          match file with
+                          | Some f -> [ ("file", `String f) ]
+                          | None -> [])
+                      in
+                      (r_val, r_y))
+                in
+                ( {
+                    Sinter_plugin_junit.Outcomes.hash;
+                    reading =
+                      Sinter_plugin_junit.Outcomes.Bound
+                        (List.map fst res_pairs);
+                  },
+                  `Assoc
+                    [
+                      ("hash", `String h_str);
+                      ("reading", `String "bound");
+                      ("results", `List (List.map snd res_pairs));
+                    ] ))
+        in
+        let narrowing =
+          if junit_chance state 2 then
+            let is_non_empty_suite idx =
+              let _, _, is_suite, _ = raw_tests.(idx) in
+              (not is_suite)
+              || Array.exists
+                   (fun (_, _, _, enc) -> List.mem idx !enc)
+                   raw_tests
+            in
+            let is_linked (r : Sinter_plugin_junit.Outcomes.report_result) ti =
+              is_non_empty_suite ti
+              &&
+              match r.file with
+              | None -> true
+              | Some f ->
+                  Option.is_some
+                    (Sinter_plugin_junit.Report_path.match_length f
+                       tests_arr.(ti).path)
+            in
+            let alike i j =
+              let pi, ni, si, _ = raw_tests.(i) in
+              let pj, nj, sj, _ = raw_tests.(j) in
+              String.equal pi pj && ni = nj && si = sj
+            in
+            let valid_candidates =
+              List.concat
+                (List.mapi
+                   (fun fi (rep, _) ->
+                     match rep.Sinter_plugin_junit.Outcomes.reading with
+                     | Sinter_plugin_junit.Outcomes.Unreadable -> []
+                     | Sinter_plugin_junit.Outcomes.Bound rs ->
+                         List.concat
+                           (List.mapi
+                              (fun ri
+                                   (r :
+                                     Sinter_plugin_junit.Outcomes.report_result)
+                                 ->
+                                let linked =
+                                  List.filter (is_linked r) r.links
+                                in
+                                let has_non_alike ti =
+                                  List.exists
+                                    (fun tj -> not (alike ti tj))
+                                    linked
+                                in
+                                List.filter_map
+                                  (fun ti ->
+                                    if has_non_alike ti then
+                                      Some
+                                        {
+                                          Sinter_plugin_junit.Outcomes.report =
+                                            fi + 1;
+                                          result = ri + 1;
+                                          test = ti;
+                                        }
+                                    else None)
+                                  linked)
+                              rs))
+                   files_pairs)
+            in
+            if valid_candidates <> [] && not (junit_chance state 4) then
+              [
+                List.nth valid_candidates
+                  (Random.State.int state (List.length valid_candidates));
+              ]
+            else if junit_chance state 3 then
+              let n_triples = 1 + Random.State.int state 2 in
+              List.sort_uniq
+                (fun (a : Sinter_plugin_junit.Outcomes.triple)
+                     (b : Sinter_plugin_junit.Outcomes.triple) ->
+                  compare
+                    (a.report, a.result, a.test)
+                    (b.report, b.result, b.test))
+                (List.init n_triples (fun _ ->
+                     {
+                       Sinter_plugin_junit.Outcomes.report =
+                         1 + Random.State.int state n_files;
+                       result = 1 + Random.State.int state 4;
+                       test = Random.State.int state n_tests;
+                     }))
+            else []
+          else []
+        in
+        let imp_val =
+          {
+            Sinter_plugin_junit.Outcomes.reports = List.map fst files_pairs;
+            narrowing;
+          }
+        in
+        let imp_y =
+          `Assoc
+            ([ ("files", `List (List.map snd files_pairs)) ]
+            @
+            match narrowing with
+            | [] -> []
+            | ts ->
+                [
+                  ( "narrowing",
+                    `List
+                      (List.map
+                         (fun (t : Sinter_plugin_junit.Outcomes.triple) ->
+                           `List [ `Int t.report; `Int t.result; `Int t.test ])
+                         ts) );
+                ])
+        in
+        (imp_val, imp_y))
+  in
+  let target = Random.State.int state n_tests in
+  let input =
+    `Assoc
+      [
+        ("imports", `List (List.map snd imports_pairs));
+        ("test", `Int target);
+        ("tests", tests_y);
+      ]
+  in
+  match
+    Sinter_plugin_junit.Outcomes.evaluate tests_arr (List.map fst imports_pairs)
+  with
+  | Error (Sinter_plugin_junit.Outcomes.Invalid_narrowing _) ->
+      `Assoc
+        [
+          ("form", `String "#outcome-vector@r1");
+          ("group", `String "outcomes");
+          ("input", input);
+          ("values", `Assoc []);
+        ]
+  | Ok eval ->
+      let out = Sinter_plugin_junit.Outcomes.outcome eval target in
+      let amb = Sinter_plugin_junit.Outcomes.ambiguous eval target in
+      let srcs = Sinter_plugin_junit.Outcomes.sources eval target in
+      let srcs_y =
+        `List
+          (List.map
+             (fun (s : Sinter_plugin_junit.Outcomes.source) ->
+               `Assoc
+                 [
+                   ( "files",
+                     `List
+                       (List.map
+                          (fun ((h : Sinter_hashes.Hash.t), bound) ->
+                            `Assoc
+                              [
+                                ("hash", `String (h :> string));
+                                ( "reading",
+                                  `String
+                                    (if bound then "bound" else "unreadable") );
+                              ])
+                          s.files) );
+                   ( "narrowing",
+                     `List
+                       (List.map
+                          (fun (t : Sinter_plugin_junit.Outcomes.triple) ->
+                            `List [ `Int t.report; `Int t.result; `Int t.test ])
+                          s.narrowing) );
+                   ( "outcome",
+                     `String
+                       (Sinter_plugin_junit.Outcomes.outcome_to_string s.outcome)
+                   );
+                   ( "results",
+                     `List
+                       (List.map
+                          (fun (c : Sinter_plugin_junit.Outcomes.contributing)
+                             ->
+                            `Assoc
+                              [
+                                ("n", `Int c.n);
+                                ("name", `String (Text.encode c.name));
+                                ("report", `String (c.report :> string));
+                                ("report-number", `Int c.report_number);
+                                ( "status",
+                                  `String
+                                    (Sinter_plugin_junit.Status.to_string
+                                       c.status) );
+                              ])
+                          s.results) );
+                 ])
+             srcs)
+      in
+      `Assoc
+        [
+          ("form", `String "#outcome-vector@r1");
+          ("group", `String "outcomes");
+          ("input", input);
+          ( "result",
+            `String (Sinter_plugin_junit.Outcomes.outcome_to_string out) );
+          ("values", `Assoc [ ("ambiguous", `Bool amb); ("sources", srcs_y) ]);
+        ]
+
+let junit_finding_vector state =
+  let has_evidence = Random.State.bool state in
+  let n_tests =
+    if junit_chance state 3 then 1 else 2 + Random.State.int state 4
+  in
+  let outcomes =
+    Array.init n_tests (fun _ ->
+        match Random.State.int state 4 with
+        | 0 -> Some Sinter_plugin_junit.Outcomes.Passed
+        | 1 -> Some Sinter_plugin_junit.Outcomes.Failed
+        | 2 -> Some Sinter_plugin_junit.Outcomes.Not_run
+        | _ -> None)
+  in
+  let tests_y =
+    `List
+      (Array.to_list
+         (Array.map
+            (function
+              | None -> `Assoc []
+              | Some o ->
+                  `Assoc
+                    [
+                      ( "outcome",
+                        `String
+                          (Sinter_plugin_junit.Outcomes.outcome_to_string o) );
+                    ])
+            outcomes))
+  in
+  let n_edges = Random.State.int state 6 in
+  let cited_choices =
+    [|
+      ("requirement", Sinter_plugin_junit.Evidence_findings.Requirement);
+      ("schema", Sinter_plugin_junit.Evidence_findings.Schema);
+      ("other", Sinter_plugin_junit.Evidence_findings.Other_kind);
+      ("none", Sinter_plugin_junit.Evidence_findings.No_item);
+    |]
+  in
+  let edge_pairs =
+    List.init n_edges (fun idx ->
+        let source = Random.State.int state n_tests in
+        let cited_str, cited = pick state cited_choices in
+        let subj_str = Printf.sprintf "t.py@L%dC3" ((idx * 3) + 1) in
+        let subject =
+          match Sinter_findings.Subject.of_text (junit_text subj_str) with
+          | Ok s -> s
+          | Error _ -> invalid_arg "junit subject"
+        in
+        let edge_val =
+          {
+            Sinter_plugin_junit.Evidence_findings.source;
+            subject;
+            cited;
+            location = None;
+          }
+        in
+        let edge_y =
+          `Assoc
+            [
+              ("cited", `Assoc [ ("kind", `String cited_str) ]);
+              ("source", `Int source);
+              ("subject", `String subj_str);
+            ]
+        in
+        (edge_val, edge_y))
+  in
+  let tree =
+    match Sinter_findings.Slot_name.of_text (junit_text "head") with
+    | Some s -> s
+    | None -> invalid_arg "junit slot"
+  in
+  let findings =
+    Sinter_plugin_junit.Evidence_findings.compute ~tree ~has_evidence ~outcomes
+      ~edges:(List.map fst edge_pairs) ~ambiguous:[]
+  in
+  let findings_y =
+    `List
+      (List.map
+         (fun f ->
+           `List
+             [
+               `String
+                 (Text.encode
+                    (Sinter_findings.Class_slug.to_text
+                       (Sinter_findings.Finding_parts.class_slug f)));
+               `String
+                 (Text.encode
+                    (Sinter_findings.Subject.to_text
+                       (Sinter_findings.Finding_parts.subject f)));
+             ])
+         findings)
+  in
+  let input =
+    `Assoc
+      [
+        ("edges", `List (List.map snd edge_pairs));
+        ("evidence", `Bool has_evidence);
+        ("tests", tests_y);
+      ]
+  in
+  `Assoc
+    [
+      ("form", `String "#finding-vector@r1");
+      ("group", `String "findings");
+      ("input", input);
+      ("values", `Assoc [ ("findings", findings_y) ]);
+    ]
+
+let generate_junit ~count state =
+  List.init count (fun index ->
+      match index mod 4 with
+      | 0 -> junit_recognition_vector state
+      | 1 -> junit_reading_vector state
+      | 2 -> junit_outcome_vector state
+      | _ -> junit_finding_vector state)
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
@@ -8276,6 +9464,7 @@ let designs : design list =
     { name = "approval"; generate = generate_approval };
     { name = "documents"; generate = generate_documents };
     { name = "revisions"; generate = generate_revisions };
+    { name = "junit"; generate = generate_junit };
   ]
 
 let usage =
