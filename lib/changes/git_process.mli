@@ -5,9 +5,9 @@
 
     Each run starts [git] directly with [Unix.create_process_env], with no
     shell. The arguments of every run start with the options that turn off a
-    pager, a lazy fetch, replacement refs, optional locks, the file system
-    monitor, hooks, every transport protocol, the command for alternate refs,
-    and the untracked cache. *)
+    pager, replacement refs, optional locks, the file system monitor, hooks,
+    every transport protocol, the command for alternate refs, and the untracked
+    cache. *)
 
 type t
 (** The [git] executable, its environment, and the arguments that follow the

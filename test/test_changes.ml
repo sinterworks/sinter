@@ -3232,7 +3232,7 @@ let test_repository_malformed_git_output () =
     ]
     (ref_commit "refs/heads/main")
     (Printf.sprintf
-       "Error Malformed_output for-each-ref --include-root-refs \
+       "Error Malformed_output for-each-ref \
         --format=%%(refname)%%00%%(symref)%%00%%(objectname)%%00%%(objecttype): \
         not an object name: %s"
        head);
@@ -3252,7 +3252,7 @@ let test_repository_malformed_git_output () =
     uncommitted "Ok true";
   Unix.chmod (Filename.concat root "a.md") 0o644;
   let refs_arguments =
-    "for-each-ref --include-root-refs \
+    "for-each-ref \
      --format=%(refname)%00%(symref)%00%(objectname)%00%(objecttype)"
   in
   check "a malformed ref line"
@@ -3282,27 +3282,82 @@ let test_repository_malformed_git_output () =
     (ref_commit "refs/heads/s")
     ("Ok " ^ head);
   check "a ref outside the listing that is no symbolic ref"
-    [ ("symbolic-ref", Script "exit 1") ]
-    (ref_commit "MY_REF") "Ok None";
+    [ ("symbolic-ref", Script "exit 1"); ("show-ref", Script "exit 2") ]
+    (ref_commit "ORIG_HEAD") "Ok None";
   check "a symbolic ref outside the listing"
     [ ("symbolic-ref", Output "refs/heads/main\n") ]
-    (ref_commit "MY_REF") ("Ok " ^ head);
+    (ref_commit "ORIG_HEAD") ("Ok " ^ head);
   check "two lines of symbolic-ref"
     [ ("symbolic-ref", Output "a\nb\n") ]
-    (ref_commit "MY_REF")
-    "Error Malformed_output symbolic-ref --no-recurse -q MY_REF: not one ref \
-     name";
+    (ref_commit "ORIG_HEAD")
+    "Error Malformed_output symbolic-ref --no-recurse -q ORIG_HEAD: not one \
+     ref name";
   check "a failed symbolic-ref"
     [ ("symbolic-ref", Script "echo bad >&2; exit 2") ]
-    (ref_commit "MY_REF")
-    "Error Git_failed symbolic-ref --no-recurse -q MY_REF, exit 2: bad\n";
+    (ref_commit "ORIG_HEAD")
+    "Error Git_failed symbolic-ref --no-recurse -q ORIG_HEAD, exit 2: bad\n";
   List.iter
     (fun name ->
       check
-        (Printf.sprintf "the name %S runs no symbolic-ref" name)
-        [ ("symbolic-ref", Output "refs/heads/main\n") ]
+        (Printf.sprintf "the name %S runs no symbolic-ref or show-ref" name)
+        [
+          ("symbolic-ref", Output "refs/heads/main\n");
+          ("show-ref", Script "exit 0");
+          ("rev-parse --verify", Output (head ^ "\n"));
+        ]
         (ref_commit name) "Ok None")
-    [ ""; "-x" ];
+    [ ""; "-x"; "MY_REF"; "orig_HEAD"; "1_HEAD" ];
+  check "a failed show-ref --exists"
+    [
+      ("symbolic-ref", Script "exit 1");
+      ("show-ref", Script "echo bad >&2; exit 1");
+    ]
+    (ref_commit "ORIG_HEAD")
+    "Error Git_failed show-ref --exists ORIG_HEAD, exit 1: bad\n";
+  check "a failed rev-parse --verify"
+    [
+      ("symbolic-ref", Script "exit 1");
+      ("show-ref", Script "exit 0");
+      ("rev-parse --verify", Script "echo bad >&2; exit 1");
+    ]
+    (ref_commit "ORIG_HEAD")
+    "Error Git_failed rev-parse --verify --quiet --end-of-options ORIG_HEAD, \
+     exit 1: bad\n";
+  check "two lines of rev-parse --verify"
+    [
+      ("symbolic-ref", Script "exit 1");
+      ("show-ref", Script "exit 0");
+      ("rev-parse --verify", Output "a\nb\n");
+    ]
+    (ref_commit "ORIG_HEAD")
+    "Error Malformed_output rev-parse --verify --quiet --end-of-options \
+     ORIG_HEAD: not one object name";
+  check "empty rev-parse --verify"
+    [
+      ("symbolic-ref", Script "exit 1");
+      ("show-ref", Script "exit 0");
+      ("rev-parse --verify", Output "");
+    ]
+    (ref_commit "ORIG_HEAD")
+    "Error Malformed_output rev-parse --verify --quiet --end-of-options \
+     ORIG_HEAD: not one object name";
+  check "non-hex rev-parse --verify"
+    [
+      ("symbolic-ref", Script "exit 1");
+      ("show-ref", Script "exit 0");
+      ("rev-parse --verify", Output "nothex\n");
+    ]
+    (ref_commit "ORIG_HEAD")
+    "Error Malformed_output rev-parse --verify --quiet --end-of-options \
+     ORIG_HEAD: not an object name: nothex";
+  check "a missing ref under refs/ runs no show-ref"
+    [
+      ("symbolic-ref", Script "exit 1");
+      ("show-ref", Script "exit 0");
+      ("rev-parse --verify", Output (head ^ "\n"));
+    ]
+    (ref_commit "refs/heads/missing")
+    "Ok None";
   let blob = String.trim (Git_fixture.git repo [ "rev-parse"; "HEAD:a.md" ]) in
   List.iter
     (fun (name, output, detail) ->
@@ -3890,7 +3945,6 @@ let prop_repository_decoders_total =
          Git_fixture.git repo
            [
              "for-each-ref";
-             "--include-root-refs";
              "--format=%(refname)%00%(symref)%00%(objectname)%00%(objecttype)";
            ];
          Git_fixture.git repo [ "ls-files"; "-s"; "-v"; "-z" ];
@@ -4063,7 +4117,11 @@ let test_repository_base_and_commit_tree () =
   Fixture.with_temporary_folder (fun dir ->
       let env =
         fake_git_env repo dir
-          [ ("for-each-ref", Output ""); ("symbolic-ref", Script "exit 1") ]
+          [
+            ("for-each-ref", Output "");
+            ("symbolic-ref", Script "exit 1");
+            ("show-ref", Script "exit 2");
+          ]
       in
       Alcotest.(check string)
         "a HEAD that is no ref" "Ok None"
@@ -4432,6 +4490,412 @@ let test_safety_no_remote_transfers () =
              Ok ()));
       Alcotest.(check bool)
         "uploadpack marker was not created" false (Sys.file_exists marker))
+
+let git_option_guard_env repo dir =
+  let wrapper = Filename.concat dir "git-option-guard" in
+  write_exec wrapper
+    (Printf.sprintf
+       "#!/bin/sh\n\
+        if [ \"${GIT_NO_LAZY_FETCH:-}\" != \"1\" ]; then\n\
+        echo 'missing GIT_NO_LAZY_FETCH=1' >&2\n\
+        exit 129\n\
+        fi\n\
+        in_show_ref=0\n\
+        for arg in \"$@\"; do\n\
+        case \"$arg\" in\n\
+        --no-lazy-fetch|--include-root-refs)\n\
+        echo \"disallowed option: $arg\" >&2\n\
+        exit 129\n\
+        ;;\n\
+        show-ref)\n\
+        in_show_ref=1\n\
+        ;;\n\
+        --verify)\n\
+        if [ \"$in_show_ref\" = \"1\" ]; then\n\
+        echo \"disallowed show-ref --verify\" >&2\n\
+        exit 129\n\
+        fi\n\
+        ;;\n\
+        esac\n\
+        done\n\
+        exec %s \"$@\"\n"
+       (shell_quote (real_git repo)));
+  let caller_env =
+    Array.to_list (Git_fixture.env repo)
+    |> List.filter (fun s ->
+        not (String.starts_with ~prefix:"GIT_NO_LAZY_FETCH=" s))
+    |> fun l -> "GIT_NO_LAZY_FETCH=0" :: l
+  in
+  match Environment.make ~variables:caller_env ~git:(Some wrapper) with
+  | Ok env -> env
+  | Error (Environment.No_git m) -> Alcotest.fail m
+
+(* @verifies changes#{give-ref-commits@r1, give-head-commits@r1, give-default-branch-commits@r1, perform-no-remote-transfers@r1}
+   The test wraps git in a script that verifies that --no-lazy-fetch,
+   --include-root-refs, and show-ref --verify are absent and that every git
+   process receives GIT_NO_LAZY_FETCH=1 even when the caller sets
+   GIT_NO_LAZY_FETCH=0. It checks symbolic and detached HEAD, valid root ref
+   names including all five irregular root refs, non-ref root files, colliding
+   branch names, non-commit root refs, and a root ref that points to a missing
+   object. *)
+let test_repository_root_refs_and_option_guard () =
+  Fixture.with_temporary_folder (fun tmp ->
+      let repo = Git_fixture.init () in
+      Git_fixture.import repo
+        [
+          Git_fixture.commit ~ref:"refs/heads/main" ~mark:1 ~message:"c1"
+            [ Git_fixture.File ("a.md", "v1\n") ];
+          Git_fixture.commit ~ref:"refs/heads/main" ~mark:2 ~parents:[ 1 ]
+            ~message:"c2"
+            [ Git_fixture.File ("a.md", "v2\n") ];
+        ];
+      Git_fixture.checkout repo;
+      let root = Git_fixture.root repo in
+      let c2 = head_of repo in
+      let c1 = String.trim (Git_fixture.git repo [ "rev-parse"; "HEAD~1" ]) in
+      let blob =
+        String.trim (Git_fixture.git repo [ "rev-parse"; "HEAD:a.md" ])
+      in
+      ignore (Git_fixture.git repo [ "tag"; "-a"; "-m"; "msg"; "v1"; c1 ]);
+      let tag =
+        String.trim (Git_fixture.git repo [ "rev-parse"; "refs/tags/v1" ])
+      in
+      ignore (Git_fixture.git repo [ "update-ref"; "-d"; "ORIG_HEAD" ]);
+      ignore (Git_fixture.git repo [ "update-ref"; "refs/heads/ORIG_HEAD"; c2 ]);
+      let env = git_option_guard_env repo tmp in
+      let main_branch = branch_of "main" in
+      let c1_id = oid_of Object_id.Sha1 c1 in
+      let c2_id = oid_of Object_id.Sha1 c2 in
+      unwrap_repo "absent root ORIG_HEAD does not match refs/heads/ORIG_HEAD"
+        (Repository.with_repository env ~directory:root (fun r ->
+             Alcotest.(check string)
+               "missing root ORIG_HEAD ignores branch of same name" "None"
+               (show_id
+                  (unwrap_repo "absent ORIG_HEAD"
+                     (Repository.ref_commit r "ORIG_HEAD")));
+             Ok ()));
+      let irregulars =
+        [
+          "AUTO_MERGE";
+          "BISECT_EXPECTED_REV";
+          "NOTES_MERGE_PARTIAL";
+          "NOTES_MERGE_REF";
+          "MERGE_AUTOSTASH";
+        ]
+      in
+      List.iter
+        (fun name ->
+          write_file (Filename.concat root (".git/" ^ name)) (c1 ^ "\n"))
+        ("ORIG_HEAD" :: "CHERRY_PICK_HEAD" :: "_HEAD" :: irregulars);
+      List.iter
+        (fun name ->
+          write_file (Filename.concat root (".git/" ^ name)) (c1 ^ "\n"))
+        [ "MY_REF"; "orig_HEAD"; "1_HEAD" ];
+      unwrap_repo "symbolic HEAD and root refs under option guard"
+        (Repository.with_repository env ~directory:root (fun r ->
+             Alcotest.(check string)
+               "symbolic head_commit" c2
+               (show_id (unwrap_repo "head" (Repository.head_commit r)));
+             Alcotest.(check string)
+               "ref_commit refs/heads/main" c2
+               (show_id
+                  (unwrap_repo "main"
+                     (Repository.ref_commit r "refs/heads/main")));
+             Alcotest.(check string)
+               "root ORIG_HEAD wins over refs/heads/ORIG_HEAD" c1
+               (show_id
+                  (unwrap_repo "ORIG_HEAD"
+                     (Repository.ref_commit r "ORIG_HEAD")));
+             List.iter
+               (fun name ->
+                 Alcotest.(check string)
+                   ("ref_commit " ^ name) c1
+                   (show_id (unwrap_repo name (Repository.ref_commit r name))))
+               ("CHERRY_PICK_HEAD" :: "_HEAD" :: irregulars);
+             List.iter
+               (fun name ->
+                 Alcotest.(check string)
+                   ("non-ref " ^ name ^ " gives None")
+                   "None"
+                   (show_id (unwrap_repo name (Repository.ref_commit r name))))
+               [ "MY_REF"; "orig_HEAD"; "1_HEAD"; "NONEXISTENT"; c2 ];
+             Alcotest.(check string)
+               "default_branch_commit" c2
+               (show_id
+                  (unwrap_repo "default"
+                     (Repository.default_branch_commit r main_branch)));
+             Alcotest.(check bool)
+               "base on symbolic HEAD" true
+               (unwrap_repo "base"
+                  (Repository.base r Base_comparison.Branch_change
+                     ~default_branch:main_branch ~head:(Some c2_id)
+                     ~provided:None)
+               = Base_comparison.Tree_of c2_id);
+             let ct =
+               unwrap_repo "commit tree"
+                 (Repository.tree r (Repository.Tree.Commit c2_id))
+             in
+             Alcotest.(check (option string))
+               "commit tree content" (Some "v2\n")
+               (unwrap_repo "content"
+                  (Repository.Tree.content ct (path_of "a.md")));
+             let wt =
+               unwrap_repo "working tree"
+                 (Repository.tree r Repository.Tree.Working_tree)
+             in
+             Alcotest.(check (option string))
+               "working tree content" (Some "v2\n")
+               (unwrap_repo "wt content"
+                  (Repository.Tree.content wt (path_of "a.md")));
+             Alcotest.(check bool)
+               "clean working tree" false
+               (unwrap_repo "uncommitted"
+                  (Repository.uncommitted_work r ~excluded:[]));
+             Ok ()));
+      ignore (Git_fixture.git repo [ "checkout"; "--detach"; c1 ]);
+      unwrap_repo "detached HEAD read under option guard"
+        (Repository.with_repository env ~directory:root (fun r ->
+             Alcotest.(check string)
+               "detached head_commit" c1
+               (show_id (unwrap_repo "head" (Repository.head_commit r)));
+             Alcotest.(check string)
+               "detached ref_commit HEAD" c1
+               (show_id (unwrap_repo "HEAD" (Repository.ref_commit r "HEAD")));
+             Alcotest.(check string)
+               "default_branch_commit when detached" c2
+               (show_id
+                  (unwrap_repo "default"
+                     (Repository.default_branch_commit r main_branch)));
+             Alcotest.(check bool)
+               "base on detached HEAD" true
+               (unwrap_repo "base"
+                  (Repository.base r Base_comparison.Branch_change
+                     ~default_branch:main_branch ~head:(Some c1_id)
+                     ~provided:None)
+               = Base_comparison.Tree_of c1_id);
+             let wt =
+               unwrap_repo "detached working tree"
+                 (Repository.tree r Repository.Tree.Working_tree)
+             in
+             Alcotest.(check (option string))
+               "detached working tree content" (Some "v1\n")
+               (unwrap_repo "detached wt content"
+                  (Repository.Tree.content wt (path_of "a.md")));
+             Alcotest.(check bool)
+               "detached clean working tree" false
+               (unwrap_repo "detached uncommitted"
+                  (Repository.uncommitted_work r ~excluded:[]));
+             Ok ()));
+      write_file (Filename.concat root ".git/HEAD") (tag ^ "\n");
+      unwrap_repo "detached HEAD pointing to annotated tag"
+        (Repository.with_repository env ~directory:root (fun r ->
+             Alcotest.(check string)
+               "tag HEAD has no head_commit" "None"
+               (show_id (unwrap_repo "tag head" (Repository.head_commit r)));
+             Alcotest.(check string)
+               "tag HEAD has no ref_commit" "None"
+               (show_id
+                  (unwrap_repo "tag ref" (Repository.ref_commit r "HEAD")));
+             Ok ()));
+      write_file (Filename.concat root ".git/HEAD") (blob ^ "\n");
+      unwrap_repo "detached HEAD pointing to blob"
+        (Repository.with_repository env ~directory:root (fun r ->
+             Alcotest.(check string)
+               "blob HEAD has no head_commit" "None"
+               (show_id (unwrap_repo "blob head" (Repository.head_commit r)));
+             Ok ()));
+      ignore (Git_fixture.git repo [ "config"; "branch.main.remote"; "." ]);
+      ignore (Git_fixture.git repo [ "config"; "branch.main.merge"; "MY_REF" ]);
+      unwrap_repo "non-ref upstream MY_REF falls back to refs/heads/main"
+        (Repository.with_repository env ~directory:root (fun r ->
+             Alcotest.(check string)
+               "non-ref upstream MY_REF falls back" c2
+               (show_id
+                  (unwrap_repo "default"
+                     (Repository.default_branch_commit r main_branch)));
+             Ok ()));
+      write_file (Filename.concat root ".git/ORIG_HEAD") (blob ^ "\n");
+      ignore
+        (Git_fixture.git repo [ "config"; "branch.main.merge"; "ORIG_HEAD" ]);
+      unwrap_repo "non-commit direct root ref as upstream blocks local fallback"
+        (Repository.with_repository env ~directory:root (fun r ->
+             Alcotest.(check string)
+               "non-commit upstream ORIG_HEAD gives None" "None"
+               (show_id
+                  (unwrap_repo "default"
+                     (Repository.default_branch_commit r main_branch)));
+             Ok ()));
+      let missing_oid = String.make 40 '1' in
+      write_file (Filename.concat root ".git/MISS_HEAD") (missing_oid ^ "\n");
+      ignore
+        (Git_fixture.git repo [ "config"; "branch.main.merge"; "MISS_HEAD" ]);
+      unwrap_repo "root ref to missing object exists and blocks local fallback"
+        (Repository.with_repository env ~directory:root (fun r ->
+             Alcotest.(check string)
+               "ref_commit MISS_HEAD gives None" "None"
+               (show_id
+                  (unwrap_repo "MISS_HEAD"
+                     (Repository.ref_commit r "MISS_HEAD")));
+             Alcotest.(check string)
+               "missing-object upstream MISS_HEAD blocks fallback" "None"
+               (show_id
+                  (unwrap_repo "default"
+                     (Repository.default_branch_commit r main_branch)));
+             Ok ())))
+
+(* @verifies changes#{give-ref-commits@r1, give-head-commits@r1}
+   The test checks detached HEAD and per-worktree ORIG_HEAD in a linked
+   worktree and detached HEAD in a bare repository under the git option guard. *)
+let test_repository_worktree_and_bare_root_refs () =
+  Fixture.with_temporary_folder (fun tmp ->
+      let repo = Git_fixture.init () in
+      Git_fixture.import repo
+        [
+          Git_fixture.commit ~ref:"refs/heads/main" ~mark:1 ~message:"c1"
+            [ Git_fixture.File ("a.md", "v1\n") ];
+          Git_fixture.commit ~ref:"refs/heads/main" ~mark:2 ~parents:[ 1 ]
+            ~message:"c2"
+            [ Git_fixture.File ("a.md", "v2\n") ];
+        ];
+      Git_fixture.checkout repo;
+      let root = Git_fixture.root repo in
+      let c2 = head_of repo in
+      let c1 = String.trim (Git_fixture.git repo [ "rev-parse"; "HEAD~1" ]) in
+      let env = git_option_guard_env repo tmp in
+      let linked = Filename.concat tmp "linked-wt" in
+      ignore
+        (Git_fixture.git repo [ "worktree"; "add"; "--detach"; linked; c2 ]);
+      let linked_git_dir =
+        String.trim
+          (Git_fixture.git repo
+             [
+               "-C"; linked; "rev-parse"; "--path-format=absolute"; "--git-dir";
+             ])
+      in
+      write_file (Filename.concat linked_git_dir "ORIG_HEAD") (c2 ^ "\n");
+      write_file (Filename.concat root ".git/ORIG_HEAD") (c1 ^ "\n");
+      unwrap_repo "linked worktree detached HEAD and own ORIG_HEAD"
+        (Repository.with_repository env ~directory:linked (fun r ->
+             Alcotest.(check string)
+               "linked worktree head_commit" c2
+               (show_id (unwrap_repo "linked head" (Repository.head_commit r)));
+             Alcotest.(check string)
+               "linked worktree own ORIG_HEAD" c2
+               (show_id
+                  (unwrap_repo "linked ORIG_HEAD"
+                     (Repository.ref_commit r "ORIG_HEAD")));
+             Ok ()));
+      let bare = Filename.concat tmp "bare.git" in
+      ignore (Git_fixture.git repo [ "clone"; "--bare"; root; bare ]);
+      ignore
+        (Git_fixture.git repo
+           [ "--git-dir=" ^ bare; "update-ref"; "--no-deref"; "HEAD"; c1 ]);
+      unwrap_repo "bare repo detached HEAD"
+        (Repository.with_repository env ~directory:bare (fun r ->
+             Alcotest.(check string)
+               "bare detached head_commit" c1
+               (show_id (unwrap_repo "bare head" (Repository.head_commit r)));
+             Ok ())))
+
+(* @verifies changes#{give-head-commits@r1, perform-no-remote-transfers@r1}
+   The test checks that a detached HEAD pointing to a missing object in a
+   partial clone returns no commit and starts no lazy fetch under the git
+   option guard. *)
+let test_repository_partial_clone_missing_head () =
+  Fixture.with_temporary_folder (fun tmp ->
+      let remote_dir = Filename.concat tmp "partial-remote" in
+      let partial_dir = Filename.concat tmp "partial-local" in
+      let marker = Filename.concat tmp "partial-head.marker" in
+      let script = Filename.concat tmp "partial-upload-pack.sh" in
+      Sys.mkdir remote_dir 0o755;
+      let remote = Git_fixture.init_in remote_dir in
+      Git_fixture.import remote
+        [
+          Git_fixture.commit ~ref:"refs/heads/main" ~mark:1 ~message:"c1"
+            [ Git_fixture.File ("a.md", "lazy\n") ];
+        ];
+      Git_fixture.checkout remote;
+      let remote_blob =
+        String.trim (Git_fixture.git remote [ "rev-parse"; "HEAD:a.md" ])
+      in
+      ignore
+        (Git_fixture.git remote [ "config"; "uploadpack.allowFilter"; "true" ]);
+      ignore
+        (Git_fixture.git remote
+           [
+             "clone";
+             "--filter=blob:none";
+             "--no-checkout";
+             "file://" ^ Git_fixture.root remote;
+             partial_dir;
+           ]);
+      write_exec script (marker_script marker);
+      ignore
+        (Git_fixture.git remote
+           [ "-C"; partial_dir; "config"; "remote.origin.uploadpack"; script ]);
+      write_file (Filename.concat partial_dir ".git/HEAD") (remote_blob ^ "\n");
+      let partial_env = git_option_guard_env remote tmp in
+      unwrap_repo "detached HEAD pointing to missing object in partial clone"
+        (Repository.with_repository partial_env ~directory:partial_dir (fun r ->
+             Alcotest.(check string)
+               "missing object HEAD gives None" "None"
+               (show_id (unwrap_repo "missing head" (Repository.head_commit r)));
+             Ok ()));
+      Alcotest.(check bool)
+        "missing object HEAD triggers no lazy fetch" false
+        (Sys.file_exists marker))
+
+(* @verifies changes#give-head-commits@r1
+   The test checks unborn and cyclic symbolic HEAD under the git option guard. *)
+let test_repository_unborn_and_cyclic_head () =
+  Fixture.with_temporary_folder (fun tmp ->
+      let unborn = Git_fixture.init () in
+      let unborn_env = git_option_guard_env unborn tmp in
+      unwrap_repo "unborn HEAD"
+        (Repository.with_repository unborn_env
+           ~directory:(Git_fixture.root unborn) (fun r ->
+             Alcotest.(check string)
+               "unborn HEAD gives None" "None"
+               (show_id (unwrap_repo "unborn" (Repository.head_commit r)));
+             Ok ()));
+      ignore
+        (Git_fixture.git unborn [ "symbolic-ref"; "HEAD"; "refs/heads/cycle" ]);
+      ignore
+        (Git_fixture.git unborn [ "symbolic-ref"; "refs/heads/cycle"; "HEAD" ]);
+      unwrap_repo "cyclic symbolic HEAD"
+        (Repository.with_repository unborn_env
+           ~directory:(Git_fixture.root unborn) (fun r ->
+             Alcotest.(check string)
+               "cyclic HEAD gives None" "None"
+               (show_id (unwrap_repo "cyclic" (Repository.head_commit r)));
+             Ok ())))
+
+(* @verifies changes#{give-ref-commits@r1, give-head-commits@r1}
+   The test checks detached HEAD and raw 64-hex OID rejection in a SHA-256
+   repository under the git option guard. *)
+let test_repository_sha256_detached_head () =
+  Fixture.with_temporary_folder (fun tmp ->
+      let sha256 = Git_fixture.init ~object_format:"sha256" () in
+      Git_fixture.import sha256
+        [
+          Git_fixture.commit ~ref:"refs/heads/main" ~mark:1 ~message:"c1"
+            [ Git_fixture.File ("a.md", "s256\n") ];
+        ];
+      let sha256_head = head_of sha256 in
+      ignore (Git_fixture.git sha256 [ "checkout"; "--detach"; sha256_head ]);
+      let sha256_env = git_option_guard_env sha256 tmp in
+      unwrap_repo "sha256 detached HEAD and raw 64-hex OID rejection"
+        (Repository.with_repository sha256_env
+           ~directory:(Git_fixture.root sha256) (fun r ->
+             Alcotest.(check string)
+               "sha256 detached head_commit" sha256_head
+               (show_id (unwrap_repo "sha256 head" (Repository.head_commit r)));
+             Alcotest.(check string)
+               "ref_commit raw sha256 oid" "None"
+               (show_id
+                  (unwrap_repo "raw sha256 oid"
+                     (Repository.ref_commit r sha256_head)));
+             Ok ())))
 
 (* @verifies changes#run-no-configured-programs@r1
    The test installs marker scripts across fsmonitor, hooks, repo and global
@@ -6207,6 +6671,16 @@ let tests =
         test_repository_autocrlf_index;
       Alcotest.test_case "Safety: no remote transfers" `Quick
         test_safety_no_remote_transfers;
+      Alcotest.test_case "Repository root refs and git option guard" `Quick
+        test_repository_root_refs_and_option_guard;
+      Alcotest.test_case "Repository worktree and bare root refs" `Quick
+        test_repository_worktree_and_bare_root_refs;
+      Alcotest.test_case "Repository partial clone missing HEAD" `Quick
+        test_repository_partial_clone_missing_head;
+      Alcotest.test_case "Repository unborn and cyclic HEAD" `Quick
+        test_repository_unborn_and_cyclic_head;
+      Alcotest.test_case "Repository SHA-256 detached HEAD" `Quick
+        test_repository_sha256_detached_head;
       Alcotest.test_case "Safety: no configured programs" `Quick
         test_safety_no_configured_programs;
       Alcotest.test_case "Safety: keep working tree and refs unchanged" `Quick

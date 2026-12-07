@@ -10,14 +10,13 @@ type failure = {
 }
 
 (* @satisfies changes#{run-no-configured-programs@r1, perform-no-remote-transfers@r1, keep-working-tree-files-unchanged@r1, keep-refs-unchanged@r1}
-   Every run turns off the pager, a lazy fetch, replacement refs, optional
-   locks, the file system monitor, hooks, every transport protocol, the
-   command for alternate refs, and the untracked cache, and these options of
-   the command line take precedence over every configuration file. *)
+   Every run turns off the pager, replacement refs, optional locks, the file
+   system monitor, hooks, every transport protocol, the command for alternate
+   refs, and the untracked cache. These options of the command line take
+   precedence over every configuration file. *)
 let fixed =
   [
     "--no-pager";
-    "--no-lazy-fetch";
     "--no-replace-objects";
     "--no-optional-locks";
     "-c";

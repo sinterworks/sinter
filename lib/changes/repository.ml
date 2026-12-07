@@ -125,9 +125,7 @@ let open_context environment ~selecting ~arguments ~directory =
           in
           let listing =
             lazy
-              (let arguments =
-                 [ "for-each-ref"; "--include-root-refs"; ref_format ]
-               in
+              (let arguments = [ "for-each-ref"; ref_format ] in
                let* output = run process arguments in
                let* refs = decoded arguments (Decode.refs format output) in
                Ok
@@ -234,27 +232,74 @@ let parents t id =
 
 let merge_bases t a b = Graph.merge_bases (parents t) a b
 
+let irregular_root_refs =
+  [
+    "AUTO_MERGE";
+    "BISECT_EXPECTED_REV";
+    "NOTES_MERGE_PARTIAL";
+    "NOTES_MERGE_REF";
+    "MERGE_AUTOSTASH";
+  ]
+
+let is_root_ref_name name =
+  name = "HEAD"
+  || List.mem name irregular_root_refs
+  || String.ends_with ~suffix:"_HEAD" name
+     && String.for_all (function 'A' .. 'Z' | '_' -> true | _ -> false) name
+
+let symbolic_ref t name =
+  let arguments = [ "symbolic-ref"; "--no-recurse"; "-q"; name ] in
+  match Git_process.run t.process arguments with
+  | Ok output -> (
+      match Decode.lines output with
+      | [ target ] -> Ok (Some (Ref_commit.Ref target))
+      | _ -> Error (Malformed_output { arguments; detail = "not one ref name" })
+      )
+  | Error { status = Unix.WEXITED 1; _ } -> Ok None
+  | Error failure -> Error (failed failure)
+
+let direct_ref t name =
+  match Git_process.run t.process [ "show-ref"; "--exists"; name ] with
+  | Error { status = Unix.WEXITED 2; _ } -> Ok None
+  | Error failure -> Error (failed failure)
+  | Ok _ -> (
+      let arguments =
+        [ "rev-parse"; "--verify"; "--quiet"; "--end-of-options"; name ]
+      in
+      let* output = run t.process arguments in
+      match Decode.lines output with
+      | [ hex ] -> (
+          match Object_id.of_hex t.format hex with
+          | Some id -> (
+              let* found = header t "info" id in
+              match found with
+              | Decode.Found { kind = "commit"; _ } ->
+                  Ok (Some (Ref_commit.Commit id))
+              | Decode.Found _ | Decode.Missing -> Ok (Some Ref_commit.Other))
+          | None ->
+              Error
+                (Malformed_output
+                   { arguments; detail = "not an object name: " ^ hex }))
+      | _ ->
+          Error (Malformed_output { arguments; detail = "not one object name" })
+      )
+
 (* @satisfies changes#{give-ref-commits@r1, give-head-commits@r1}
-   The refs of the working tree come from git's own listing of every ref,
-   the root refs included; a name that the listing leaves out is a symbolic
-   ref only when git reads it as one, so a symbolic ref whose target does not
-   exist still exists. *)
+   The refs under `refs/` come from git's own listing. A name under `refs/`
+   that the listing leaves out is a symbolic ref when git reads it as one, so a
+   symbolic ref whose target does not exist still exists. A valid root ref name
+   is a symbolic ref when git reads it as one, and otherwise a direct root ref
+   when `show-ref --exists` reports that it exists, with its object name read
+   through `rev-parse` and checked through `cat-file`. *)
 let refs t name =
   let* listed = Lazy.force t.listing in
   match Paths.find_opt name listed with
   | Some target -> Ok (Some target)
-  | None when name = "" || String.starts_with ~prefix:"-" name -> Ok None
-  | None -> (
-      let arguments = [ "symbolic-ref"; "--no-recurse"; "-q"; name ] in
-      match Git_process.run t.process arguments with
-      | Ok output -> (
-          match Decode.lines output with
-          | [ target ] -> Ok (Some (Ref_commit.Ref target))
-          | _ ->
-              Error
-                (Malformed_output { arguments; detail = "not one ref name" }))
-      | Error { status = Unix.WEXITED 1; _ } -> Ok None
-      | Error failure -> Error (failed failure))
+  | None when String.starts_with ~prefix:"refs/" name -> symbolic_ref t name
+  | None when is_root_ref_name name -> (
+      let* found = symbolic_ref t name in
+      match found with Some _ -> Ok found | None -> direct_ref t name)
+  | None -> Ok None
 
 let ref_commit t name = Ref_commit.commit (refs t) name
 

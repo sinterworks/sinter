@@ -1,23 +1,26 @@
 (* SPDX-License-Identifier: Apache-2.0 *)
 (* Copyright 2026 The Sinter Authors *)
 
+(* @cites git-versions *)
+
 (** Repository reads of a real git repository and its working tree, as the term
     [repository-read] of the design [changes@r1] defines them.
 
     The library reads git objects, refs, git's index, and the git configuration
-    through the [git] executable, and reads the working tree through its own
-    calls of the system, relative to open directories, with no symbolic link of
-    the working tree followed. It runs only the commands [rev-parse], [var],
-    [config], [for-each-ref], [symbolic-ref], [cat-file --batch-command], and
-    [ls-files], each with the options and the environment that
-    {!Environment.child} and the fixed options of every run give. None of these
-    commands writes a file of the working tree or a ref, and none runs a hook, a
-    filter, a pager, or a remote transport. The library runs no clean filter and
-    applies no [ident] or [working-tree-encoding] conversion ({!Checkin}). It
-    reads the files [shallow], [info/exclude], and [info/attributes] of the git
-    directory, the excludes file, and the global and system attributes files as
-    plain files, with symbolic links on their pathnames followed. It changes no
-    user ID and no group ID. *)
+    through the [git] executable, and needs git 2.43.7 or later (or Ubuntu
+    24.04's git 2.43.0 with its security updates). It reads the working tree
+    through its own calls of the system, relative to open directories, with no
+    symbolic link of the working tree followed. It runs only the commands
+    [rev-parse], [var], [config], [for-each-ref], [symbolic-ref], [show-ref],
+    [cat-file --batch-command], and [ls-files], each with the options and the
+    environment that {!Environment.child} and the fixed options of every run
+    give. None of these commands writes a file of the working tree or a ref, and
+    none runs a hook, a filter, a pager, or a remote transport. The library runs
+    no clean filter and applies no [ident] or [working-tree-encoding] conversion
+    ({!Checkin}). It reads the files [shallow], [info/exclude], and
+    [info/attributes] of the git directory, the excludes file, and the global
+    and system attributes files as plain files, with symbolic links on their
+    pathnames followed. It changes no user ID and no group ID. *)
 
 type t
 (** An open repository read. It owns one running [git cat-file] process and,
@@ -69,8 +72,13 @@ val object_format : t -> Object_id.format
 val ref_commit : t -> string -> (Object_id.t option, error) result
 (** [ref_commit t name] is the commit of the ref [name] ({!Ref_commit.commit})
     of the working tree, or of the git repository when it has no working tree. A
-    symbolic ref whose target does not exist exists and has no commit. A file
-    under [refs/] that names nothing counts as a ref that does not exist. *)
+    symbolic ref whose target does not exist exists and has no commit. A root
+    ref name that matches the rules of [gitglossary] ([HEAD], the five irregular
+    root refs, or upper-case ASCII letters and underscores ending in [_HEAD])
+    resolves as a symbolic ref or a direct root ref, and a direct root ref whose
+    object is missing exists and has no commit. A name that starts with [refs/]
+    and names nothing, or a name that neither starts with [refs/] nor is a root
+    ref name, counts as a ref that does not exist. *)
 
 val head_commit : t -> (Object_id.t option, error) result
 (** [head_commit t] is the head commit of the working tree
