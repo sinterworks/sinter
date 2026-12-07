@@ -31,6 +31,8 @@ jobs:
         include:
           - os: ubuntu-latest
             image: ubuntu-26.04
+          - os: ubuntu-24.04
+            image: ubuntu-24.04
           - os: macos-latest
             image: macos-26
     runs-on: ${{ matrix.image }}
