@@ -2,11 +2,12 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Measure a pull request on its changed lines and main in full, in parts, with each mutant under the tests that reach it
-@decision mutation-job-scope v7
+@decision mutation-job-scope v8
 @cites gh/158
 @cites ci-main-runs
 @cites mutation-testing
 @cites mutation-gate
+@cites ocaml-library-architecture
 A pull request measures the mutants on the lines that it changed, a pull request that changes a dependency measures the full set, and a daily run measures `main` in full; the mutation job never holds a merge; the job runs as parts whose number follows the count of mutants, and in the job each mutant runs only the test groups that reach its source file, under two random seeds, while a canary checks that selection.
 
 ## Context
@@ -183,6 +184,16 @@ that the option `--shard` of the fork would save.
 
 A mutant behind a call that the map of imports cannot see can survive
 falsely. The canary draws only 5 mutants in each part, so it finds such
-a call by chance and over many daily runs, not at once. At revision v7,
-two test groups, `mode` and `cases`, reach every file, because the map
-cannot read their entries, so every selection pays their time.
+a call by chance and over many daily runs, not at once. At revision v8,
+each entry of the list of test groups names the tests of one test
+module, so the map ties each group to the modules that its test module
+reaches. The map knows the programs that a test can start: the
+program `sinter` and the two benchmark programs in `bench/`. The map
+counts a test group that starts one of these programs as reaching every
+file that these programs reach. The group `cases` starts the program
+`sinter`. Of the libraries in `lib/`, these programs use only the
+legacy libraries, `sinter.core` and `sinter.bridge`, which hold the
+code of the earlier design. The layered libraries are the libraries of
+Layers 0 to 5 of the layered designs (record
+`ocaml-library-architecture`). So the group `cases` does not run for a
+mutant of a layered library.

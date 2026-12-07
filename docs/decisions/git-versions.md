@@ -2,18 +2,22 @@
 <!-- Copyright 2026 The Sinter Authors -->
 
 # Support the git versions that still get security fixes
-@decision git-versions v2
+@decision git-versions v3
+@cites changes-git-plumbing
 The code of Sinter that runs the `git` program supports each git version of a maintenance track that the last security release of git covered, and states the oldest one as its minimum.
 
 ## Context
 
-Today's code reads a repository through the `git` program
-(`lib/git.ml`). The libraries that implement the design Changes
-(`docs/designs/changes.md`) read git's files themselves and run no git
-program (record `git-format-readers`). The code said that it needed
-git 2.30 or later, but nobody had given a reason for 2.30. Diff mode
-sets `GIT_NO_LAZY_FETCH=1`, so that git never downloads a missing
-object in a partial clone. Git reads that variable only from the
+Two parts of the code read a repository through the `git` program:
+the legacy code in `lib/git.ml`, and the library `sinter.changes`. The
+legacy code is the code of the earlier design of Sinter. The executable
+`sinter` still runs the legacy code. `sinter.changes` implements the
+design Changes (`docs/designs/changes.md`) under the record
+`changes-git-plumbing`. The legacy code said that it needed git 2.30
+or later, but nobody gave a reason for 2.30. Every git process of the
+legacy code and of `sinter.changes` gets `GIT_NO_LAZY_FETCH=1`, so that
+git never downloads a missing object in a partial clone. Git reads that
+variable only from the
 security releases of April 2024: 2.39.4, 2.40.2, 2.41.1, 2.42.2,
 2.43.4, 2.44.1, and 2.45.1 and later.
 
@@ -36,10 +40,13 @@ Xcode on macOS was 2.54.0.
   out the oldest track.
 - A distribution's build of an older version string that carries the
   same security fixes is supported, as Ubuntu's 2.43.0 is.
-- `README.md` and `lib/git.mli` state the minimum. Sinter does not
-  check the version of git when it runs.
-- This record covers only the code that runs the git program. No git
-  version applies to the libraries that implement the design Changes.
+- `README.md`, `lib/git.mli`, and `lib/changes/repository.mli` state
+  the minimum. When the legacy code retires, `lib/git.mli` retires
+  with the legacy code. `lib/changes/repository.mli` then still states
+  the minimum.
+- Sinter does not check the version of git when it runs.
+- This record covers all code that runs the git program, and
+  `sinter.changes` is part of that code.
 
 ## Alternatives considered
 
