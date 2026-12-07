@@ -1,0 +1,15 @@
+; SPDX-License-Identifier: Apache-2.0
+; Copyright 2026 The Sinter Authors
+
+(library
+ (name sinter_changes)
+ (public_name sinter.changes)
+ (libraries sinter_text sinter_paths unix)
+ (private_modules fs git_process decode)
+ (foreign_stubs
+  (language c)
+  (names changes_stubs))
+ (instrumentation
+  (backend bisect_ppx))
+ (instrumentation
+  (backend mutaml)))

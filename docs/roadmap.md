@@ -65,6 +65,14 @@
   finding class and a setting that changes that severity,
   acknowledgments of extension findings, and the stream that carries
   extension results into `sinter check`. Not designed.
+- **Architecture boundaries as Sinter findings** — an extension plugin
+  for the boundaries of code. A repository declares the boundaries of
+  its code in the plugin, such as its libraries, their layers, and the
+  dependencies that each library may use. The plugin reports each
+  broken boundary as a finding. When extension plugins exist, the
+  boundary declarations of `docs/ocaml-architecture.md` and the
+  dependency checks of `test/test_architecture.ml` can move onto that
+  plugin. Not designed.
 - **Non-JUnit test-runner plugins** — plugins for test runners whose
   reports are not JUnit XML (such as Go, RSpec, Gradle, and non-JUnit
   `nextest` output), implemented over the streaming WebAssembly plugin

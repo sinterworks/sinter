@@ -1,0 +1,29 @@
+; SPDX-License-Identifier: Apache-2.0
+; Copyright 2026 The Sinter Authors
+
+(library
+ (name sinter_documents_extract)
+ (public_name sinter.documents_extract)
+ (libraries
+  sinter_text
+  sinter_paths
+  sinter_identifiers
+  sinter_markdown_limits
+  sinter_inline_citations
+  sinter_findings
+  sinter_pack_descriptor
+  sinter_grammars
+  sinter_packs
+  cmarkit)
+ (private_modules
+  origin
+  edit_distance
+  markdown_lines
+  markdown_file
+  comment_lines
+  code_file
+  norm_state)
+ (instrumentation
+  (backend bisect_ppx))
+ (instrumentation
+  (backend mutaml)))

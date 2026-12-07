@@ -109,6 +109,32 @@ projects depend on. The rules:
   such as an engine, a channel, or a temporary file has a type, an
   owner, and a lifetime rule in the `.mli`. Code releases a resource on
   every path, the error paths included; use `Fun.protect`.
+- A C stub that runs a blocking system call, a directory walk, or work
+  whose time grows with its input (such as a compilation or a run of a
+  WebAssembly module or a pattern) releases the OCaml runtime lock with
+  `caml_enter_blocking_section` or
+  `caml_enter_blocking_section_no_pending`, paired with
+  `caml_leave_blocking_section` in the same function as that call. Each
+  blocking section has one leave call that runs on every path. When the
+  stub holds C allocations or the busy state of a handle before a
+  blocking section, the stub enters the section with
+  `caml_enter_blocking_section_no_pending`. Then a pending signal
+  handler cannot raise an exception before the stub frees its
+  allocations. The stub keeps no pointer from `Data_custom_val` across a
+  blocking section or an OCaml allocation. Instead, the stub computes
+  the pointer again from the rooted `value`, or the custom block holds a
+  pointer to `malloc` memory. Before the stub enters a blocking section,
+  it copies the data of each OCaml `value` input into memory that the
+  stub owns, such as a C local or a `malloc` buffer; a pointer into the
+  OCaml heap, such as the result of `String_val`, does not count as a
+  copy. Inside the blocking section, the stub calls no OCaml runtime
+  function, reads or writes no OCaml `value`, and does not return,
+  raise, or jump out with `goto` or `longjmp`. When a system call fails
+  inside the blocking section, the stub saves `errno` into a C local
+  before it leaves the blocking section and before it frees C
+  allocations. The legacy code at the root of `lib/` and under
+  `lib/bridge/`, `lib/embed/`, and `lib/markdown/` is exempt from this
+  rule until that code retires.
 - Data from outside the process (a file, standard input, the bridge's
   buffer, a wasm module) is decoded and validated in one module. The
   rest of the code sees typed values.
@@ -151,10 +177,20 @@ compiler that `sinter.opam.locked` pins, 5.5.2, for example with
 `opam switch create 5.5.2`. The install below fails on any other
 compiler. The parser bridge in `bridge/` is a Rust crate, so also
 install the Rust toolchain with [rustup](https://rustup.rs) and
-install `cmake`, which a build script of wasmtime runs. Then, from the
-repository root:
+install `cmake`, which a build script of wasmtime runs. The build
+reads the C sources of tree-sitter and QuickJS from the git
+submodules under `third_party/`: run `git submodule update --init`
+once in each clone. The build compiles the core of the grammars (the
+WebAssembly module that holds tree-sitter's C library) from
+`lib/grammars/core/` with a `clang` that has the WebAssembly back end
+(the target `wasm32`). The build takes the compiler from the variable
+`SINTER_WASM_CC`, or `clang` when it is not set. The `clang` of Xcode
+can lack that back end; on macOS, install LLVM's clang with
+`brew install llvm`, and set `SINTER_WASM_CC` to
+`$(brew --prefix llvm)/bin/clang`. Then, from the repository root:
 
 ```
+git submodule update --init
 eval $(opam env --switch=5.5.2)
 opam install . --deps-only --with-test --with-dev-setup --locked
 dune build
@@ -174,7 +210,7 @@ Before you commit, check that all of these pass:
   rewrites files in place; commit the files it changes.
 - `reuse lint`. Install the tool once, for example with
   `pipx install reuse`.
-- In `bridge/`: `cargo fmt --check` and
+- In `bridge/` and in `wasm_engine/`: `cargo fmt --check` and
   `cargo clippy --all-targets -- -D warnings`.
 
 CI runs all of them.
@@ -212,6 +248,13 @@ builds and prevent pruning from removing a directory that another build
 uses. The empty lock files stay under `.locks/`. `dune clean` does not
 remove these directories. To clear the cache by hand, remove the parent
 directory when no build runs.
+
+The dune rule that builds the WebAssembly engine in `wasm_engine/` keeps
+its build output in a directory of its own in the same place, by the
+same rule. Each of the two rules builds with the toolchain channel that
+the file `rust-toolchain.toml` of its crate names, and `dune test` fails
+when the two files name different channels: Rust archives from two
+toolchains do not link into one executable.
 
 ### Coverage
 

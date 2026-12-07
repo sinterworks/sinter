@@ -6,24 +6,100 @@
 (test
  (name test_sinter)
  (modes exe)
+ (modules :standard \ gen_diff_vectors)
  (deps
   %{exe:../bin/main.exe}
   %{exe:../bench/generate.exe}
   %{exe:../bench/run.exe}
   (glob_files_rec fixtures/*)
+  %{workspace_root}/lib/markdown/tree-sitter-markdown.wasm
   (glob_files ../spec/*.md)
+  (glob_files ../docs/designs/*.test-vectors.jsonl)
+  (glob_files_rec ../lib/dune)
+  (glob_files_rec ../lib/*.{ml,c,h})
   (source_tree cases)
   (env_var SINTER_PROMOTE))
  (libraries
   sinter_core
   sinter_bridge
+  sinter_text
+  sinter_paths
+  sinter_file_read
+  sinter_identifiers
+  sinter_markdown_limits
+  sinter_inline_citations
+  sinter_hashes
+  sinter_json
+  sinter_ontology
+  sinter_object_store
+  sinter_dataflow
+  sinter_plugin_approval
+  sinter_plugin_junit
+  sinter_plugin_lifecycle
+  sinter_plugin_vectors
+  sinter_changes
+  sinter_toml
+  sinter_data_forms_toml
+  sinter_test_vectors
+  sinter_findings
+  sinter_xml
+  sinter_wasm_engine
+  sinter_ecma_pattern
+  sinter_pack_descriptor
+  sinter_grammars
+  sinter_packs
+  sinter_documents_extract
+  sinter_documents
+  sinter_revisions
+  documents_vectors
+  cmarkit
+  digestif.c
   git_fixture
   sinter_bench
   alcotest
   qcheck-core
   qcheck-alcotest
+  wasm
   yojson
+  threads.posix
   unix))
+
+(executable
+ (name gen_diff_vectors)
+ (modules gen_diff_vectors)
+ (libraries
+  sinter_text
+  sinter_paths
+  sinter_file_read
+  sinter_identifiers
+  sinter_markdown_limits
+  sinter_inline_citations
+  sinter_json
+  sinter_xml
+  sinter_toml
+  sinter_data_forms_toml
+  sinter_test_vectors
+  sinter_findings
+  sinter_hashes
+  sinter_ontology
+  sinter_object_store
+  sinter_ecma_pattern
+  sinter_pack_descriptor
+  sinter_grammars
+  sinter_packs
+  sinter_dataflow
+  sinter_plugin_approval
+  sinter_plugin_junit
+  sinter_plugin_lifecycle
+  sinter_plugin_vectors
+  sinter_documents_extract
+  sinter_documents
+  sinter_revisions
+  sinter_changes
+  documents_vectors
+  digestif.c
+  unix
+  yojson))
 
 (subdir
  cases/scan-prints-the-facts-of-the-repository/tree

@@ -1,0 +1,22 @@
+; SPDX-License-Identifier: Apache-2.0
+; Copyright 2026 The Sinter Authors
+
+(library
+ (name sinter_plugin_junit)
+ (public_name sinter.plugin_junit)
+ (libraries
+  sinter_text
+  sinter_paths
+  sinter_identifiers
+  sinter_json
+  sinter_hashes
+  sinter_xml
+  sinter_ecma_pattern
+  sinter_ontology
+  sinter_findings
+  sinter_dataflow)
+ (private_modules code_points report_xml stream_input outcome_records)
+ (instrumentation
+  (backend bisect_ppx))
+ (instrumentation
+  (backend mutaml)))
