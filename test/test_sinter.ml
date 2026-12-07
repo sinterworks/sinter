@@ -74,6 +74,7 @@ let () =
       ("plugin_approval", Test_plugin_approval.tests);
       ("plugin_junit", Test_plugin_junit.tests);
       ("plugin_lifecycle", Test_plugin_lifecycle.tests);
+      ("plugin_vectors", Test_plugin_vectors.tests);
       ("changes", Test_changes.tests);
       ("vector reader", Test_vector_reader.tests);
       ("architecture", Test_architecture.tests);

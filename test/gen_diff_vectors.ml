@@ -11151,6 +11151,942 @@ let generate_lifecycle ~count state =
       | 2 -> lc_cycles_vector state
       | _ -> lc_deleted_vector state)
 
+let pv_text s = decode_valid_text s
+
+let pv_path s =
+  match Path.of_text (pv_text s) with
+  | Ok p -> p
+  | Error _ -> invalid_arg ("invalid generated vector path: " ^ s)
+
+let pv_slot =
+  match Sinter_findings.Slot_name.of_text (decode_valid_text "head") with
+  | Some s -> s
+  | None -> invalid_arg "invalid head slot"
+
+let pv_file_payload bytes =
+  match Text.decode bytes with
+  | Ok _ -> `String bytes
+  | Error _ -> `Assoc [ ("hex", `String (hex_of_bytes bytes)) ]
+
+let pv_dedup_files files =
+  let seen = Hashtbl.create 8 in
+  List.filter
+    (fun (p, _) ->
+      if Hashtbl.mem seen p then false
+      else (
+        Hashtbl.add seen p ();
+        true))
+    files
+
+let pv_vector_line ?(group = "g") ?(input = "x") ?(result = "valid") form =
+  canonical_json_line
+    (`Assoc
+       [
+         ("form", `String form);
+         ("group", `String group);
+         ("input", `String input);
+         ("result", `String result);
+       ])
+  ^ "\n"
+
+let pv_random_vec_bytes state ~allow_invalid ~parts ~labels =
+  if allow_invalid && Random.State.int state 3 = 0 then
+    match Random.State.int state 6 with
+    | 0 -> "\xff\xfe"
+    | 1 ->
+        "{\"group\":\"g\",\"form\":\"#q@v1\",\"input\":\"x\",\"result\":\"ok\"}\n"
+    | 2 ->
+        "{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":\"x\",\"result\":\"ok\"}"
+    | 3 -> pv_vector_line ~group:"g" "#a@v1" ^ pv_vector_line ~group:"g" "#b@v1"
+    | 4 ->
+        "{\"form\":\"#q@v1\",\"group\":\"g\",\"input\":null,\"result\":\"ok\"}\n"
+    | _ -> "not json\n"
+  else
+    let n =
+      if Random.State.int state 5 = 0 then 0 else 1 + Random.State.int state 4
+    in
+    let inputs = [| "x"; "y"; "é"; "中"; "𐀀"; "ok" |] in
+    String.concat ""
+      (List.init n (fun i ->
+           let part = pick state parts in
+           let label = pick state labels in
+           let inp = pick state inputs in
+           let grp = Printf.sprintf "g%d" (i + 1) in
+           pv_vector_line ~group:grp ~input:inp ("#" ^ part ^ "@" ^ label)))
+
+let pv_extract_items ~namespaces ~readers files =
+  let binding =
+    match Sinter_identifiers.Binding.make namespaces with
+    | Ok b -> b
+    | Error _ -> invalid_arg "invalid external-namespaces"
+  in
+  let file_readers =
+    match
+      Sinter_documents_extract.File_readers.make
+        (List.map
+           (fun pats ->
+             ( Sinter_documents_extract.File_readers.Markdown,
+               List.map pv_text pats ))
+           readers)
+    with
+    | Ok r -> r
+    | Error _ -> invalid_arg "invalid file-readers"
+  in
+  let extractions =
+    List.filter_map
+      (fun (p_str, bytes) ->
+        match
+          Sinter_documents_extract.File_extraction.extract
+            ~limits:Sinter_markdown_limits.Markdown_limits.default ~binding
+            ~readers:file_readers ~path:(pv_path p_str) ~bytes
+        with
+        | Ok opt -> opt
+        | Error _ -> invalid_arg "extraction failed in gen_diff_vectors")
+      files
+  in
+  let analysis =
+    match Sinter_documents.Tree.analyze extractions with
+    | Ok t -> t
+    | Error _ -> invalid_arg "tree analyze failed in gen_diff_vectors"
+  in
+  let tree_items = Array.of_list (Sinter_documents.Tree.items analysis) in
+  Array.map
+    (fun (it : Sinter_documents.Tree.declared_item) ->
+      {
+        Sinter_plugin_vectors.Item.kind = it.kind;
+        name = it.name;
+        design = Option.map (fun i -> tree_items.(i - 1).name) it.design;
+        specification =
+          Option.map (fun i -> tree_items.(i - 1).name) it.specification;
+        slug_owner = it.slug_owner;
+        label = it.label;
+        in_force = true;
+      })
+    tree_items
+
+let pv_make_binding pairs =
+  let seen_k = Hashtbl.create 8 in
+  let seen_p = Hashtbl.create 8 in
+  let clean =
+    List.filter
+      (fun (k, p) ->
+        if Hashtbl.mem seen_k k || Hashtbl.mem seen_p p then false
+        else (
+          Hashtbl.add seen_k k ();
+          Hashtbl.add seen_p p ();
+          true))
+      pairs
+  in
+  let binding =
+    match
+      Sinter_plugin_vectors.Vector_files.make
+        (List.map (fun (k, p) -> (pv_text k, pv_text p)) clean)
+    with
+    | Ok b -> b
+    | Error _ -> invalid_arg "invalid generated vector-files binding"
+  in
+  (clean, binding)
+
+let pv_span_loc_json (loc : Sinter_findings.Location.t) =
+  match loc with
+  | Sinter_findings.Location.Whole_file _ ->
+      invalid_arg "expected span location"
+  | Sinter_findings.Location.Span { path; slice = Some { from; to_ }; _ } ->
+      `Assoc
+        [
+          ("path", `String (Text.encode (Path.to_text path)));
+          ("span", `Assoc [ ("from", `Int from); ("to", `Int to_) ]);
+        ]
+  | Sinter_findings.Location.Span { slice = None; _ } ->
+      invalid_arg "expected span location with slice"
+
+let pv_files_vector state =
+  let namespaces = [ "gh" ] in
+  let readers = [ [ "*.md" ] ] in
+  let labels = [| "v1"; "v2"; "r1.2-rc+1" |] in
+  let parts = [| "q"; "r"; "missing" |] in
+  let md_case = Random.State.int state 12 in
+  let md_files =
+    match md_case with
+    | 0 ->
+        [
+          ( "d.md",
+            "# D\n\
+             @design d@v1\n\n\
+             ## Q\n\
+             @schema q@v1\n\
+             Shape.\n\n\
+             ## R\n\
+             @req r@v1\n\
+             Req.\n" );
+        ]
+    | 1 ->
+        [
+          ( "d.md",
+            "# D\n\
+             @design d@v1\n\n\
+             ## S\n\
+             @spec s@v1\n\n\
+             ### Q\n\
+             @schema q@v1\n\
+             Shape.\n" );
+        ]
+    | 2 ->
+        [
+          ("s.md", "# S\n@spec s@v1\n\n## Q\n@schema q@v1\nShape.\n");
+          ("dec.md", "# Dec\n@decision dec@v1\nChoice.\n");
+        ]
+    | 3 ->
+        [
+          ("a.md", "# D1\n@design d@v1\n\n## S\n@spec s@v1\n");
+          ("b.md", "# D2\n@design d@v1\n");
+        ]
+    | 4 -> [ ("d.md", "# D\n@design d@v1\n") ]
+    | 5 ->
+        [
+          ( "s.md",
+            "# S1\n\
+             @spec s1@v1\n\n\
+             ## S2\n\
+             @spec s2@v1\n\n\
+             ### Q\n\
+             @schema q@v1\n\
+             S.\n" );
+        ]
+    | 6 ->
+        [
+          ( "d.md",
+            "# D\n@design d@v1\n\n## AB\n@spec a/b@v1\n\n## S\n@spec s@v1\n" );
+        ]
+    | 7 -> [ ("g.md", "# G\n@spec ghost#s1@v1\n\n## S2\n@spec s2@v1\n") ]
+    | 8 ->
+        [
+          ( "d.md",
+            "# D\n@design d@v1\n\n## S\n@spec s@v1\n\n## S again\n@spec s@v1\n"
+          );
+        ]
+    | 9 ->
+        [
+          ( "d.md",
+            "# D\n@design d@v1\n\n## S\n@spec s@v1\n\n## R\n@req s@v1\nR.\n" );
+        ]
+    | 10 ->
+        [
+          ( "o.md",
+            "# OD\n\
+             @design org/d@v1\n\n\
+             ## S\n\
+             @spec s@v1\n\n\
+             ### Q\n\
+             @schema q@v1\n\
+             S.\n" );
+        ]
+    | _ ->
+        [
+          ( "d.md",
+            "# D\n\
+             @design d@v1\n\n\
+             ## S1\n\
+             @spec s1@v1\n\n\
+             ### Q\n\
+             @schema q@v1\n\
+             S.\n" );
+          ("s.md", "# Top\n@spec top@v1\n");
+        ]
+  in
+  let extra_files = ref [] in
+  let add_file p b = extra_files := (p, b) :: !extra_files in
+  let candidate_pairs = ref [] in
+  let add_pair k p = candidate_pairs := (k, p) :: !candidate_pairs in
+  (match md_case with
+  | 5 | 7 -> add_pair "s2" "docs/inner.test-vectors.jsonl"
+  | 6 -> add_pair "a/b" "docs/inner.test-vectors.jsonl"
+  | _ -> ());
+  if md_case >= 5 && md_case <= 7 then
+    add_file "docs/inner.test-vectors.jsonl" (pv_vector_line "#q@v1");
+  let n_pairs = Random.State.int state 4 in
+  let target_pool =
+    [|
+      "d";
+      "d#s";
+      "d#s1";
+      "s";
+      "top";
+      "dec";
+      "d#q";
+      "ghost";
+      "s1";
+      "s2";
+      "a/b";
+      "ghost#s1";
+      "org/d";
+      "org/d#s";
+    |]
+  in
+  let path_pool =
+    [|
+      "d.test-vectors.jsonl";
+      "d.s.test-vectors.jsonl";
+      "s.test-vectors.jsonl";
+      "docs/missing.test-vectors.jsonl";
+      "ghost.test-vectors.jsonl";
+      "docs/v.test-vectors.jsonl";
+      "docs/.sinter/inner.test-vectors.jsonl";
+      "solo.test-vectors.jsonl";
+    |]
+  in
+  for _ = 1 to n_pairs do
+    let k = pick state target_pool in
+    let p = pick state path_pool in
+    add_pair k p;
+    if Random.State.int state 4 <> 0 then
+      add_file p (pv_random_vec_bytes state ~allow_invalid:true ~parts ~labels)
+  done;
+  if Random.State.bool state then
+    add_file "docs/orphan.test-vectors.jsonl" (pv_vector_line "#q@v1");
+  if Random.State.int state 3 = 0 then
+    add_file ".sinter/ignored.test-vectors.jsonl" (pv_vector_line "#q@v1");
+  if Random.State.int state 3 = 0 then
+    add_file ".sinter/local/ignored2.test-vectors.jsonl"
+      (pv_vector_line "#q@v1");
+  if Random.State.int state 3 = 0 then
+    add_file ".sinter-extra/extra.test-vectors.jsonl" (pv_vector_line "#q@v1");
+  if Random.State.int state 3 = 0 then
+    add_file "docs/notes.jsonl" (pv_vector_line "#q@v1");
+  if Random.State.int state 3 = 0 then
+    add_file "docs/.sinter/orphan.test-vectors.jsonl" (pv_vector_line "#q@v1");
+  if Random.State.int state 3 = 0 then
+    add_file "lone.test-vectors.jsonl" (pv_vector_line "#q@v1");
+  let files = pv_dedup_files (md_files @ List.rev !extra_files) in
+  let unbound = Random.State.int state 5 = 0 in
+  let vf_pairs_opt, binding =
+    if unbound then (None, Sinter_plugin_vectors.Vector_files.empty)
+    else
+      let clean, b = pv_make_binding (List.rev !candidate_pairs) in
+      (Some clean, b)
+  in
+  let items = pv_extract_items ~namespaces ~readers files in
+  let paths = List.map (fun (p, _) -> pv_path p) files in
+  let owners = Sinter_plugin_vectors.Bindings.owners items binding ~paths in
+  let owner_files =
+    List.map
+      (fun (idx, path) ->
+        let p_str = Text.encode (Path.to_text path) in
+        let bytes = List.assoc_opt p_str files in
+        (idx, Sinter_plugin_vectors.Vector_file.read path bytes))
+      owners
+  in
+  let bound_y =
+    `List
+      (List.map
+         (fun (idx, (vf : Sinter_plugin_vectors.Vector_file.t)) ->
+           let base =
+             [
+               ("owner", `String (Text.encode items.(idx).name));
+               ("path", `String (Text.encode (Path.to_text vf.path)));
+             ]
+           in
+           let content =
+             match vf.content with
+             | Sinter_plugin_vectors.Vector_file.Vector_set { lines; _ } ->
+                 [ ("lines", `Int lines); ("valid-set", `Bool true) ]
+             | Sinter_plugin_vectors.Vector_file.Not_a_vector_set ->
+                 [ ("valid-set", `Bool false) ]
+           in
+           `Assoc (base @ content))
+         owner_files)
+  in
+  let findings =
+    Sinter_plugin_vectors.Bindings.findings ~tree:pv_slot items binding ~paths
+      ~files:(List.map snd owner_files)
+  in
+  let findings_y =
+    `List
+      (List.map
+         (fun f ->
+           let path_field =
+             match Sinter_findings.Finding_parts.location f with
+             | None -> []
+             | Some (Sinter_findings.Location.Whole_file p) ->
+                 [ ("path", `String (Text.encode (Path.to_text p))) ]
+             | Some (Sinter_findings.Location.Span _) ->
+                 invalid_arg "unexpected span on file finding"
+           in
+           `Assoc
+             ([
+                ( "class",
+                  `String
+                    (Text.encode
+                       (Sinter_findings.Class_slug.to_text
+                          (Sinter_findings.Finding_parts.class_slug f))) );
+                ( "subject",
+                  `String
+                    (Text.encode
+                       (Sinter_findings.Subject.to_text
+                          (Sinter_findings.Finding_parts.subject f))) );
+              ]
+             @ path_field))
+         findings)
+  in
+  let input_members =
+    [
+      ("external-namespaces", `List (List.map (fun s -> `String s) namespaces));
+      ( "file-readers",
+        `List
+          (List.map
+             (fun pats -> `List (List.map (fun s -> `String s) pats))
+             readers) );
+      ("files", `Assoc (List.map (fun (p, b) -> (p, pv_file_payload b)) files));
+    ]
+    @
+    match vf_pairs_opt with
+    | None -> []
+    | Some pairs ->
+        [
+          ( "vector-files",
+            `List
+              (List.map (fun (k, p) -> `List [ `String k; `String p ]) pairs) );
+        ]
+  in
+  `Assoc
+    [
+      ("form", `String "#vector-files-vector@r1");
+      ("group", `String "files");
+      ("input", `Assoc input_members);
+      ("values", `Assoc [ ("bound", bound_y); ("findings", findings_y) ]);
+    ]
+
+let pv_form_pins_vector state =
+  let namespaces = [ "gh" ] in
+  let readers = [ [ "*.md" ] ] in
+  let labels = [| "v1"; "v2"; "r1.2-rc+1"; "r1.0-rc+0" |] in
+  let parts = [| "ok"; "old"; "r"; "t"; "dup"; "missing"; "q" |] in
+  let md_files, targets =
+    match Random.State.int state 5 with
+    | 0 ->
+        ( [
+            ( "d.md",
+              "# D\n\
+               @design d@v1\n\n\
+               ## Ok\n\
+               @schema ok@v1\n\
+               One.\n\n\
+               ## Old\n\
+               @schema old@v2\n\
+               Two.\n\n\
+               ## R\n\
+               @req r@v2\n\
+               Req.\n\n\
+               ## T\n\
+               @term t\n\
+               Term.\n" );
+          ],
+          [ ("d", "d.test-vectors.jsonl") ] )
+    | 1 ->
+        ( [
+            ( "d.md",
+              "# D\n\
+               @design d@v1\n\n\
+               ## S1\n\
+               @spec s1@v1\n\n\
+               ### Q\n\
+               @schema q@r1.2-rc+1\n\
+               Shape.\n\n\
+               ## S2\n\
+               @spec s2@v1\n" );
+          ],
+          [
+            ("d", "d.test-vectors.jsonl");
+            ("d#s1", "d.s1.test-vectors.jsonl");
+            ("d#s2", "d.s2.test-vectors.jsonl");
+          ] )
+    | 2 ->
+        ( [
+            ( "s.md",
+              "# S\n\
+               @spec s@v1\n\n\
+               ## Q\n\
+               @schema q@v1\n\
+               Shape.\n\n\
+               ## R\n\
+               @req r@v1\n\
+               Req.\n" );
+          ],
+          [ ("s", "s.test-vectors.jsonl") ] )
+    | 3 ->
+        ( [
+            ( "d.md",
+              "# D\n\
+               @design d@v1\n\n\
+               ## Dup1\n\
+               @schema dup@v1\n\
+               A.\n\n\
+               ## Dup2\n\
+               @schema dup@v1\n\
+               B.\n\n\
+               ## Ok\n\
+               @schema ok@v2\n\
+               C.\n" );
+          ],
+          [ ("d", "d.test-vectors.jsonl") ] )
+    | _ ->
+        ( [ ("d.md", "# D\n@design d@v1\n\n## Q\n@schema q@v2\nShape.\n") ],
+          [ ("d", "d.test-vectors.jsonl") ] )
+  in
+  let vec_files =
+    List.map
+      (fun (_, p) ->
+        (p, pv_random_vec_bytes state ~allow_invalid:true ~parts ~labels))
+      targets
+  in
+  let files = pv_dedup_files (md_files @ vec_files) in
+  let unbound = Random.State.int state 6 = 0 in
+  let vf_pairs_opt, binding =
+    if unbound then (None, Sinter_plugin_vectors.Vector_files.empty)
+    else
+      let clean, b = pv_make_binding targets in
+      (Some clean, b)
+  in
+  let items = pv_extract_items ~namespaces ~readers files in
+  let paths = List.map (fun (p, _) -> pv_path p) files in
+  let owners = Sinter_plugin_vectors.Bindings.owners items binding ~paths in
+  let owner_files =
+    List.map
+      (fun (idx, path) ->
+        let p_str = Text.encode (Path.to_text path) in
+        ( idx,
+          Sinter_plugin_vectors.Vector_file.read path
+            (List.assoc_opt p_str files) ))
+      owners
+  in
+  let pins = Sinter_plugin_vectors.Form_pins.resolve items owner_files in
+  let findings =
+    Sinter_plugin_vectors.Form_pins.findings ~tree:pv_slot items pins
+  in
+  let findings_y =
+    `List
+      (List.map
+         (fun f ->
+           let loc =
+             match Sinter_findings.Finding_parts.location f with
+             | Some l -> pv_span_loc_json l
+             | None -> invalid_arg "form-pin finding missing location"
+           in
+           `Assoc
+             [
+               ( "class",
+                 `String
+                   (Text.encode
+                      (Sinter_findings.Class_slug.to_text
+                         (Sinter_findings.Finding_parts.class_slug f))) );
+               ("location", loc);
+               ( "subject",
+                 `String
+                   (Text.encode
+                      (Sinter_findings.Subject.to_text
+                         (Sinter_findings.Finding_parts.subject f))) );
+             ])
+         findings)
+  in
+  let input_members =
+    [
+      ("external-namespaces", `List (List.map (fun s -> `String s) namespaces));
+      ( "file-readers",
+        `List
+          (List.map
+             (fun pats -> `List (List.map (fun s -> `String s) pats))
+             readers) );
+      ("files", `Assoc (List.map (fun (p, b) -> (p, pv_file_payload b)) files));
+    ]
+    @
+    match vf_pairs_opt with
+    | None -> []
+    | Some pairs ->
+        [
+          ( "vector-files",
+            `List
+              (List.map (fun (k, p) -> `List [ `String k; `String p ]) pairs) );
+        ]
+  in
+  `Assoc
+    [
+      ("form", `String "#form-pins-vector@r1");
+      ("group", `String "form-pins");
+      ("input", `Assoc input_members);
+      ("values", `Assoc [ ("findings", findings_y) ]);
+    ]
+
+let pv_item_json (it : Sinter_plugin_vectors.Item.t) =
+  `Assoc
+    ([
+       ("in-force", `Bool it.in_force);
+       ("kind", `String (Sinter_identifiers.Kind_word.to_string it.kind));
+       ("name", `String (Text.encode it.name));
+     ]
+    @ (match it.design with
+      | Some d -> [ ("design", `String (Text.encode d)) ]
+      | None -> [])
+    @
+    match it.specification with
+    | Some s -> [ ("spec", `String (Text.encode s)) ]
+    | None -> [])
+
+let pv_mk_item ?design ?spec ~in_force kind name =
+  {
+    Sinter_plugin_vectors.Item.kind;
+    name = pv_text name;
+    design = Option.map pv_text design;
+    specification = Option.map pv_text spec;
+    slug_owner =
+      (match kind with
+      | Sinter_identifiers.Kind_word.Design -> true
+      | Sinter_identifiers.Kind_word.Spec ->
+          Option.is_none design && Sinter_identifiers.Slug_form.is_slug name
+      | _ -> false);
+    label = None;
+    in_force;
+  }
+
+let pv_retired_forms_vector state =
+  let d_live = Random.State.int state 4 <> 0 in
+  let s1_live = d_live && Random.State.int state 3 <> 0 in
+  let s2_live = d_live && Random.State.int state 3 <> 0 in
+  let q1_live = s1_live && Random.State.bool state in
+  let q2_live = d_live && Random.State.bool state in
+  let r_live = d_live && Random.State.bool state in
+  let top_live = Random.State.int state 3 <> 0 in
+  let top_q_live = top_live && Random.State.bool state in
+  let items_list, targets =
+    match Random.State.int state 3 with
+    | 0 ->
+        ( [
+            pv_mk_item ~in_force:d_live Kind_word.Design "d";
+            pv_mk_item ~design:"d" ~in_force:s1_live Kind_word.Spec "d#s1";
+            pv_mk_item ~design:"d" ~in_force:s2_live Kind_word.Spec "d#s2";
+            pv_mk_item ~design:"d" ~spec:"d#s1" ~in_force:q1_live
+              Kind_word.Schema "d#q1";
+            pv_mk_item ~design:"d" ~in_force:q2_live Kind_word.Schema "d#q2";
+            pv_mk_item ~design:"d" ~in_force:r_live Kind_word.Req "d#r";
+          ],
+          [
+            ( "d",
+              pick state
+                [|
+                  "docs/d.test-vectors.jsonl";
+                  "archive/d.test-vectors.jsonl";
+                  "archive/live.test-vectors.jsonl";
+                |] );
+            ("d#s1", "docs/d.s1.test-vectors.jsonl");
+            ("d#s2", "docs/d.s2.test-vectors.jsonl");
+          ] )
+    | 1 ->
+        ( [
+            pv_mk_item ~in_force:top_live Kind_word.Spec "s";
+            pv_mk_item ~spec:"s" ~in_force:top_q_live Kind_word.Schema "s#q1";
+            pv_mk_item ~spec:"s" ~in_force:false Kind_word.Req "s#r";
+          ],
+          [
+            ( "s",
+              pick state
+                [|
+                  "docs/s.test-vectors.jsonl";
+                  "archive/live.test-vectors.jsonl";
+                  "archive/old.test-vectors.jsonl";
+                |] );
+          ] )
+    | _ ->
+        ( [
+            pv_mk_item ~in_force:d_live Kind_word.Design "d";
+            pv_mk_item ~design:"d" ~in_force:q2_live Kind_word.Schema "d#q1";
+          ],
+          [
+            ( "d",
+              pick state
+                [|
+                  "docs/d.test-vectors.jsonl"; "archive/d.test-vectors.jsonl";
+                |] );
+          ] )
+  in
+  let items = Array.of_list items_list in
+  let parts = [| "q1"; "q2"; "r"; "missing" |] in
+  let labels = [| "v1"; "v2" |] in
+  let files =
+    pv_dedup_files
+      (List.map
+         (fun (_, p) ->
+           (p, pv_random_vec_bytes state ~allow_invalid:true ~parts ~labels))
+         targets)
+  in
+  let unbound = Random.State.int state 6 = 0 in
+  let vf_pairs_opt, binding =
+    if unbound then (None, Sinter_plugin_vectors.Vector_files.empty)
+    else
+      let clean, b = pv_make_binding targets in
+      (Some clean, b)
+  in
+  let hist_opt =
+    match Random.State.int state 4 with
+    | 0 -> None
+    | 1 -> Some [ "archive/**" ]
+    | 2 -> Some [ "archive/**"; "!archive/live.test-vectors.jsonl" ]
+    | _ -> Some [ "docs/**" ]
+  in
+  let hist_valid =
+    Option.map
+      (fun pats ->
+        let ps =
+          match Path_set.of_texts (List.map pv_text pats) with
+          | Ok s -> s
+          | Error _ -> invalid_arg "invalid generated historical-paths"
+        in
+        match Path_set.validate ps with
+        | Ok v -> v
+        | Error _ -> invalid_arg "invalid generated historical-paths set")
+      hist_opt
+  in
+  let paths = List.map (fun (p, _) -> pv_path p) files in
+  let owners = Sinter_plugin_vectors.Bindings.owners items binding ~paths in
+  let owner_files =
+    List.map
+      (fun (idx, path) ->
+        let p_str = Text.encode (Path.to_text path) in
+        ( idx,
+          Sinter_plugin_vectors.Vector_file.read path
+            (List.assoc_opt p_str files) ))
+      owners
+  in
+  let pins = Sinter_plugin_vectors.Form_pins.resolve items owner_files in
+  let findings =
+    Sinter_plugin_vectors.Form_pins.retired_findings ~tree:pv_slot items
+      ~historical:(Sinter_plugin_vectors.Form_pins.historical hist_valid)
+      pins
+  in
+  let findings_y =
+    `List
+      (List.map
+         (fun f ->
+           let loc =
+             match Sinter_findings.Finding_parts.location f with
+             | Some l -> pv_span_loc_json l
+             | None -> invalid_arg "retired-form finding missing location"
+           in
+           `Assoc
+             [
+               ("ackable", `Bool (Sinter_findings.Finding_parts.ackable f));
+               ("location", loc);
+               ( "subject",
+                 `String
+                   (Text.encode
+                      (Sinter_findings.Subject.to_text
+                         (Sinter_findings.Finding_parts.subject f))) );
+             ])
+         findings)
+  in
+  let input_members =
+    [
+      ("files", `Assoc (List.map (fun (p, b) -> (p, pv_file_payload b)) files));
+      ("items", `List (List.map pv_item_json items_list));
+    ]
+    @ (match vf_pairs_opt with
+      | None -> []
+      | Some pairs ->
+          [
+            ( "vector-files",
+              `List
+                (List.map (fun (k, p) -> `List [ `String k; `String p ]) pairs)
+            );
+          ])
+    @
+    match hist_opt with
+    | None -> []
+    | Some pats ->
+        [ ("historical-paths", `List (List.map (fun s -> `String s) pats)) ]
+  in
+  `Assoc
+    [
+      ("form", `String "#retired-forms-vector@r1");
+      ("group", `String "retired-forms");
+      ("input", `Assoc input_members);
+      ("values", `Assoc [ ("findings", findings_y) ]);
+    ]
+
+let pv_coverage_vector state =
+  let has_evidence = Random.State.int state 5 <> 0 in
+  let q1_live = Random.State.int state 4 <> 0 in
+  let q2_live = Random.State.int state 4 <> 0 in
+  let items_list, targets =
+    match Random.State.int state 3 with
+    | 0 ->
+        ( [
+            pv_mk_item ~in_force:true Kind_word.Design "d";
+            pv_mk_item ~design:"d" ~in_force:true Kind_word.Spec "d#s";
+            pv_mk_item ~design:"d" ~spec:"d#s" ~in_force:q1_live
+              Kind_word.Schema "d#q1";
+            pv_mk_item ~design:"d" ~in_force:q2_live Kind_word.Schema "d#q2";
+            pv_mk_item ~design:"d" ~in_force:true Kind_word.Req "d#r";
+          ],
+          [
+            ("d", "docs/d.test-vectors.jsonl");
+            ("d#s", "docs/d.s.test-vectors.jsonl");
+          ] )
+    | 1 ->
+        ( [
+            pv_mk_item ~in_force:true Kind_word.Spec "s";
+            pv_mk_item ~spec:"s" ~in_force:q1_live Kind_word.Schema "s#q1";
+            pv_mk_item ~spec:"s" ~in_force:q2_live Kind_word.Schema "s#q2";
+          ],
+          [ ("s", "docs/s.test-vectors.jsonl") ] )
+    | _ ->
+        ( [
+            pv_mk_item ~in_force:true Kind_word.Design "d";
+            pv_mk_item ~design:"d" ~in_force:q1_live Kind_word.Schema "d#q1";
+          ],
+          [ ("d", "docs/d.test-vectors.jsonl") ] )
+  in
+  let items = Array.of_list items_list in
+  let parts = [| "q1"; "q2"; "r"; "missing" |] in
+  let labels = [| "v1"; "v2" |] in
+  let files =
+    pv_dedup_files
+      (List.map
+         (fun (_, p) ->
+           (p, pv_random_vec_bytes state ~allow_invalid:true ~parts ~labels))
+         targets)
+  in
+  let unbound = Random.State.int state 6 = 0 in
+  let vf_pairs_opt, binding =
+    if unbound then (None, Sinter_plugin_vectors.Vector_files.empty)
+    else
+      let clean, b = pv_make_binding targets in
+      (Some clean, b)
+  in
+  let n_tests = Random.State.int state 5 in
+  let outcomes =
+    Array.init n_tests (fun _ ->
+        match Random.State.int state 4 with
+        | 0 -> Some Sinter_plugin_vectors.Coverage.Passed
+        | 1 -> Some Sinter_plugin_vectors.Coverage.Failed
+        | 2 -> Some Sinter_plugin_vectors.Coverage.Not_run
+        | _ -> None)
+  in
+  let tests_y =
+    `List
+      (Array.to_list
+         (Array.map
+            (function
+              | None -> `Assoc []
+              | Some Sinter_plugin_vectors.Coverage.Passed ->
+                  `Assoc [ ("outcome", `String "passed") ]
+              | Some Sinter_plugin_vectors.Coverage.Failed ->
+                  `Assoc [ ("outcome", `String "failed") ]
+              | Some Sinter_plugin_vectors.Coverage.Not_run ->
+                  `Assoc [ ("outcome", `String "not run") ])
+            outcomes))
+  in
+  let schema_indices =
+    Array.of_list
+      (List.filter_map
+         (fun (i, (it : Sinter_plugin_vectors.Item.t)) ->
+           if it.kind = Kind_word.Schema then Some i else None)
+         (List.mapi (fun i it -> (i, it)) items_list))
+  in
+  let n_edges = if n_tests = 0 then 0 else Random.State.int state 6 in
+  let verifies =
+    List.init n_edges (fun _ ->
+        let cited =
+          if Array.length schema_indices > 0 && Random.State.int state 4 <> 0
+          then pick state schema_indices
+          else Random.State.int state (Array.length items)
+        in
+        {
+          Sinter_plugin_vectors.Coverage.source = Random.State.int state n_tests;
+          cited;
+          fits = Random.State.int state 4 <> 0;
+        })
+  in
+  let verifies_y =
+    `List
+      (List.map
+         (fun (e : Sinter_plugin_vectors.Coverage.verifies) ->
+           `Assoc
+             [
+               ("cited", `Int e.cited);
+               ("fits", `Bool e.fits);
+               ("source", `Int e.source);
+             ])
+         verifies)
+  in
+  let paths = List.map (fun (p, _) -> pv_path p) files in
+  let owners = Sinter_plugin_vectors.Bindings.owners items binding ~paths in
+  let owner_files =
+    List.map
+      (fun (idx, path) ->
+        let p_str = Text.encode (Path.to_text path) in
+        ( idx,
+          Sinter_plugin_vectors.Vector_file.read path
+            (List.assoc_opt p_str files) ))
+      owners
+  in
+  let pins = Sinter_plugin_vectors.Form_pins.resolve items owner_files in
+  let findings =
+    Sinter_plugin_vectors.Coverage.findings ~tree:pv_slot ~has_evidence items
+      pins ~outcomes verifies
+  in
+  let findings_y =
+    `List
+      (List.map
+         (fun f ->
+           let path_field =
+             match Sinter_findings.Finding_parts.location f with
+             | None -> []
+             | Some (Sinter_findings.Location.Whole_file p) ->
+                 [ ("path", `String (Text.encode (Path.to_text p))) ]
+             | Some (Sinter_findings.Location.Span _) ->
+                 invalid_arg "unexpected span on coverage finding"
+           in
+           `Assoc
+             (( "subject",
+                `String
+                  (Text.encode
+                     (Sinter_findings.Subject.to_text
+                        (Sinter_findings.Finding_parts.subject f))) )
+             :: path_field))
+         findings)
+  in
+  let input_members =
+    [
+      ("evidence", `Bool has_evidence);
+      ("files", `Assoc (List.map (fun (p, b) -> (p, pv_file_payload b)) files));
+      ("items", `List (List.map pv_item_json items_list));
+      ("tests", tests_y);
+      ("verifies", verifies_y);
+    ]
+    @
+    match vf_pairs_opt with
+    | None -> []
+    | Some pairs ->
+        [
+          ( "vector-files",
+            `List
+              (List.map (fun (k, p) -> `List [ `String k; `String p ]) pairs) );
+        ]
+  in
+  `Assoc
+    [
+      ("form", `String "#coverage-vector@r1");
+      ("group", `String "coverage");
+      ("input", `Assoc input_members);
+      ("values", `Assoc [ ("findings", findings_y) ]);
+    ]
+
+let generate_vectors ~count state =
+  List.init count (fun index ->
+      match index mod 4 with
+      | 0 -> pv_files_vector state
+      | 1 -> pv_form_pins_vector state
+      | 2 -> pv_retired_forms_vector state
+      | _ -> pv_coverage_vector state)
+
 let designs : design list =
   [
     { name = "text"; generate = generate_text };
@@ -11168,6 +12104,7 @@ let designs : design list =
     { name = "junit"; generate = generate_junit };
     { name = "changes"; generate = generate_changes };
     { name = "lifecycle"; generate = generate_lifecycle };
+    { name = "vectors"; generate = generate_vectors };
   ]
 
 let usage =
